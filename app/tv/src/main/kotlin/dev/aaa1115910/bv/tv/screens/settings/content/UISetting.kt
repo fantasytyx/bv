@@ -58,6 +58,7 @@ import dev.aaa1115910.bv.activities.LauncherActivity
 import dev.aaa1115910.bv.entity.InterfaceMode
 import dev.aaa1115910.bv.entity.NavSwitchMode
 import dev.aaa1115910.bv.entity.ThemeType
+import dev.aaa1115910.bv.tv.component.DynamicsTopNavItem
 import dev.aaa1115910.bv.tv.component.PgcTopNavItem
 import dev.aaa1115910.bv.tv.component.TvAlertDialog
 import dev.aaa1115910.bv.tv.component.UgcTopNavItem
@@ -79,6 +80,7 @@ import dev.aaa1115910.bv.ui.theme.BVTheme
 import dev.aaa1115910.bv.util.Prefs
 import dev.aaa1115910.bv.util.collectAsStateLazily
 import dev.aaa1115910.bv.util.requestFocus
+import dev.aaa1115910.bv.util.toast
 import kotlin.math.roundToInt
 
 @Composable
@@ -96,6 +98,7 @@ fun UISetting(
     var showPgcNavItemsDialog by remember { mutableStateOf(false) }
     var showLiveNavItemsDialog by remember { mutableStateOf(false) }
     var showDrawerNavItemsDialog by remember { mutableStateOf(false) }
+    var showDynamicsNavItemsDialog by remember { mutableStateOf(false) }
     val density by Prefs.densityFlow.collectAsState(context.resources.displayMetrics.widthPixels / 960f)
     val themeType by Prefs.themeTypeFlow.collectAsStateLazily { Prefs.themeType }
     val interfaceMode = remember { Prefs.interfaceMode }
@@ -187,6 +190,13 @@ fun UISetting(
                         title = stringResource(R.string.settings_ui_live_nav_items_title),
                         supportText = stringResource(R.string.settings_ui_live_nav_items_text),
                         onClick = { showLiveNavItemsDialog = true }
+                    )
+                }
+                item {
+                    SettingListItem(
+                        title = stringResource(R.string.settings_ui_dynamics_nav_items_title),
+                        supportText = stringResource(R.string.settings_ui_dynamics_nav_items_text),
+                        onClick = { showDynamicsNavItemsDialog = true }
                     )
                 }
                 item {
@@ -321,6 +331,12 @@ fun UISetting(
         show = showDrawerNavItemsDialog,
         onHideDialog = { showDrawerNavItemsDialog = false },
         initialOrderString = Prefs.drawerNavItemsOrder
+    )
+
+    DynamicsNavItemsEditDialog(
+        show = showDynamicsNavItemsDialog,
+        onHideDialog = { showDynamicsNavItemsDialog = false },
+        initialOrderString = Prefs.dynamicsNavItemsOrder
     )
 }
 
@@ -912,6 +928,121 @@ private fun PgcNavItemsEditDialog(
 }
 
 /**
+ * 首页「动态」二级 tab（视频 / 全部）的顺序与显隐。
+ *
+ * 与 UGC/PGC 不同，这里不允许把二级 tab 全部隐藏：最后一个可见项按确认键只会提示、不改状态，
+ * 保存时也会再兜一次底。只剩一个可见项时 `DynamicsScreen` 不渲染 tab 行。
+ */
+@Composable
+private fun DynamicsNavItemsEditDialog(
+    modifier: Modifier = Modifier,
+    show: Boolean,
+    onHideDialog: () -> Unit,
+    initialOrderString: String
+) {
+    if (!show) return
+
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val focusRequester = remember { FocusRequester() }
+
+    val initialConfigs = remember(initialOrderString) {
+        parseNavItemsOrderToConfig(initialOrderString, DynamicsTopNavItem.entries.size)
+    }
+    var navConfigs by remember { mutableStateOf(initialConfigs) }
+    var selectedIndex by remember { mutableIntStateOf(0) }
+
+    val keepOneVisibleHint = stringResource(R.string.settings_ui_dynamics_nav_items_keep_one)
+
+    LaunchedEffect(show) {
+        if (show) focusRequester.requestFocus(scope)
+    }
+
+    TvAlertDialog(
+        modifier = modifier,
+        onDismissRequest = {
+            saveDynamicsNavConfigs(navConfigs)
+            onHideDialog()
+        },
+        title = { Text(text = stringResource(R.string.settings_ui_dynamics_nav_items_title)) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .focusRequester(focusRequester)
+                    .focusable()
+                    .onPreviewKeyEvent {
+                        if (it.type == KeyEventType.KeyDown) {
+                            when (it.key) {
+                                Key.DirectionLeft -> {
+                                    if (selectedIndex > 0) {
+                                        navConfigs = navConfigs.toMutableList().apply {
+                                            val temp = this[selectedIndex]
+                                            this[selectedIndex] = this[selectedIndex - 1]
+                                            this[selectedIndex - 1] = temp
+                                        }
+                                        selectedIndex--
+                                    }
+                                    true
+                                }
+                                Key.DirectionRight -> {
+                                    if (selectedIndex < navConfigs.size - 1) {
+                                        navConfigs = navConfigs.toMutableList().apply {
+                                            val temp = this[selectedIndex]
+                                            this[selectedIndex] = this[selectedIndex + 1]
+                                            this[selectedIndex + 1] = temp
+                                        }
+                                        selectedIndex++
+                                    }
+                                    true
+                                }
+                                Key.DirectionUp -> {
+                                    if (selectedIndex > 0) selectedIndex--
+                                    true
+                                }
+                                Key.DirectionDown -> {
+                                    if (selectedIndex < navConfigs.size - 1) selectedIndex++
+                                    true
+                                }
+                                Key.Enter, Key.DirectionCenter -> {
+                                    val config = navConfigs[selectedIndex]
+                                    // 至少保留一个可见项
+                                    if (config.hidden || navConfigs.count { !it.hidden } > 1) {
+                                        navConfigs = navConfigs.toMutableList().apply {
+                                            this[selectedIndex] = config.copy(hidden = !config.hidden)
+                                        }
+                                    } else {
+                                        keepOneVisibleHint.toast(context)
+                                    }
+                                    true
+                                }
+                                else -> false
+                            }
+                        } else false
+                    }
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_ui_dynamics_nav_items_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+
+                navConfigs.forEachIndexed { index, config ->
+                    val navItem = DynamicsTopNavItem.entries.getOrNull(config.ordinal) ?: return@forEachIndexed
+                    NavItemEditRow(
+                        title = navItem.getDisplayName(LocalContext.current),
+                        hidden = config.hidden,
+                        selected = index == selectedIndex,
+                        onFocus = { selectedIndex = index }
+                    )
+                }
+            }
+        },
+        confirmButton = {}
+    )
+}
+
+/**
  * 保证 [selectedIndex] 对应的项完整可见（尤其是最后一项，避免底部被裁），
  * 并在选中项越过可见区域中点时把列表向前滚动一段。
  */
@@ -1067,6 +1198,20 @@ private fun savePgcNavConfigs(navConfigs: List<NavItemConfig>) {
         if (config.hidden) "-${config.ordinal}" else "${config.ordinal}"
     }
     Prefs.pgcNavItemsOrder = finalOrderString
+}
+
+/**
+ * 保存动态页二级 tab 配置；兜底保证至少有一项可见（全隐藏时取消第一项的隐藏）
+ */
+private fun saveDynamicsNavConfigs(navConfigs: List<NavItemConfig>) {
+    val normalized = if (navConfigs.none { !it.hidden }) {
+        navConfigs.mapIndexed { index, config -> if (index == 0) config.copy(hidden = false) else config }
+    } else {
+        navConfigs
+    }
+    Prefs.dynamicsNavItemsOrder = normalized.joinToString(",") { config ->
+        if (config.hidden) "-${config.ordinal}" else "${config.ordinal}"
+    }
 }
 
 private fun saveLiveNavConfigs(navConfigs: List<LiveNavItemConfig>) {

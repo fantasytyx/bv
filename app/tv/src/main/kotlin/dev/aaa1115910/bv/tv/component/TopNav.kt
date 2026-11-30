@@ -333,6 +333,15 @@ enum class HomeTopNavItem(private val displayName: String) : TopNavItem {
     }
 }
 
+enum class DynamicsTopNavItem(private val displayName: String) : TopNavItem {
+    Video("视频"),
+    All("全部");
+
+    override fun getDisplayName(context: Context): String {
+        return displayName
+    }
+}
+
 enum class UgcTopNavItem(private val ugcType: UgcTypeV2) : TopNavItem {
     Douga(UgcTypeV2.Douga),
     Game(UgcTypeV2.Game),

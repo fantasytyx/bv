@@ -499,12 +499,14 @@ data class DynamicItem(
 
             fun fromModuleArchive(moduleArchive: bilibili.app.dynamic.v2.MdlDynArchive): DynamicVideoModule {
                 val badgeText = moduleArchive.badgeList.firstOrNull()?.text ?: ""
+                // 「UGC 壳、实为 PGC」的稿件（如「哔哩哔哩电影」投稿的电影）会带 isPGC / pgc_season_id，
+                // 通常没有 epid；普通 UGC 两个 id 都是 0，不能把 0 当成 PGC 信息
                 return DynamicVideoModule(
                     aid = moduleArchive.avid,
                     bvid = moduleArchive.bvid,
                     cid = moduleArchive.cid,
-                    epid = moduleArchive.episodeId.toInt(),
-                    seasonId = moduleArchive.pgcSeasonId.toInt(),
+                    epid = moduleArchive.episodeId.toInt().takeIf { it > 0 },
+                    seasonId = moduleArchive.pgcSeasonId.toInt().takeIf { it > 0 },
                     title = moduleArchive.title,
                     text = "",
                     cover = moduleArchive.cover,
@@ -682,7 +684,7 @@ data class DynamicItem(
              * `major.draw.items` 是旧结构，opus 的图片在 `opus.pics`。
              * 少数图文把图片只放在富文本节点里（`rich_text_nodes[].pics`/`dyn_pic`），
              * `pics` 为空时用它们兜底，否则引用块会只剩一段文字。
-             * 注意不能和 `pics` 合并：视频节点的 `pics` 是视频封面，混进图片行会多出一张图。
+             * 注意不能和 `pics` 合并：视频节点的 `pics` 是视频封面，混进图片行会多出一张封面。
              */
             private fun drawImages(
                 moduleDynamic: dev.aaa1115910.biliapi.http.entity.dynamic.DynamicItem.Modules.Dynamic
@@ -692,7 +694,10 @@ data class DynamicItem(
                     .orEmpty()
                 val opusImages = moduleDynamic.major?.opus?.let { opus ->
                     val pics = opus.pics.ifEmpty {
-                        opus.summary.richTextNodes.flatMap { node -> node.pics + node.dynPic }
+                        // 富文本里的视频 / 番剧节点也带 pics，但那是封面，不是图文图片
+                        opus.summary.richTextNodes
+                            .filterNot { it.type in VideoRichTextNodeTypes }
+                            .flatMap { node -> node.pics + node.dynPic }
                     }
                     pics.map(Picture::fromPicture)
                 }.orEmpty()
@@ -1086,8 +1091,8 @@ data class DynamicVideoData(
  * @property aid 视频av号
  * @property bvid 视频bv号，grpc pgc 没有bv号
  * @property cid 视频cid，仅 grpc 接口
- * @property epid 番剧epid，仅 grpc 接口
- * @property seasonId 番剧seasonId，仅 grpc 接口
+ * @property epid 番剧epid，仅 grpc 接口；"UGC 壳"的 PGC 稿件通常只有 seasonId
+ * @property seasonId 番剧seasonId，仅 grpc 接口；0 表示不是 PGC
  * @property title 视频标题
  * @property cover 视频封面
  * @property author 视频作者
@@ -1183,6 +1188,10 @@ data class DynamicVideo(
                         aid = archive.avid,
                         bvid = archive.bvid,
                         cid = archive.cid,
+                        // 「UGC 壳、实为 PGC」的稿件（如「哔哩哔哩电影」投稿的电影）在这里只有 season_id，
+                        // 丢掉它就会按 UGC 打开详情/播放页
+                        epid = archive.episodeId.toInt().takeIf { it > 0 },
+                        seasonId = archive.pgcSeasonId.toInt().takeIf { it > 0 },
                         title = if (!isDynamicVideo) archive.title else {
                             desc?.text?.replace("动态视频｜", "") ?: "NO TITLE"
                         },
@@ -1315,6 +1324,18 @@ object DynamicMajorType {
     const val LiveRcmd = "MAJOR_TYPE_LIVE_RCMD"
     const val Blocked = "MAJOR_TYPE_BLOCKED"
 }
+
+/**
+ * 富文本节点里这些类型带的是视频 / 番剧封面，不是图文图片。
+ * 兜底把它们当图片会让宫格和大图查看器里多出封面。
+ */
+private val VideoRichTextNodeTypes = setOf(
+    "RICH_TEXT_NODE_TYPE_AV",
+    "RICH_TEXT_NODE_TYPE_BV",
+    "RICH_TEXT_NODE_TYPE_VC",
+    "RICH_TEXT_NODE_TYPE_OGV_SEASON",
+    "RICH_TEXT_NODE_TYPE_OGV_EP"
+)
 
 private fun Module.isAuthorModule() = moduleType == DynModuleType.module_author
 private fun Module.isAuthorModuleForward() = moduleType == DynModuleType.module_author_forward

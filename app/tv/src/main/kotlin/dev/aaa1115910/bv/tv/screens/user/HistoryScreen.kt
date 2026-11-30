@@ -56,7 +56,7 @@ import dev.aaa1115910.bv.tv.component.VideoActionMenu
 import dev.aaa1115910.bv.tv.component.CardActionMenuItem
 import dev.aaa1115910.bv.tv.component.VideoActionMenuExtraItem
 import dev.aaa1115910.bv.tv.component.videocard.SmallVideoCard
-import dev.aaa1115910.bv.tv.util.blockDownFocusExitAtGridEnd
+import dev.aaa1115910.bv.tv.util.keepGridFocus
 import dev.aaa1115910.bv.tv.util.onMenuKeyDown
 import dev.aaa1115910.bv.tv.util.ProvideListBringIntoViewSpec
 import dev.aaa1115910.bv.tv.util.stableItemKey
@@ -210,7 +210,8 @@ fun HistoryScreen(
                 LazyVerticalGrid(
                     modifier = Modifier
                         .focusRestorer()
-                        .blockDownFocusExitAtGridEnd(
+                        .keepGridFocus(
+                            state = lazyGridState,
                             currentIndexProvider = { currentIndex },
                             itemCount = historyViewModel.histories.size,
                             columnCount = 4

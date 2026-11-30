@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import dev.aaa1115910.biliapi.entity.live.LiveAreaGroup
+import dev.aaa1115910.bv.tv.component.DynamicsTopNavItem
 import dev.aaa1115910.bv.tv.component.HomeTopNavItem
 import dev.aaa1115910.bv.tv.component.PgcTopNavItem
 import dev.aaa1115910.bv.tv.component.TopNavItem
@@ -343,6 +344,29 @@ fun parseUgcTopNavItemsOrder(orderString: String): List<UgcTopNavItem> {
 fun parsePgcTopNavItemsOrder(orderString: String): List<PgcTopNavItem> {
     return parseTopNavItemsOrder(orderString, PgcTopNavItem.entries)
 }
+
+/**
+ * 解析首页「动态」二级导航排序字符串。
+ *
+ * 与 UGC/PGC 不同，动态页的二级 tab 不允许全隐藏：配置里全被隐藏时取排序最靠前的一项，
+ * 只有一项时调用方不显示 tab 行（见 `DynamicsScreen`）。
+ */
+fun parseDynamicsNavItemsOrder(orderString: String): List<DynamicsTopNavItem> {
+    val configs = parseNavItemsOrderToConfig(orderString, DynamicsTopNavItem.entries.size)
+    val ordered = configs.mapNotNull { DynamicsTopNavItem.entries.getOrNull(it.ordinal) }
+    val visible = configs
+        .filterNot { it.hidden }
+        .mapNotNull { DynamicsTopNavItem.entries.getOrNull(it.ordinal) }
+    return visible.ifEmpty { ordered.take(1).ifEmpty { listOf(DynamicsTopNavItem.Video) } }
+}
+
+/**
+ * 获取根据设置过滤和排序后的首页「动态」二级导航项列表（Flow 版本）
+ */
+val dynamicsNavItemsFlow: Flow<List<DynamicsTopNavItem>>
+    get() = Prefs.dynamicsNavItemsOrderFlow.map { orderString ->
+        parseDynamicsNavItemsOrder(orderString)
+    }
 
 /**
  * 将指定导航项移到第一位并取消隐藏

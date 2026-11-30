@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,7 +38,7 @@ import dev.aaa1115910.bv.entity.carddata.VideoCardData
 import dev.aaa1115910.bv.tv.component.VideoActionMenu
 import dev.aaa1115910.bv.tv.component.videocard.SmallVideoCard
 import dev.aaa1115910.bv.tv.activities.video.VideoInfoActivity
-import dev.aaa1115910.bv.tv.util.blockDownFocusExitAtGridEnd
+import dev.aaa1115910.bv.tv.util.keepGridFocus
 import dev.aaa1115910.bv.tv.util.onMenuKeyDown
 import dev.aaa1115910.bv.tv.util.ProvideListBringIntoViewSpec
 import dev.aaa1115910.bv.tv.util.stableItemKey
@@ -54,6 +55,7 @@ fun TagScreen(
     val context = LocalContext.current
     val videoInfoRepository: VideoInfoRepository = koinInject()
     var currentIndex by remember { mutableIntStateOf(0) }
+    val lazyGridState = rememberLazyGridState()
     // 长按菜单状态
     var showVideoActionMenu by remember { mutableStateOf(false) }
     var menuAid by remember { mutableLongStateOf(0L) }
@@ -129,7 +131,8 @@ fun TagScreen(
                 modifier = Modifier
                     .padding(innerPadding)
                     .focusRestorer()
-                    .blockDownFocusExitAtGridEnd(
+                    .keepGridFocus(
+                        state = lazyGridState,
                         currentIndexProvider = { currentIndex },
                         itemCount = tagViewModel.topVideos.size,
                         columnCount = 4

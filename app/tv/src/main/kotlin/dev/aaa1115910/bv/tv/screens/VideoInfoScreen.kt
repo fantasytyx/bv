@@ -401,6 +401,10 @@ fun VideoInfoScreen(
     val onVideoDetailLoaded: suspend () -> Unit = onLoaded@{
         val detail = videoDetailViewModel.videoDetail ?: return@onLoaded
 
+        // PGC 跳转由下面 LaunchedEffect 统一处理；这里先拦住自动起播，
+        // 否则关掉「显示视频详情」时会直接用 UGC 播放器起播，回不到 PGC
+        if (!fromSeason && detail.redirectToEp && (detail.epid ?: 0) > 0) return@onLoaded
+
         updateVideoUserActionData()
         withContext(Dispatchers.Main) {
             setHistory()
@@ -579,16 +583,16 @@ fun VideoInfoScreen(
     }
 
     LaunchedEffect(videoDetailViewModel.videoDetail) {
-        //如果是从剧集页跳转回来的，那就不需要再跳转到剧集页了
-        if (fromSeason || (!showUGCVideoInfo && !forceShowDetail)) return@LaunchedEffect
-
+        // 从剧集页跳回来的不需要再跳；PGC 跳转不受「显示视频详情」开关影响
+        if (fromSeason) return@LaunchedEffect
         videoDetailViewModel.videoDetail?.let {
-            if (it.redirectToEp) {
+            val epId = it.epid?.takeIf { id -> id > 0 }
+            if (it.redirectToEp && epId != null) {
                 runCatching {
-                    logger.fInfo { "Redirect to ep ${it.epid}" }
+                    logger.fInfo { "Redirect to ep $epId" }
                     SeasonInfoActivity.actionStart(
                         context = context,
-                        epId = it.epid,
+                        epId = epId,
                         proxyArea = proxyArea
                     )
                     context.finish()

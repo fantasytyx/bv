@@ -47,6 +47,8 @@ import kotlinx.coroutines.launch
  *
  * @param leftEdgeFocusRequester 最左列按 LEFT 时直接聚焦的目标（左侧面板的「全部」）。
  *     交给默认焦点搜索会先落到面板里几何上最近的 UP 行、把面板列表滚走一段再跳回来。
+ * @param footerFocusable 底部状态行是否可聚焦（只在出错时允许，见 `SpaceContentStatus`）。
+ *     不可聚焦时到底的 DOWN 直接吞掉，避免焦点越过网格落到左侧导航栏。
  */
 @Composable
 fun DynamicWaterfall(
@@ -62,6 +64,7 @@ fun DynamicWaterfall(
     loadMoreThreshold: Int = 6,
     onItemLongClick: ((DynamicItem) -> Unit)? = null,
     leftEdgeFocusRequester: FocusRequester? = null,
+    footerFocusable: Boolean = false,
     footer: (@Composable () -> Unit)? = null
 ) {
     val scope = rememberCoroutineScope()
@@ -116,11 +119,11 @@ fun DynamicWaterfall(
             AndroidKeyEvent.KEYCODE_DPAD_UP -> GridVertical.Up
             else -> null
         }
-        if (nativeEvent.action != AndroidKeyEvent.ACTION_DOWN ||
-            direction == null ||
-            focusedIndex < 0
-        ) {
+        if (nativeEvent.action != AndroidKeyEvent.ACTION_DOWN || direction == null) {
             false
+        } else if (focusedIndex < 0) {
+            // 焦点在底部状态行：DOWN 直接吞掉（否则会掉到左侧导航栏），UP 交回默认搜索回到卡片
+            direction == GridVertical.Down
         } else {
             // 目标卡一直没组合出来时，残留的锚点会在下一次布局变化时劫持焦点，这里先作废
             pendingAnchor = null
@@ -166,7 +169,10 @@ fun DynamicWaterfall(
                     true
                 }
 
-                VerticalMove.Delegate -> false
+                // 到底且没有同列目标：UP 交回默认搜索（回 tab 栏），DOWN 吞掉（下层没有内容，
+                // 交回搜索会落到左侧导航栏）；只有状态行可聚焦（出错）时才把 DOWN 交给默认搜索
+                VerticalMove.Delegate ->
+                    direction == GridVertical.Down && !footerFocusable
             }
         }
     }
@@ -219,7 +225,7 @@ fun DynamicWaterfall(
         }
 
         if (footer != null) {
-            item(span = StaggeredGridItemSpan.FullLine) {
+            item(key = "space-content-status", span = StaggeredGridItemSpan.FullLine) {
                 // 焦点落在底部状态上时不再按卡片处理，避免上下键被卡片逻辑劫持
                 Box(
                     modifier = Modifier.onFocusChanged {

@@ -35,7 +35,7 @@ import dev.aaa1115910.bv.tv.activities.video.UpInfoActivity
 import dev.aaa1115910.bv.tv.activities.video.VideoInfoActivity
 import dev.aaa1115910.bv.tv.component.VideoActionMenu
 import dev.aaa1115910.bv.tv.component.videocard.SmallVideoCard
-import dev.aaa1115910.bv.tv.util.blockDownFocusExitAtGridEnd
+import dev.aaa1115910.bv.tv.util.keepGridFocus
 import dev.aaa1115910.bv.tv.util.onMenuKeyDown
 import dev.aaa1115910.bv.tv.util.ProvideListBringIntoViewSpec
 import dev.aaa1115910.bv.repository.VideoInfoRepository
@@ -110,7 +110,8 @@ fun RecommendScreen(
             modifier = modifier
                 .fillMaxSize()
                 .focusRestorer()
-                .blockDownFocusExitAtGridEnd(
+                .keepGridFocus(
+                    state = lazyGridState,
                     currentIndexProvider = { currentFocusedIndex },
                     itemCount = recommendViewModel.recommendVideoList.size,
                     columnCount = 4

@@ -39,8 +39,9 @@ data class WebFollowingSeason(
     val badge: String,
     @SerialName("badge_ep")
     val badgeEp: String,
+    /** 漫剧等类型的条目会返回空的 `{}`，因此字段全部可缺省 */
     @SerialName("badge_info")
-    val badgeInfo: BadgeInfo,
+    val badgeInfo: BadgeInfo = BadgeInfo(),
     @SerialName("badge_infos")
     val badgeInfos: BadgeInfos? = null,
     @SerialName("badge_type")
@@ -120,19 +121,19 @@ data class WebFollowingSeason(
     @Serializable
     data class BadgeInfo(
         @SerialName("bg_color")
-        val bgColor: String,
+        val bgColor: String = "",
         @SerialName("bg_color_night")
-        val bgColorNight: String,
+        val bgColorNight: String = "",
         val img: String? = null,
         @SerialName("multi_img")
-        val multiImg: MultiImg,
+        val multiImg: MultiImg = MultiImg(),
         val text: String? = null,
     ) {
         @Serializable
         data class MultiImg(
-            val color: String,
+            val color: String = "",
             @SerialName("medium_remind")
-            val mediumRemind: String
+            val mediumRemind: String = ""
         )
     }
 

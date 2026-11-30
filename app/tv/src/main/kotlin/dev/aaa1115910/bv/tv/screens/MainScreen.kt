@@ -38,6 +38,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.aaa1115910.bv.R
@@ -59,6 +60,8 @@ import dev.aaa1115910.bv.tv.screens.main.UgcContent
 import dev.aaa1115910.bv.tv.screens.main.currentSelectedTabs
 import dev.aaa1115910.bv.tv.screens.main.drawerItemFocusRequesters
 import dev.aaa1115910.bv.tv.screens.search.SearchInputScreen
+import dev.aaa1115910.bv.tv.util.DpadPressTracker
+import dev.aaa1115910.bv.tv.util.singleStepDpadKeys
 import dev.aaa1115910.bv.util.Prefs
 import dev.aaa1115910.bv.util.collectAsStateLazily
 import dev.aaa1115910.bv.util.fException
@@ -92,6 +95,14 @@ fun MainScreen(
     val pgcFocusRequester = remember { FocusRequester() }
     val liveFocusRequester = remember { FocusRequester() }
     val searchFocusRequester = remember { FocusRequester() }
+    // 方向键去重：同一次按压被投递两次时不让焦点跑两格
+    val dpadPressTracker = remember { DpadPressTracker() }
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
+
+    // 窗口失焦时可能收不到 KeyUp，清掉去重状态，避免之后的按键被误吞
+    LaunchedEffect(windowFocused) {
+        if (!windowFocused) dpadPressTracker.reset()
+    }
 
     // 时间显示状态
     var currentTime by remember {
@@ -152,6 +163,7 @@ fun MainScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(contentPadding)
+                .singleStepDpadKeys(dpadPressTracker)
         ) {
             val borderColor = MaterialTheme.colorScheme.surfaceContainerHigh
             val borderWidth = 1.dp

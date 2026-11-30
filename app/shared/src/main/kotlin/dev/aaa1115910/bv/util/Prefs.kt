@@ -581,6 +581,14 @@ object Prefs {
         get() = runBlocking { dsm.getPreferenceFlow(PrefKeys.prefDrawerNavItemsOrderRequest).first() }
         set(value) = runBlocking { dsm.editPreference(PrefKeys.prefDrawerNavItemsOrderKey, value) }
 
+    // 首页「动态」二级导航（视频 / 全部）排序和隐藏状态
+    val dynamicsNavItemsOrderFlow: Flow<String>
+        get() = dsm.getPreferenceFlow(PrefKeys.prefDynamicsNavItemsOrderRequest)
+
+    var dynamicsNavItemsOrder: String
+        get() = runBlocking { dsm.getPreferenceFlow(PrefKeys.prefDynamicsNavItemsOrderRequest).first() }
+        set(value) = runBlocking { dsm.editPreference(PrefKeys.prefDynamicsNavItemsOrderKey, value) }
+
     // 缓存的直播分区列表（供设置页使用）
     var cachedLiveAreaGroups: String
         get() = runBlocking { dsm.getPreferenceFlow(PrefKeys.prefCachedLiveAreaGroupsRequest).first() }
@@ -735,6 +743,7 @@ object PrefKeys {
     val prefPgcNavItemsOrderKey = stringPreferencesKey("pgc_nav_items_order")
     val prefLiveNavItemsOrderKey = stringPreferencesKey("live_nav_items_order")
     val prefDrawerNavItemsOrderKey = stringPreferencesKey("drawer_nav_items_order")
+    val prefDynamicsNavItemsOrderKey = stringPreferencesKey("dynamics_nav_items_order")
     val prefCachedLiveAreaGroupsKey = stringPreferencesKey("cached_live_area_groups")
     val prefEnableAsyncQueueing = booleanPreferencesKey("enable_async_queueing")
     val prefEnableScreenRefreshRateMatching = booleanPreferencesKey("enable_screen_refresh_rate_matching")
@@ -845,6 +854,7 @@ object PrefKeys {
     val prefPgcNavItemsOrderRequest = PreferenceRequest(prefPgcNavItemsOrderKey, "")
     val prefLiveNavItemsOrderRequest = PreferenceRequest(prefLiveNavItemsOrderKey, "")
     val prefDrawerNavItemsOrderRequest = PreferenceRequest(prefDrawerNavItemsOrderKey, "")
+    val prefDynamicsNavItemsOrderRequest = PreferenceRequest(prefDynamicsNavItemsOrderKey, "")
     val prefCachedLiveAreaGroupsRequest = PreferenceRequest(prefCachedLiveAreaGroupsKey, "")
     val prefEnableAsyncQueueingRequest = PreferenceRequest(prefEnableAsyncQueueing, false)
     val prefEnableScreenRefreshRateMatchingRequest = PreferenceRequest(prefEnableScreenRefreshRateMatching, false)

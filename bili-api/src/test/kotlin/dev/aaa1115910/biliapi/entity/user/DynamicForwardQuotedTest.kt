@@ -137,6 +137,27 @@ class DynamicForwardQuotedTest {
     }
 
     @Test
+    fun `quoted opus rich text nodes skip video covers`() {
+        val dynamic = forward(
+            """{"id_str":"105","type":"DYNAMIC_TYPE_DRAW","modules":{
+            ${author("亚特兰Atlan")},
+            "module_dynamic":{"major":{"type":"MAJOR_TYPE_OPUS","opus":{
+            "title":"","summary":{"text":"正文","rich_text_nodes":[
+            {"type":"RICH_TEXT_NODE_TYPE_PIC","text":"","pics":[
+            {"url":"https://i0.hdslb.com/inline.jpg","width":100,"height":100}]},
+            {"type":"RICH_TEXT_NODE_TYPE_BV","text":"BV1K4hg6WE9Z","rid":"BV1K4hg6WE9Z","pics":[
+            {"url":"https://i0.hdslb.com/video-cover.jpg","width":100,"height":100}]}]},"pics":[]}}},
+            ${stat()}}}"""
+        )
+
+        // 视频节点的 pics 是封面，不能跟着富文本里的图片一起进宫格
+        assertEquals(
+            listOf("https://i0.hdslb.com/inline.jpg"),
+            dynamic.orig?.draw?.images?.map { it.url }
+        )
+    }
+
+    @Test
     fun `dynamic list keeps every forward card of the page`() {
         val items = listOf(
             forwardPayload(opusOrig()),

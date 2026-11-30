@@ -52,7 +52,7 @@ import dev.aaa1115910.bv.tv.screens.user.SpaceCollectionCard
 import dev.aaa1115910.bv.tv.screens.user.SpaceContentStatus
 import dev.aaa1115910.bv.tv.screens.user.UpSpaceHeaderChip
 import dev.aaa1115910.bv.tv.util.ProvideListBringIntoViewSpec
-import dev.aaa1115910.bv.tv.util.blockDownFocusExitAtGridEnd
+import dev.aaa1115910.bv.tv.util.keepGridFocus
 import dev.aaa1115910.bv.tv.util.gridFocusItemCount
 import dev.aaa1115910.bv.tv.util.requestFocusWithRetry
 import dev.aaa1115910.bv.tv.util.stableItemKey
@@ -168,11 +168,12 @@ fun OtherFavoriteScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .focusRestorer()
-                            .blockDownFocusExitAtGridEnd(
+                            .keepGridFocus(
+                                state = contentGridState,
                                 currentIndexProvider = { currentIndex },
                                 itemCount = gridFocusItemCount(
                                     contentItemCount = viewModel.contentVideos.size,
-                                    footerFocusable = true,
+                                    footerFocusable = viewModel.contentPaging.error != null,
                                     columnCount = GridColumns
                                 ),
                                 columnCount = GridColumns
@@ -221,7 +222,7 @@ fun OtherFavoriteScreen(
                             )
                         }
 
-                        item(span = { GridItemSpan(maxLineSpan) }) {
+                        item(key = "other-favorite-content-status", span = { GridItemSpan(maxLineSpan) }) {
                             SpaceContentStatus(
                                 loading = viewModel.contentPaging.loading,
                                 error = viewModel.contentPaging.error,
@@ -240,11 +241,12 @@ fun OtherFavoriteScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .focusRestorer()
-                            .blockDownFocusExitAtGridEnd(
+                            .keepGridFocus(
+                                state = articleGridState,
                                 currentIndexProvider = { currentIndex },
                                 itemCount = gridFocusItemCount(
                                     contentItemCount = viewModel.articles.size,
-                                    footerFocusable = true,
+                                    footerFocusable = viewModel.articlesPaging.error != null,
                                     columnCount = GridColumns
                                 ),
                                 columnCount = GridColumns
@@ -271,7 +273,7 @@ fun OtherFavoriteScreen(
                             )
                         }
 
-                        item(span = { GridItemSpan(maxLineSpan) }) {
+                        item(key = "other-favorite-article-status", span = { GridItemSpan(maxLineSpan) }) {
                             SpaceContentStatus(
                                 loading = viewModel.articlesPaging.loading,
                                 error = viewModel.articlesPaging.error,
@@ -288,11 +290,12 @@ fun OtherFavoriteScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .focusRestorer()
-                            .blockDownFocusExitAtGridEnd(
+                            .keepGridFocus(
+                                state = folderGridState,
                                 currentIndexProvider = { currentIndex },
                                 itemCount = gridFocusItemCount(
                                     contentItemCount = viewModel.folders.size,
-                                    footerFocusable = true,
+                                    footerFocusable = viewModel.foldersPaging.error != null,
                                     columnCount = GridColumns
                                 ),
                                 columnCount = GridColumns
@@ -339,7 +342,7 @@ fun OtherFavoriteScreen(
                             )
                         }
 
-                        item(span = { GridItemSpan(maxLineSpan) }) {
+                        item(key = "other-favorite-folder-status", span = { GridItemSpan(maxLineSpan) }) {
                             SpaceContentStatus(
                                 loading = viewModel.foldersPaging.loading,
                                 error = viewModel.foldersPaging.error,

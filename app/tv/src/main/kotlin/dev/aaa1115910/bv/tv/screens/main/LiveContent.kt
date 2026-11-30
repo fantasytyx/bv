@@ -42,7 +42,7 @@ import dev.aaa1115910.bv.tv.component.TopNav
 import dev.aaa1115910.bv.tv.component.TopNavItem
 import dev.aaa1115910.bv.tv.component.live.LiveRoomActionMenu
 import dev.aaa1115910.bv.tv.component.live.LiveRoomCard
-import dev.aaa1115910.bv.tv.util.blockDownFocusExitAtGridEnd
+import dev.aaa1115910.bv.tv.util.keepGridFocus
 import dev.aaa1115910.bv.tv.util.getLiveNavItemAreaGroup
 import dev.aaa1115910.bv.tv.util.isLiveAreaItem
 import dev.aaa1115910.bv.tv.util.isLiveFollowingItem
@@ -300,7 +300,8 @@ fun LiveContent(
                         modifier = Modifier
                             .fillMaxSize()
                             .focusRestorer()
-                            .blockDownFocusExitAtGridEnd(
+                            .keepGridFocus(
+                                state = gridState,
                                 currentIndexProvider = { focusedIndex },
                                 itemCount = totalItems,
                                 columnCount = 4

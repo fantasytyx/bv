@@ -1,6 +1,5 @@
 package dev.aaa1115910.bv.tv.screens.main.home
 
-import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -34,10 +33,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -54,18 +55,20 @@ import dev.aaa1115910.bv.tv.R
 import dev.aaa1115910.bv.tv.activities.user.FollowActivity
 import dev.aaa1115910.bv.tv.activities.video.SeasonInfoActivity
 import dev.aaa1115910.bv.tv.activities.video.VideoInfoActivity
-import dev.aaa1115910.bv.tv.component.TopNav
-import dev.aaa1115910.bv.tv.component.TopNavItem
-import dev.aaa1115910.bv.tv.component.VideoActionMenu
 import dev.aaa1115910.bv.tv.component.CardActionMenuItem
+import dev.aaa1115910.bv.tv.component.DynamicsTopNavItem
+import dev.aaa1115910.bv.tv.component.TopNav
+import dev.aaa1115910.bv.tv.component.VideoActionMenu
 import dev.aaa1115910.bv.tv.component.VideoActionMenuExtraItem
 import dev.aaa1115910.bv.tv.component.videocard.SmallVideoCard
 import dev.aaa1115910.bv.tv.screens.user.DynamicWaterfall
 import dev.aaa1115910.bv.tv.screens.user.SpaceContentStatus
 import dev.aaa1115910.bv.tv.screens.user.openDynamic
-import dev.aaa1115910.bv.tv.util.blockDownFocusExitAtGridEnd
+import dev.aaa1115910.bv.tv.util.keepGridFocus
+import dev.aaa1115910.bv.tv.util.dynamicsNavItemsFlow
 import dev.aaa1115910.bv.tv.util.gridFocusItemCount
 import dev.aaa1115910.bv.tv.util.onMenuKeyDown
+import dev.aaa1115910.bv.tv.util.parseDynamicsNavItemsOrder
 import dev.aaa1115910.bv.tv.util.ProvideListBringIntoViewSpec
 import dev.aaa1115910.bv.tv.util.redirectLeftFocusAtLeftEdge
 import dev.aaa1115910.bv.tv.util.requestFocusWithRetry
@@ -79,13 +82,6 @@ import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 
-private enum class DynamicTab(private val displayName: String) : TopNavItem {
-    Video("视频"),
-    All("全部");
-
-    override fun getDisplayName(context: Context): String = displayName
-}
-
 @Composable
 fun DynamicsScreen(
     modifier: Modifier = Modifier,
@@ -95,10 +91,17 @@ fun DynamicsScreen(
     panelViewModel: FollowedUpPanelViewModel = koinViewModel()
 ) {
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     val videoInfoRepository: VideoInfoRepository = koinInject()
-    val tabItems = remember { DynamicTab.entries.toList() }
-    var selectedTab by remember { mutableStateOf(DynamicTab.Video) }
+    val tabItems by dynamicsNavItemsFlow.collectAsStateLazily {
+        parseDynamicsNavItemsOrder(Prefs.dynamicsNavItemsOrder)
+    }
+    var selectedTab by remember { mutableStateOf(DynamicsTopNavItem.Video) }
+    // 设置里能隐藏/排序二级 tab：选中的那个被隐藏后回落到第一个可见项
+    val currentTab = tabItems.firstOrNull { it == selectedTab } ?: tabItems.first()
+    // 只剩一个 tab 时不显示二级 tab 行
+    val showTabBar = tabItems.size > 1
     val tabFocusRequester = remember { FocusRequester() }
     val panelFocusRequester = remember { FocusRequester() }
     var contentHasFocus by remember { mutableStateOf(false) }
@@ -123,6 +126,8 @@ fun DynamicsScreen(
     }
     val onClickVideo: (DynamicVideo) -> Unit = { dynamic ->
         val proxyArea = ProxyArea.checkProxyArea(dynamic.title)
+        // PGC 身份在 Dynamic.kt 的映射层已经把 0 归一化成 null；
+        // 「UGC 壳、实为 PGC」的稿件通常只有 seasonId，没有 epid
         val hasSeasonHint = dynamic.seasonId != null || dynamic.epid != null
 
         videoInfoRepository.setPreloadedVideoList(
@@ -189,29 +194,37 @@ fun DynamicsScreen(
     }
 
     // 切到「全部」时由 ViewModel 决定该拉关注流还是选中 UP 的下一页；已加载过的不会重复请求
-    LaunchedEffect(selectedTab) {
-        if (selectedTab == DynamicTab.All) dynamicViewModel.ensureCurrentFeedLoaded()
+    LaunchedEffect(currentTab) {
+        if (currentTab == DynamicsTopNavItem.All) dynamicViewModel.ensureCurrentFeedLoaded()
+    }
+
+    // 二级 tab 被隐藏/重排后，选中项要落回可见项上（tab 行渲染时会把选中状态交给 TopNav）
+    LaunchedEffect(tabItems) {
+        if (selectedTab !in tabItems) selectedTab = currentTab
     }
 
     // 内容区按返回：直接回到顶部二级 Tab（已关注 UP 面板用左键进入）
-    BackHandler(enabled = contentHasFocus) {
+    // 只剩一个 tab 时没有 tab 行，返回交给上层（回左侧主导航）
+    BackHandler(enabled = showTabBar && contentHasFocus) {
         tabFocusRequester.requestFocus()
     }
 
     Column(modifier = modifier.fillMaxSize()) {
-        TopNav(
-            paddingTop = 0.dp,
-            items = tabItems,
-            useSmallSize = true,
-            initialSelectedItem = selectedTab,
-            navSwitchMode = navSwitchMode,
-            tabFocusRequester = tabFocusRequester,
-            onSelectedChanged = { selectedTab = it as DynamicTab },
-            // 面板在左侧时，二级 Tab 第一项按 ← 进面板的「全部」，和内容区最左列按 ← 的落点一致
-            onLeftKeyEvent = {
-                if (showPanel) panelFocusRequester.requestFocus()
-            }
-        )
+        if (showTabBar) {
+            TopNav(
+                paddingTop = 0.dp,
+                items = tabItems,
+                useSmallSize = true,
+                initialSelectedItem = currentTab,
+                navSwitchMode = navSwitchMode,
+                tabFocusRequester = tabFocusRequester,
+                onSelectedChanged = { selectedTab = it as DynamicsTopNavItem },
+                // 面板在左侧时，二级 Tab 第一项按 ← 进面板的「全部」，和内容区最左列按 ← 的落点一致
+                onLeftKeyEvent = {
+                    if (showPanel) panelFocusRequester.requestFocus()
+                }
+            )
+        }
         Row(
             modifier = Modifier
                 .weight(1f)
@@ -228,9 +241,16 @@ fun DynamicsScreen(
                         // 换数据源：右侧两个 tab 的列表都要回到顶部，由各自 tab 消费这个版本号
                         feedResetVersion++
                     },
-                    onBack = { tabFocusRequester.requestFocus() },
+                    // 没有二级 tab 行时，面板按返回 / 顶部再按 ↑ 都改成交给右侧内容区与上方的首页导航
+                    onBack = {
+                        if (showTabBar) tabFocusRequester.requestFocus()
+                        else focusManager.moveFocus(FocusDirection.Right)
+                    },
                     // 面板最上面的刷新按钮再按 ↑：交回二级 Tab 的当前选中项（topNav 里共享的 requester 挂在选中项上）
-                    onFocusSelectedTab = { tabFocusRequester.requestFocus() }
+                    onFocusSelectedTab = {
+                        if (showTabBar) tabFocusRequester.requestFocus()
+                        else focusManager.moveFocus(FocusDirection.Up)
+                    }
                 )
             }
             Box(
@@ -240,8 +260,8 @@ fun DynamicsScreen(
                     .onFocusChanged { contentHasFocus = it.hasFocus }
             ) {
                 if (dynamicViewModel.isLogin) {
-                    when (selectedTab) {
-                        DynamicTab.Video -> {
+                    when (currentTab) {
+                        DynamicsTopNavItem.Video -> {
                             // 消费「回到顶部」请求。挂在本 tab 的组合里：列表此时已布局，
                             // scrollToItem 的「等首次布局」不会一直挂起，且会强制重measure
                             LaunchedEffect(feedResetVersion) {
@@ -266,11 +286,14 @@ fun DynamicsScreen(
                             ProvideListBringIntoViewSpec {
                                 LazyVerticalGrid(
                                     modifier = Modifier.fillMaxSize().focusRestorer()
-                                        .blockDownFocusExitAtGridEnd(
+                                        .keepGridFocus(
+                                            state = lazyGridState,
                                             currentIndexProvider = { currentFocusedIndex },
                                             itemCount = gridFocusItemCount(
                                                 contentItemCount = dynamicViewModel.currentVideos.size,
-                                                footerFocusable = true,
+                                                // 只有出错时状态行才占焦点（见 SpaceContentStatus），平时 DOWN 停在最后一行，
+                                                // 避免翻页追加把状态行挤出组合、焦点掉到左侧导航栏
+                                                footerFocusable = dynamicViewModel.currentVideoPaging.error != null,
                                                 columnCount = columns
                                             ),
                                             columnCount = columns
@@ -354,7 +377,10 @@ fun DynamicsScreen(
                                 }
 
                                 if (dynamicViewModel.currentVideos.isNotEmpty()) {
-                                    item(span = { GridItemSpan(maxLineSpan) }) {
+                                    item(
+                                        key = "dynamics-video-status",
+                                        span = { GridItemSpan(maxLineSpan) }
+                                    ) {
                                         SpaceContentStatus(
                                             loading = dynamicViewModel.currentVideoPaging.loading,
                                             error = dynamicViewModel.currentVideoPaging.error,
@@ -392,7 +418,7 @@ fun DynamicsScreen(
                         )
                     }
 
-                    DynamicTab.All -> {
+                    DynamicsTopNavItem.All -> {
                         // 与视频 tab 相同：切到本 tab 时消费未处理的「回到顶部」请求
                         LaunchedEffect(feedResetVersion) {
                             if (allResetConsumed == feedResetVersion) return@LaunchedEffect
@@ -424,6 +450,7 @@ fun DynamicsScreen(
                             horizontalSpacing = if (showPanel) 16.dp else 24.dp,
                             onItemLongClick = { menuDynamic = it },
                             leftEdgeFocusRequester = panelFocusRequester.takeIf { showPanel },
+                            footerFocusable = dynamicViewModel.currentAllPaging.error != null,
                             footer = {
                                 SpaceContentStatus(
                                     loading = dynamicViewModel.currentAllPaging.loading,

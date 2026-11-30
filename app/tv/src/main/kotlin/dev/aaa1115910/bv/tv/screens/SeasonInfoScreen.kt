@@ -229,8 +229,10 @@ fun SeasonInfoScreen(
     LaunchedEffect(Unit) {
         videoInfoRepository.relatedVideos.clear()
         
-        val epId = intent.getIntExtra("epid", 0)
-        val seasonId = intent.getIntExtra("seasonid", 0)
+        // 没传的 extra 读出来是 0，必须还原成 null：
+        // 否则后面 `seasonId ?: 响应里的 season_id` 兜底会失效，用 season_id=0 请求用户状态直接 -404
+        val epId = intent.getIntExtra("epid", 0).takeIf { it > 0 }
+        val seasonId = intent.getIntExtra("seasonid", 0).takeIf { it > 0 }
         val proxyAreaIndex = intent.getIntExtra("proxy_area", 0)
         val proxyArea = ProxyArea.entries[proxyAreaIndex]
         logger.fInfo { "Read extras from content: [epId=$epId, seasonId=$seasonId, proxyArea=$proxyArea]" }

@@ -1,5 +1,6 @@
 package dev.aaa1115910.biliapi.entity.user
 
+import dev.aaa1115910.biliapi.entity.Picture
 import dev.aaa1115910.biliapi.http.entity.user.OpusDetailData
 import dev.aaa1115910.biliapi.http.entity.user.OpusDetailText
 import dev.aaa1115910.biliapi.http.entity.user.OpusDetailUgc
@@ -49,8 +50,11 @@ data class ArticleViewData(
     companion object {
         fun fromDynamic(dynamic: DynamicItem): ArticleViewData {
             val draw = dynamic.draw
-            val images = draw?.images.orEmpty().map { it.url }
-                .ifEmpty { dynamic.article?.covers.orEmpty() }
+            val images = draw?.images.orEmpty()
+                .ifEmpty {
+                    dynamic.article?.covers.orEmpty()
+                        .map { Picture(url = it, width = 0, height = 0, key = "") }
+                }
             val text = listOf(
                 draw?.text,
                 dynamic.word?.text,
@@ -60,7 +64,17 @@ data class ArticleViewData(
             ).firstOrNull { !it.isNullOrBlank() }.orEmpty().trim()
             val paragraphs = buildList {
                 if (text.isNotBlank()) add(ArticleParagraph(text = text))
-                images.filter { it.isNotBlank() }.forEach { add(ArticleParagraph(imageUrl = it)) }
+                // 动态的图片是同一个图集，共用一个图片组（详情页按宫格展示）
+                images.filter { it.url.isNotBlank() }.forEach {
+                    add(
+                        ArticleParagraph(
+                            imageUrl = it.url,
+                            imageGroup = 0,
+                            imageWidth = it.width,
+                            imageHeight = it.height
+                        )
+                    )
+                }
             }
 
             return ArticleViewData(
@@ -101,23 +115,50 @@ data class ArticleViewData(
             val moduleTitle = modules.firstNotNullOfOrNull {
                 it.title?.text?.takeIf { title -> title.isNotBlank() }
             }
-            // 纯图集帖的图片只在 MODULE_TYPE_TOP 的 album 里，paragraphs 只有文字
-            val albumPics = modules.firstNotNullOfOrNull { it.top?.display?.album?.pics }.orEmpty()
+            // 纯图集帖的图片只在 MODULE_TYPE_TOP 的 album 里，paragraphs 只有文字。
+            // display.type == 2 是视频（album 里放的是视频封面），视频本身由正文里的视频卡展示，
+            // 封面不能再混进图片宫格 / 大图查看器。
+            val albumPics = modules.firstNotNullOfOrNull { module ->
+                module.top?.display?.takeIf { it.type != 2 }?.album?.pics
+            }.orEmpty()
+            val albumImages = albumPics.filter { it.url.isNotBlank() }.distinctBy { it.url }
+            val albumImageUrls = albumImages.map { it.url }
 
             val paragraphs = buildList {
+                // MODULE_TYPE_TOP 的图集排在 MODULE_TYPE_CONTENT 前面（与网页一致），自成图片组
+                albumImages.forEach {
+                    add(
+                        ArticleParagraph(
+                            imageUrl = it.url,
+                            imageGroup = 0,
+                            imageWidth = it.width,
+                            imageHeight = it.height
+                        )
+                    )
+                }
+                // 组号 0 已被 TOP 图集占用
+                var imageGroup = 1
                 content?.paragraphs.orEmpty().forEach { paragraph ->
                     paragraph.text?.toPlainText()?.takeIf { it.isNotBlank() }
                         ?.let { add(ArticleParagraph(text = it)) }
-                    paragraph.pic?.pics.orEmpty()
-                        .filter { it.url.isNotBlank() }
-                        .forEach { add(ArticleParagraph(imageUrl = it.url)) }
+                    // TOP 图集里已经展示过的图不再重复
+                    val pics = paragraph.pic?.pics.orEmpty()
+                        .filter { it.url.isNotBlank() && it.url !in albumImageUrls }
+                    if (pics.isNotEmpty()) {
+                        // 同一段落下发的多张图是一个图集，共用一个图片组
+                        pics.forEach {
+                            add(
+                                ArticleParagraph(
+                                    imageUrl = it.url,
+                                    imageGroup = imageGroup,
+                                    imageWidth = it.width,
+                                    imageHeight = it.height
+                                )
+                            )
+                        }
+                        imageGroup++
+                    }
                 }
-                val existingImageUrls = mapNotNull { it.imageUrl }.toSet()
-                albumPics.asSequence()
-                    .map { it.url }
-                    .filter { it.isNotBlank() && it !in existingImageUrls }
-                    .distinct()
-                    .forEach { add(ArticleParagraph(imageUrl = it)) }
             }
 
             return ArticleViewData(
@@ -166,7 +207,18 @@ private fun OpusDetailUgc.toArticleVideo(): ArticleVideo? {
 
 data class ArticleParagraph(
     val text: String = "",
-    val imageUrl: String? = null
+    val imageUrl: String? = null,
+    /**
+     * 图片所属的图片组。
+     *
+     * 同一次下发的多张图（图文里同一段落的图集、图集帖的图片、动态的一个图集）共用一个组，
+     * 详情页把它们排成宫格的缩略图；不同组或没有组信息（null）的图片各自独立按原图比例展示。
+     */
+    val imageGroup: Int? = null,
+    /** 原图宽（像素），0 表示接口没给：版面按内容区宽度展示 */
+    val imageWidth: Int = 0,
+    /** 原图高（像素），0 表示接口没给 */
+    val imageHeight: Int = 0
 )
 
 data class ArticleVideo(

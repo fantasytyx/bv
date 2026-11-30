@@ -31,6 +31,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -43,6 +44,8 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil.compose.AsyncImagePainter
 import coil.compose.rememberAsyncImagePainter
+import coil.request.ImageRequest
+import coil.size.Size
 import dev.aaa1115910.biliapi.entity.Picture
 import kotlin.math.max
 import dev.aaa1115910.bv.util.isDpadDown
@@ -80,11 +83,21 @@ fun FullscreenImageViewer(
 
     val focusRequester = remember { FocusRequester() }
 
+    val context = LocalContext.current
     val isBitmapItem = currentIndex in bitmapOverrides
     val painter = if (isBitmapItem) {
         BitmapPainter(bitmapOverrides[currentIndex]!!)
     } else {
-        rememberAsyncImagePainter(model = pictures[currentIndex].url)
+        val pictureUrl = pictures[currentIndex].url
+        // 显式按原图尺寸请求：否则 Coil 会用画布尺寸作为请求尺寸，切图时下一张会沿用上一张已渲染的尺寸，
+        // 相同 URL 还会命中该尺寸的内存缓存，导致越切越小
+        val request = remember(pictureUrl) {
+            ImageRequest.Builder(context)
+                .data(pictureUrl)
+                .size(Size.ORIGINAL)
+                .build()
+        }
+        rememberAsyncImagePainter(model = request)
     }
 
     LaunchedEffect(Unit) {

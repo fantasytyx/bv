@@ -275,6 +275,10 @@
     <string name="settings_ui_pgc_nav_items_title">PGC 导航项</string>
     <string name="settings_ui_pgc_nav_items_text">设置 PGC 页顶部导航项的显示顺序和隐藏状态</string>
     <string name="settings_ui_pgc_nav_items_hint">使用左右键移动顺序，按确认键切换显示/隐藏</string>
+    <string name="settings_ui_dynamics_nav_items_title">动态页二级导航项</string>
+    <string name="settings_ui_dynamics_nav_items_text">设置首页-动态页「视频 / 全部」二级 Tab 的显示顺序和隐藏状态，至少保留一个</string>
+    <string name="settings_ui_dynamics_nav_items_hint">使用左右键移动顺序，按确认键切换显示/隐藏（至少保留一个，只剩一个时不显示二级 Tab）</string>
+    <string name="settings_ui_dynamics_nav_items_keep_one">至少保留一个二级 Tab</string>
     <string name="settings_ui_live_nav_items_title">直播导航项</string>
     <string name="settings_ui_live_nav_items_text">设置直播页顶部导航项的显示顺序和隐藏状态</string>
     <string name="settings_ui_live_nav_items_hint">使用左右键移动顺序，按确认键切换显示/隐藏</string>

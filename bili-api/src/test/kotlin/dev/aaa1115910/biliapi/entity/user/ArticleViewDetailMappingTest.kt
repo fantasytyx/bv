@@ -36,6 +36,8 @@ class ArticleViewDetailMappingTest {
         assertEquals("全场最忧郁", article.title)
         assertEquals("正文", article.bodyText)
         assertEquals(listOf("https://example.com/a.png"), article.paragraphs.mapNotNull { it.imageUrl })
+        // 动态的图片是一个图集，共用一个图片组（详情页按宫格展示）
+        assertEquals(listOf(0), article.paragraphs.mapNotNull { it.imageGroup })
         assertEquals("up", article.authorName)
         assertEquals("3天前", article.publishTime)
         assertEquals(501, article.likeCount)
@@ -98,6 +100,7 @@ class ArticleViewDetailMappingTest {
         assertEquals("orig", quoted?.authorName)
         assertEquals("原动态正文", quoted?.bodyText)
         assertEquals(listOf("https://example.com/q.png"), quoted?.paragraphs?.mapNotNull { it.imageUrl })
+        assertEquals(listOf(0), quoted?.paragraphs?.mapNotNull { it.imageGroup })
     }
 
     @Test

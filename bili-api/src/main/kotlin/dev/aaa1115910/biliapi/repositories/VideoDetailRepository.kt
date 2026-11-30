@@ -175,14 +175,14 @@ class VideoDetailRepository(
         when (preferApiType) {
             ApiType.Web -> {
                 val webSeasonData = BiliHttpApi.getWebSeasonInfo(
-                    epId = epid,
-                    seasonId = seasonId,
+                    epId = epid?.takeIf { it > 0 },
+                    seasonId = seasonId?.takeIf { it > 0 },
                     sessData = authRepository.sessionData ?: ""
                 ).getResponseData()
                 webSeasonData.userStatus = BiliHttpApi.getSeasonUserStatus(
-                    // 只带 epId 打开剧集页时（如稍后再看的 PGC 条目）seasonId 为空，
+                    // 只带 epId 打开剧集页时（如稍后再看的 PGC 条目）seasonId 为空或 0，
                     // 用番剧信息响应里回带的 season_id 补上
-                    seasonId = seasonId ?: webSeasonData.seasonId,
+                    seasonId = seasonId?.takeIf { it > 0 } ?: webSeasonData.seasonId,
                     sessData = authRepository.sessionData ?: ""
                 ).getResponseData()
                 val seasonDetail = SeasonDetail.fromSeasonData(webSeasonData)
@@ -206,8 +206,8 @@ class VideoDetailRepository(
 
             ApiType.App -> {
                 val appSeasonData = BiliHttpApi.getAppSeasonInfo(
-                    epId = epid,
-                    seasonId = seasonId,
+                    epId = epid?.takeIf { it > 0 },
+                    seasonId = seasonId?.takeIf { it > 0 },
                     mobiApp = "android_hd",
                     accessKey = authRepository.accessToken ?: ""
                 ).getResponseData()

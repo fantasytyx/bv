@@ -26,6 +26,7 @@
 | v15 | 新增**文章动态**（`DYNAMIC_TYPE_ARTICLE`）卡片：兼容旧版 `MAJOR_TYPE_ARTICLE`（`major.article`）与新版「投稿了文章」（`MAJOR_TYPE_OPUS`，`major.article` 为 `null`，内容在 `major.opus`）；卡片按图文排版渲染标题/正文/封面，角标改为「文章」，点击仍进动态详情（详情页提供「打开专栏」） |
 | v16 | 图文详情页改用 `/x/polymer/web-dynamic/v1/opus/detail`（`features=htmlNewStyle`），**仍然只发一个请求**：动态详情接口的 `module_stat` 只有转发/评论/点赞，**没有 `favorite`**，收藏数一直显示 0；opus 详情一份响应就含正文/图片/附带视频、互动数（含收藏数与「我已收藏」状态）与评论 id。`ArticleViewData.fromOpusDetail` 负责映射，`ApiSign` 把该端点加入 wbi 签名列表 |
 | v17 | 修复纯文本图文详情「卡在加载中」（实测小米电视 S Pro MiniLED）：根因是「加载中 → 内容」的切换帧在该机型上被丢掉，加载态又是一屏静止内容、切换后没有后续重绘，页面就停在上一次绘制的「加载中」，按任意键触发重绘才显示；带图片的图文会被 Coil 图片解码后的一次重绘顺手刷出来，所以只有纯文本图文（页面上没有任何 `AsyncImage`）暴露。修法：加载态换成转圈指示器并保持动画、内容态淡入（`ArticleContentFadeInMillis`，保证切换后有若干次重绘）、加载/错误态自身可聚焦并取焦（此前这一屏没有任何可聚焦控件，遥控器按键完全不响应）、请求加 20s 超时与「重试」按钮 |
+| v18 | 修正图文/动态详情正文的上下键手感：**回弹**的根因是聚焦新块时 bring-into-view 把内容对齐到视口 30% 处，于是「按键滚过去 → 聚焦 → 又被拽回来一段」，且 `animateScrollToItem` 还会整屏跳；现改为「只要目标还有一部分在视口里就不滚」（`DetailBringIntoViewSpec`）、边界换项时瞬移一个步长再请求焦点（`focusItem`）。步长从固定 120px 改为**视口高度的固定比例**（`DetailScrollStepRatio`）并换成 120ms 匀速动画，剩余量不到「步长 × `DetailScrollMinRemainRatio`」时直接换项（不再出现只滚 1~2 像素的废按键）。滚动停下后按 `focusedItemIndex` 把滑出视口的焦点拉回最近的可见项，高亮与 OK 始终有落点 |
 
 ## 1. 背景与目标
 
@@ -691,7 +692,7 @@ fun formatDynamicCount(count: Int): String = when {
 | `n >= 3` | 3 列，**只渲染前 3 张**，每张 1:1 |
 | `n > 3` | 第 3 张右下角叠加 `+(n-3)张` |
 
-- 覆盖层：图片右下角 6dp 内边距，黑色 55% 底 + 白字，`bodySmall`，圆角 4dp；文案严格为 `+${n - 3}张`（例：7 张 → `+4张`，20 张 → `+17张`）。覆盖层不单独占位，压在图片上。
+- 覆盖层：图片右下角 6dp 内边距，黑色 55% 底 + 白字，`bodySmall`，圆角 4dp；文案严格为 `{icon}+${n - 3}`（例：7 张 → `🖼+4`，20 张 → `🖼+17`）。覆盖层不单独占位，压在图片上。
 - 图片统一 `ContentScale.Crop`；单图用 `ImageSize.DynamicSingleImage`（只给宽度，保持原图比例），宫格用 `ImageSize.DynamicImageCover`（1:1，`360w_360h_1c`）。
 - 图片本身不可聚焦；点击整卡进入 `ArticleActivity`。
 - 标题与正文去重规则见 5.5；标题为空时只渲染正文。

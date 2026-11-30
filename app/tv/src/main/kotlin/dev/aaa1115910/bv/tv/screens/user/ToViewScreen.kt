@@ -61,7 +61,7 @@ import dev.aaa1115910.bv.tv.util.ProvideListBringIntoViewSpec
 import dev.aaa1115910.bv.tv.util.stableItemKey
 import dev.aaa1115910.bv.util.requestFocus
 import dev.aaa1115910.bv.repository.VideoInfoRepository
-import dev.aaa1115910.bv.tv.util.blockDownFocusExitAtGridEnd
+import dev.aaa1115910.bv.tv.util.keepGridFocus
 import dev.aaa1115910.bv.viewmodel.user.ToViewViewModel
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
@@ -207,7 +207,8 @@ fun ToViewScreen(
                 LazyVerticalGrid(
                     modifier = Modifier
                         .focusRestorer()
-                        .blockDownFocusExitAtGridEnd(
+                        .keepGridFocus(
+                            state = lazyGridState,
                             currentIndexProvider = { currentIndex },
                             itemCount = toViewViewModel.histories.size,
                             columnCount = 4

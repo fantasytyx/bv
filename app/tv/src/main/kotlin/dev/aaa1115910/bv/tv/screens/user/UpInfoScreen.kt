@@ -80,7 +80,7 @@ import dev.aaa1115910.bv.tv.component.videocard.SmallVideoCard
 import dev.aaa1115910.bv.tv.manager.FollowStateManager
 import dev.aaa1115910.bv.tv.util.ProvideListBringIntoViewSpec
 import dev.aaa1115910.bv.tv.util.archiveFocusIndex
-import dev.aaa1115910.bv.tv.util.blockDownFocusExitAtGridEnd
+import dev.aaa1115910.bv.tv.util.keepGridFocus
 import dev.aaa1115910.bv.tv.util.gridFocusItemCount
 import dev.aaa1115910.bv.tv.util.stableItemKey
 import dev.aaa1115910.bv.tv.util.requestFocusWithRetry
@@ -545,6 +545,7 @@ fun UpSpaceScreen(
                         openDynamic(context, it, videoInfoRepository, userSpaceViewModel.tvSpaceDynamics)
                     },
                     onLoadMore = { userSpaceViewModel.load(UserSpaceTab.Dynamics) },
+                    footerFocusable = error != null,
                     footer = {
                         SpaceContentStatus(
                             loading = statusLoading,
@@ -570,11 +571,12 @@ fun UpSpaceScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .then(listModifier)
-                            .blockDownFocusExitAtGridEnd(
+                            .keepGridFocus(
+                                state = archiveGridState,
                                 currentIndexProvider = { currentIndex },
                                 itemCount = gridFocusItemCount(
                                     contentItemCount = contentCount,
-                                    footerFocusable = true,
+                                    footerFocusable = error != null,
                                     columnCount = 4
                                 ),
                                 columnCount = 4
@@ -615,7 +617,7 @@ fun UpSpaceScreen(
                         }
 
                         // 底部状态行常驻：稿件加载完后显示「没有更多内容」，也让到底后的 DOWN 有落点
-                        item(span = { GridItemSpan(maxLineSpan) }) {
+                        item(key = "up-archive-status", span = { GridItemSpan(maxLineSpan) }) {
                             SpaceContentStatus(
                                 loading = statusLoading,
                                 error = error,
@@ -630,11 +632,12 @@ fun UpSpaceScreen(
                 else -> LazyVerticalGrid(
                     modifier = contentModifier
                         .then(listModifier)
-                        .blockDownFocusExitAtGridEnd(
+                        .keepGridFocus(
+                            state = lazyGridState,
                             currentIndexProvider = { currentIndex },
                             itemCount = gridFocusItemCount(
                                 contentItemCount = contentCount,
-                                footerFocusable = true,
+                                footerFocusable = error != null,
                                 columnCount = 4
                             ),
                             columnCount = 4
@@ -749,7 +752,7 @@ fun UpSpaceScreen(
 
                     // 四个列表都在底部常驻状态行：到底后显示「没有更多内容」
                     // 该行始终存在且可聚焦，所以 itemCount 里按可聚焦计入（否则到底后 DOWN 被守卫吞掉，这一行永远滚不进来）
-                    item(span = { GridItemSpan(maxLineSpan) }) {
+                    item(key = "up-content-status", span = { GridItemSpan(maxLineSpan) }) {
                         SpaceContentStatus(
                             loading = statusLoading,
                             error = error,

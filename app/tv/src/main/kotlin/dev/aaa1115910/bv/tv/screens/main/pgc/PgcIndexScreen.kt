@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,7 +42,7 @@ import dev.aaa1115910.bv.tv.component.videocard.SeasonCard
 import dev.aaa1115910.bv.entity.carddata.SeasonCardData
 import dev.aaa1115910.bv.entity.proxy.ProxyArea
 import dev.aaa1115910.bv.tv.activities.video.SeasonInfoActivity
-import dev.aaa1115910.bv.tv.util.blockDownFocusExitAtGridEnd
+import dev.aaa1115910.bv.tv.util.keepGridFocus
 import dev.aaa1115910.bv.tv.util.onMenuKeyDown
 import dev.aaa1115910.bv.tv.util.ProvideListBringIntoViewSpec
 import dev.aaa1115910.bv.util.fInfo
@@ -62,6 +63,7 @@ fun PgcIndexScreen(
     val logger = KotlinLogging.logger { }
 
     var currentSeasonIndex by remember { mutableIntStateOf(0) }
+    val lazyGridState = rememberLazyGridState()
     val showLargeTitle by remember {
         derivedStateOf {
             currentSeasonIndex < 6
@@ -138,7 +140,8 @@ fun PgcIndexScreen(
                 modifier = Modifier
                     .padding(innerPadding)
                     .focusRestorer()
-                    .blockDownFocusExitAtGridEnd(
+                    .keepGridFocus(
+                        state = lazyGridState,
                         currentIndexProvider = { currentSeasonIndex },
                         itemCount = pgcItems.size,
                         columnCount = 6

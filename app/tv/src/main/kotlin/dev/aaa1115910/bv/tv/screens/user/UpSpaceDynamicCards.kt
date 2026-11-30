@@ -673,7 +673,7 @@ private fun DynamicImageRow(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(4.dp),
-                        text = "+${moreCount}张",
+                        text = "+${moreCount}",
                         icon = Icons.Rounded.Image
                     )
                 }

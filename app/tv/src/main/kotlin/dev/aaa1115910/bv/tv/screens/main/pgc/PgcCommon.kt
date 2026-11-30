@@ -61,7 +61,7 @@ import dev.aaa1115910.bv.tv.component.videocard.SeasonCard
 import dev.aaa1115910.bv.entity.carddata.SeasonCardData
 import dev.aaa1115910.bv.entity.proxy.ProxyArea
 import dev.aaa1115910.bv.tv.activities.video.SeasonInfoActivity
-import dev.aaa1115910.bv.tv.util.blockDownFocusExitAtGridEnd
+import dev.aaa1115910.bv.tv.util.keepGridFocus
 import dev.aaa1115910.bv.tv.util.ProvideListBringIntoViewSpec
 import dev.aaa1115910.bv.ui.theme.BVTheme
 import dev.aaa1115910.bv.util.ImageSize
@@ -89,7 +89,8 @@ fun PgcScaffold(
             modifier = modifier
                 .fillMaxSize()
                 .focusRestorer()
-                .blockDownFocusExitAtGridEnd(
+                .keepGridFocus(
+                    state = null,
                     currentIndexProvider = { currentFeedIndex.intValue },
                     itemCount = pgcFeeds.size,
                     columnCount = 1

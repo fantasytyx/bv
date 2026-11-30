@@ -67,7 +67,7 @@ import dev.aaa1115910.bv.tv.component.videocard.SmallVideoCard
 import dev.aaa1115910.bv.tv.manager.VideoUserActionManager
 import dev.aaa1115910.bv.tv.component.TopNav
 import dev.aaa1115910.bv.tv.component.TopNavItem
-import dev.aaa1115910.bv.tv.util.blockDownFocusExitAtGridEnd
+import dev.aaa1115910.bv.tv.util.keepGridFocus
 import dev.aaa1115910.bv.tv.util.onMenuKeyDown
 import dev.aaa1115910.bv.tv.util.ProvideListBringIntoViewSpec
 import dev.aaa1115910.bv.tv.util.stableItemKey
@@ -288,7 +288,8 @@ fun FavoriteScreen(
                     modifier = Modifier
                         .focusRestorer()
                         .weight(1f)
-                        .blockDownFocusExitAtGridEnd(
+                        .keepGridFocus(
+                            state = lazyGridState,
                             currentIndexProvider = { currentIndex },
                             itemCount = favoriteViewModel.favorites.size,
                             columnCount = 4

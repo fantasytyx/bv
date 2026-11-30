@@ -67,6 +67,7 @@ import dev.aaa1115910.bv.tv.activities.video.VideoInfoActivity
 import dev.aaa1115910.bv.tv.activities.video.VideoPlayerV3Activity
 import dev.aaa1115910.bv.tv.component.CommentPanel
 import dev.aaa1115910.bv.tv.component.FullscreenImageViewer
+import dev.aaa1115910.bv.tv.util.requestFocusWithRetry
 import dev.aaa1115910.bv.util.ImageSize
 import dev.aaa1115910.bv.util.Prefs
 import dev.aaa1115910.bv.util.resizedImageUrl
@@ -102,7 +103,8 @@ fun DynamicDetailScreen(
     var quotedArticle by remember(dynamicId) { mutableStateOf<ArticleViewData?>(null) }
     var error by remember(dynamicId) { mutableStateOf<String?>(null) }
     var imageIndex by remember(dynamicId) { mutableStateOf<Int?>(null) }
-    var quotedImageIndex by remember(dynamicId) { mutableStateOf<Int?>(null) }
+    // 退出大图后要聚焦回点开的那一张（用户在大图里翻过页也回到进入前那张）
+    var pendingImageFocusIndex by remember(dynamicId) { mutableStateOf<Int?>(null) }
     var showComments by remember(dynamicId) { mutableStateOf(false) }
     var showShare by remember(dynamicId) { mutableStateOf(false) }
     // 充电专属动态：点了充电卡片后要显示的充电地址，null 表示弹窗关闭
@@ -116,27 +118,12 @@ fun DynamicDetailScreen(
 
     val bodyFocusRequester = remember { FocusRequester() }
     val blockedFocusRequester = remember { FocusRequester() }
-    val firstImageFocusRequester = remember { FocusRequester() }
-    val lastImageFocusRequester = remember { FocusRequester() }
     val videoFocusRequester = remember { FocusRequester() }
     val pgcFocusRequester = remember { FocusRequester() }
     val liveFocusRequester = remember { FocusRequester() }
     val quotedBodyFocusRequester = remember { FocusRequester() }
-    val quotedLastImageFocusRequester = remember { FocusRequester() }
     val quotedVideoFocusRequester = remember { FocusRequester() }
     val firstActionFocusRequester = remember { FocusRequester() }
-    val itemFocus = remember {
-        mapOf(
-            DynamicLiveItemKey to DetailItemFocus(liveFocusRequester),
-            DynamicBlockedItemKey to DetailItemFocus(blockedFocusRequester),
-            DynamicBodyItemKey to DetailItemFocus(bodyFocusRequester),
-            DynamicImagesItemKey to DetailItemFocus(firstImageFocusRequester, lastImageFocusRequester),
-            DynamicVideoItemKey to DetailItemFocus(videoFocusRequester),
-            DynamicPgcItemKey to DetailItemFocus(pgcFocusRequester),
-            DynamicQuoteItemKey to DetailItemFocus(quotedBodyFocusRequester, quotedLastImageFocusRequester),
-            DynamicQuoteVideoItemKey to DetailItemFocus(quotedVideoFocusRequester)
-        )
-    }
 
     LaunchedEffect(dynamicId) {
         try {
@@ -167,8 +154,49 @@ fun DynamicDetailScreen(
     }
     val quotedPictures = remember(quotedArticle) {
         quotedArticle?.paragraphs.orEmpty()
-            .mapNotNull { it.imageUrl }
-            .mapIndexed { index, url -> Picture(url, 0, 0, "quoted-cover-$index") }
+            .mapNotNull { paragraph ->
+                val url = paragraph.imageUrl?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+                paragraph to url
+            }
+            .mapIndexed { index, (paragraph, url) ->
+                Picture(
+                    url = url,
+                    width = paragraph.imageWidth,
+                    height = paragraph.imageHeight,
+                    key = "quoted-cover-$index"
+                )
+            }
+    }
+    val imageFocusRequesters = rememberDetailImageFocusRequesters(pictures)
+    val quotedImageFocusRequesters = rememberDetailImageFocusRequesters(quotedPictures)
+
+    /**
+     * 大图查看器串起整页图片：动态自己的图片宫格 + 转发内容里的图片宫格。
+     * 打开任意一张后左右切换能一路看完，不用退出重进。
+     */
+    val viewerPictures = remember(pictures, quotedPictures) { pictures + quotedPictures }
+    val itemFocus = remember(imageFocusRequesters, quotedImageFocusRequesters) {
+        buildMap<String, DetailItemFocus> {
+            put(DynamicLiveItemKey, DetailItemFocus(liveFocusRequester))
+            put(DynamicBlockedItemKey, DetailItemFocus(blockedFocusRequester))
+            put(DynamicBodyItemKey, DetailItemFocus(bodyFocusRequester))
+            if (imageFocusRequesters.isNotEmpty()) {
+                put(
+                    DynamicImagesItemKey,
+                    DetailItemFocus(imageFocusRequesters.first(), imageFocusRequesters.last())
+                )
+            }
+            put(DynamicVideoItemKey, DetailItemFocus(videoFocusRequester))
+            put(DynamicPgcItemKey, DetailItemFocus(pgcFocusRequester))
+            put(
+                DynamicQuoteItemKey,
+                DetailItemFocus(
+                    quotedBodyFocusRequester,
+                    quotedImageFocusRequesters.lastOrNull() ?: quotedBodyFocusRequester
+                )
+            )
+            put(DynamicQuoteVideoItemKey, DetailItemFocus(quotedVideoFocusRequester))
+        }
     }
     val bodyText = remember(dynamic) {
         dynamic?.draw?.text.orEmpty()
@@ -185,6 +213,22 @@ fun DynamicDetailScreen(
      */
     suspend fun restoreContentFocus() {
         restoreListFocus(listState, itemFocus, fromBottom = false)
+    }
+
+    /**
+     * 退出大图后聚焦回宫格里点开的那一张。
+     *
+     * 索引指向大图查看器的整页图片列表（动态自己的宫格在前、转发内容的宫格在后）。
+     * 宫格所在列表项一直保持组合（大图是 Dialog，不会把底层列表移出组合），所以直接请求焦点即可；
+     * 拿不到（图片列表刚好刷新）时退回 [restoreContentFocus]。
+     */
+    suspend fun focusImageViewerEntry(index: Int): Boolean {
+        val requester = if (index < pictures.size) {
+            imageFocusRequesters.getOrNull(index)
+        } else {
+            quotedImageFocusRequesters.getOrNull(index - pictures.size)
+        }
+        return requester?.requestFocusWithRetry(attempts = 5, delayMs = 30L) ?: false
     }
 
     LaunchedEffect(dynamic) {
@@ -256,12 +300,12 @@ fun DynamicDetailScreen(
      * @param fromAbove true：从宫格上方进入（落到第一张）；false：从下方进入（落到最后一张）
      */
     suspend fun enterImages(fromAbove: Boolean) {
-        if (pictures.isEmpty()) return
-        // 只有一张图时首末是同一张，首张的 requester 才是 attached 的那个
-        val requester = if (fromAbove || pictures.size == 1) {
-            firstImageFocusRequester
+        if (imageFocusRequesters.isEmpty()) return
+        // 只有一张图时首末是同一张
+        val requester = if (fromAbove || imageFocusRequesters.size == 1) {
+            imageFocusRequesters.first()
         } else {
-            lastImageFocusRequester
+            imageFocusRequesters.last()
         }
         focusImageGrid(listState, requester, fromAbove)
     }
@@ -296,9 +340,7 @@ fun DynamicDetailScreen(
             val lastIndex = (listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)
             listState.animateScrollToItem(if (fromBottom) lastIndex else 0)
             // 动画期间可能弹出了评论/分享/大图，此时不能把焦点抢回列表
-            if (showComments || showShare || imageIndex != null || quotedImageIndex != null ||
-                chargeUrl != null
-            ) {
+            if (showComments || showShare || imageIndex != null || chargeUrl != null) {
                 return@launch
             }
             restoreListFocus(listState, itemFocus, fromBottom)
@@ -313,9 +355,7 @@ fun DynamicDetailScreen(
                 when (event.key) {
                     // 菜单键：显示评论
                     Key.Menu -> {
-                        if (!showComments && !showShare && imageIndex == null &&
-                            quotedImageIndex == null && chargeUrl == null
-                        ) {
+                        if (!showComments && !showShare && imageIndex == null && chargeUrl == null) {
                             openComments()
                             true
                         } else {
@@ -439,7 +479,7 @@ fun DynamicDetailScreen(
                                 focusRequester = bodyFocusRequester,
                                 onFocusChanged = { isBodyFocused = it },
                                 onPreviewKey = { event ->
-                                    handleDetailBodyKey(
+                                    handleDetailScrollKey(
                                         event = event,
                                         listState = listState,
                                         scope = scope,
@@ -459,10 +499,18 @@ fun DynamicDetailScreen(
                         item(key = DynamicImagesItemKey) {
                             DetailImageGrid(
                                 pictures = pictures,
-                                firstFocusRequester = firstImageFocusRequester,
-                                lastFocusRequester = lastImageFocusRequester,
+                                imageFocusRequesters = imageFocusRequesters,
                                 onFocusChanged = { isHorizontalFocusActive = it },
-                                onImageClick = { index -> imageIndex = index }
+                                onImageClick = { index -> imageIndex = index },
+                                // 单张长图铺满宽度后比一屏还高：上下键滚动查看没显示的部分
+                                onPreviewKey = { event ->
+                                    handleDetailScrollKey(
+                                        event = event,
+                                        listState = listState,
+                                        scope = scope,
+                                        itemKey = DynamicImagesItemKey
+                                    )
+                                }
                             )
                         }
                     }
@@ -520,10 +568,11 @@ fun DynamicDetailScreen(
                         currentQuotedArticle != null -> item(key = DynamicQuoteItemKey) {
                             EmbeddedArticleContent(
                                 article = currentQuotedArticle,
+                                pictures = quotedPictures,
+                                imageFocusRequesters = quotedImageFocusRequesters,
                                 bodyFocusRequester = quotedBodyFocusRequester,
-                                lastImageFocusRequester = quotedLastImageFocusRequester,
                                 onBodyPreviewKey = { event ->
-                                    handleDetailBodyKey(
+                                    handleDetailScrollKey(
                                         event = event,
                                         listState = listState,
                                         scope = scope,
@@ -532,7 +581,16 @@ fun DynamicDetailScreen(
                                 },
                                 onFocusChanged = { isHorizontalFocusActive = it },
                                 onBodyFocusChanged = { isBodyFocused = it },
-                                onImageClick = { index -> quotedImageIndex = index },
+                                onImagePreviewKey = { event ->
+                                    handleDetailScrollKey(
+                                        event = event,
+                                        listState = listState,
+                                        scope = scope,
+                                        itemKey = DynamicQuoteItemKey
+                                    )
+                                },
+                                // 大图索引指向整页图片列表，转发内容的图片排在动态自己的图片之后
+                                onImageClick = { index -> imageIndex = pictures.size + index },
                                 onVideoClick = { aid ->
                                     VideoInfoActivity.actionStart(context, aid)
                                 }
@@ -568,12 +626,14 @@ fun DynamicDetailScreen(
         )
     }
 
-    LaunchedEffect(showComments, showShare, imageIndex, quotedImageIndex, chargeUrl) {
-        if (!showComments && !showShare && imageIndex == null && quotedImageIndex == null &&
-            chargeUrl == null
-        ) {
+    LaunchedEffect(showComments, showShare, imageIndex, chargeUrl) {
+        if (!showComments && !showShare && imageIndex == null && chargeUrl == null) {
             delay(150)
-            restoreContentFocus()
+            // 刚从大图退出时精确回到点开的那张，其余情况（评论/分享弹窗关闭）交还给视口内容
+            val imageEntryIndex = pendingImageFocusIndex
+            pendingImageFocusIndex = null
+            val restored = imageEntryIndex?.let { focusImageViewerEntry(it) } ?: false
+            if (!restored) restoreContentFocus()
         }
     }
 
@@ -589,21 +649,14 @@ fun DynamicDetailScreen(
     }
 
     imageIndex?.let { index ->
-        if (index in pictures.indices) {
+        if (index in viewerPictures.indices) {
             FullscreenImageViewer(
-                pictures = pictures,
+                pictures = viewerPictures,
                 initialIndex = index,
-                onDismiss = { imageIndex = null }
-            )
-        }
-    }
-
-    quotedImageIndex?.let { index ->
-        if (index in quotedPictures.indices) {
-            FullscreenImageViewer(
-                pictures = quotedPictures,
-                initialIndex = index,
-                onDismiss = { quotedImageIndex = null }
+                onDismiss = {
+                    pendingImageFocusIndex = index
+                    imageIndex = null
+                }
             )
         }
     }

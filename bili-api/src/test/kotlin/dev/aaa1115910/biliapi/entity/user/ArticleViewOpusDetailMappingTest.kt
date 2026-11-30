@@ -6,6 +6,7 @@ import kotlinx.serialization.decodeFromString
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -125,6 +126,38 @@ class ArticleViewOpusDetailMappingTest {
             ),
             article.paragraphs.mapNotNull { it.imageUrl }
         )
+        // 原图像素尺寸带上，详情页按原图宽度展示（不把窄图拉伸到满屏）
+        val firstPicture = assertNotNull(article.paragraphs.firstOrNull { it.imageUrl != null })
+        assertEquals(4000, firstPicture.imageWidth)
+        assertEquals(6000, firstPicture.imageHeight)
+    }
+
+    @Test
+    fun `opus top video display is not collected as album pictures`() {
+        val article = ArticleViewData.fromOpusDetail(
+            opusDetail(
+                top = """
+                {
+                  "module_type": "MODULE_TYPE_TOP",
+                  "module_top": {
+                    "display": {
+                      "type": 2,
+                      "album": {
+                        "pics": [
+                          {"url": "http://i0.hdslb.com/bfs/new_dyn/video-cover.jpg", "width": 1920, "height": 1080}
+                        ]
+                      }
+                    }
+                  }
+                }
+                """.trimIndent(),
+                content = TEXT_ONLY_CONTENT_MODULE
+            )
+        )
+
+        // type = 2 的顶部模块是视频，album 里放的是视频封面，不能当图文图片
+        assertTrue(article.paragraphs.mapNotNull { it.imageUrl }.isEmpty())
+        assertEquals("在B站营业", article.bodyText)
     }
 
     @Test
@@ -152,6 +185,77 @@ class ArticleViewOpusDetailMappingTest {
             ),
             article.paragraphs.mapNotNull { it.imageUrl }
         )
+    }
+
+    @Test
+    fun `pictures of one paragraph share an image group and other paragraphs do not`() {
+        val article = ArticleViewData.fromOpusDetail(
+            opusDetail(
+                content = """
+                {
+                  "module_type": "MODULE_TYPE_CONTENT",
+                  "module_content": {
+                    "paragraphs": [
+                      {"para_type": 1, "text": {"nodes": [{"type": "TEXT_NODE_TYPE_WORD", "word": {"words": "正文"}}]}},
+                      {"para_type": 2, "pic": {"pics": [
+                        {"url": "http://i0.hdslb.com/bfs/new_dyn/1.png"},
+                        {"url": "http://i0.hdslb.com/bfs/new_dyn/2.png"}
+                      ]}},
+                      {"para_type": 1, "text": {"nodes": [{"type": "TEXT_NODE_TYPE_WORD", "word": {"words": "中间"}}]}},
+                      {"para_type": 2, "pic": {"pics": [
+                        {"url": "http://i0.hdslb.com/bfs/new_dyn/3.png"}
+                      ]}}
+                    ]
+                  }
+                }
+                """.trimIndent()
+            )
+        )
+
+        val groups = article.paragraphs.mapNotNull { it.imageGroup }
+        assertEquals(3, groups.size)
+        // 同一段落的两张图同组；另一段落的图自成一组，详情页不会把两者并进同一宫格
+        assertEquals(groups[0], groups[1])
+        assertNotEquals(groups[1], groups[2])
+    }
+
+    @Test
+    fun `album pictures share one image group`() {
+        val article = ArticleViewData.fromOpusDetail(
+            opusDetail(top = TOP_ALBUM_MODULE, content = TEXT_ONLY_CONTENT_MODULE)
+        )
+
+        val groups = article.paragraphs.mapNotNull { it.imageGroup }
+        assertEquals(2, groups.size)
+        assertEquals(groups[0], groups[1])
+    }
+
+    @Test
+    fun `top album comes before the content paragraphs`() {
+        val article = ArticleViewData.fromOpusDetail(
+            opusDetail(
+                top = """
+                {
+                  "module_type": "MODULE_TYPE_TOP",
+                  "module_top": {
+                    "display": {
+                      "type": 1,
+                      "album": {
+                        "pics": [
+                          {"url": "http://i0.hdslb.com/bfs/new_dyn/top.png", "width": 1080, "height": 2349}
+                        ]
+                      }
+                    }
+                  }
+                }
+                """.trimIndent(),
+                content = TEXT_ONLY_CONTENT_MODULE
+            )
+        )
+
+        // MODULE_TYPE_TOP 的图集排在 MODULE_TYPE_CONTENT 前面
+        assertEquals("http://i0.hdslb.com/bfs/new_dyn/top.png", article.paragraphs.first().imageUrl)
+        assertEquals("在B站营业", article.paragraphs.last().text)
     }
 
     @Test

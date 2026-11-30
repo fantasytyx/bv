@@ -1,5 +1,6 @@
 package dev.aaa1115910.bv.tv.screens.user
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,15 +13,27 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -170,60 +183,83 @@ fun SpaceContentStatus(
     onRetry: () -> Unit,
     onFocused: () -> Unit = {}
 ) {
+    val focusManager = LocalFocusManager.current
+    var focused by remember { mutableStateOf(false) }
+    // 只有出错时才占焦点：正常翻页/追加时，焦点落在状态行上会因整行被挤出组合而被销毁，
+    // 之后焦点就掉到左侧导航栏；出错态没有在途请求，重试按钮的焦点是稳定的
+    val canRetry = error != null
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 24.dp)
-            .onFocusChanged { if (it.hasFocus) onFocused() },
+            .onFocusChanged {
+                focused = it.hasFocus
+                if (it.hasFocus) onFocused()
+            },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // 每种状态只占一行：加载中再挂一个「加载更多」按钮会让底部出现两条重复的提示
-        when {
-            error != null -> {
-                Text(
-                    text = error,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                )
-                SpaceContentStatusButton(text = "重试", onClick = onRetry)
-            }
-
-            loading -> Row(
-                modifier = Modifier.focusable(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                // 加载态必须持续产生帧：静止的纯文本在部分机型上会让「加载中 → 内容」那一帧被丢掉，
-                // 页面就停在「加载中…」直到按一下遥控器才刷新（详见 ArticleStatusBox 的说明）
-                CircularProgressIndicator(
-                    modifier = Modifier.size(22.dp),
-                    strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                )
-                Text(
-                    text = "加载中…",
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                )
-            }
-
-            hasMore -> SpaceContentStatusButton(text = "加载更多", onClick = onRetry)
-
-            // 到底文案也要可聚焦：列表到底后按 DOWN 才能把这一行滚进视口（否则会被网格末尾的 DOWN 守卫吞掉）
-            else -> Text(
-                modifier = Modifier.focusable(),
-                text = "没有更多内容",
+        if (error != null) {
+            Text(
+                text = error,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
             )
         }
-    }
-}
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .then(
+                    if (canRetry) {
+                        Modifier
+                            .background(
+                                if (focused) MaterialTheme.colorScheme.surfaceVariant
+                                else MaterialTheme.colorScheme.surface
+                            )
+                            .focusable()
+                            .onPreviewKeyEvent { event ->
+                                val isConfirm = event.key == Key.DirectionCenter ||
+                                    event.key == Key.Enter
+                                if (!isConfirm || event.type != KeyEventType.KeyUp) {
+                                    return@onPreviewKeyEvent false
+                                }
+                                // 先把焦点交回上面的卡片再发起请求：重试成功后列表追加，
+                                // 留在这一行会被挤出组合、焦点丢失
+                                runCatching { focusManager.moveFocus(FocusDirection.Up) }
+                                onRetry()
+                                true
+                            }
+                    } else {
+                        Modifier
+                    }
+                )
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            when {
+                loading -> {
+                    // 加载态必须持续产生帧：静止的纯文本在部分机型上会让「加载中 → 内容」那一帧被丢掉，
+                    // 页面就停在「加载中…」直到按一下遥控器才刷新（详见 ArticleStatusBox 的说明）
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(22.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                    )
+                    Text(
+                        text = "加载中…",
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                    )
+                }
 
-@Composable
-private fun SpaceContentStatusButton(text: String, onClick: () -> Unit) {
-    Surface(onClick = onClick) {
-        Text(
-            text = text,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
-        )
+                canRetry -> Text("重试")
+
+                hasMore -> Text("加载更多")
+
+                else -> Text(
+                    text = "没有更多内容",
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                )
+            }
+        }
     }
 }

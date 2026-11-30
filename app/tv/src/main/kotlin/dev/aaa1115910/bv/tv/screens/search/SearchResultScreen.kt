@@ -69,7 +69,7 @@ import dev.aaa1115910.bv.tv.component.CardActionMenuItem
 import dev.aaa1115910.bv.tv.component.VideoActionMenuExtraItem
 import dev.aaa1115910.bv.tv.component.live.LiveRoomCard
 import dev.aaa1115910.bv.tv.screens.user.UpCard
-import dev.aaa1115910.bv.tv.util.blockDownFocusExitAtGridEnd
+import dev.aaa1115910.bv.tv.util.keepGridFocus
 import dev.aaa1115910.bv.tv.util.onMenuKeyDown
 import dev.aaa1115910.bv.tv.util.ProvideListBringIntoViewSpec
 import dev.aaa1115910.bv.util.Prefs
@@ -327,7 +327,8 @@ fun SearchResultScreen(
                 LazyVerticalGrid(
                     modifier = Modifier
                         .focusRestorer()
-                        .blockDownFocusExitAtGridEnd(
+                        .keepGridFocus(
+                            state = lazyGridState,
                             currentIndexProvider = { currentIndex },
                             itemCount = searchResult.count,
                             columnCount = rowSize

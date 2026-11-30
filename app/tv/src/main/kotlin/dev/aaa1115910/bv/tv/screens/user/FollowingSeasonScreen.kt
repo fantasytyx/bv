@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Tune
@@ -55,7 +56,7 @@ import dev.aaa1115910.bv.tv.component.videocard.SeasonCard
 import dev.aaa1115910.bv.entity.carddata.SeasonCardData
 import dev.aaa1115910.bv.entity.proxy.ProxyArea
 import dev.aaa1115910.bv.tv.activities.video.SeasonInfoActivity
-import dev.aaa1115910.bv.tv.util.blockDownFocusExitAtGridEnd
+import dev.aaa1115910.bv.tv.util.keepGridFocus
 import dev.aaa1115910.bv.tv.util.onMenuKeyDown
 import dev.aaa1115910.bv.tv.util.ProvideListBringIntoViewSpec
 import dev.aaa1115910.bv.util.ImageSize
@@ -82,6 +83,7 @@ fun FollowingSeasonScreen(
     val scope = rememberCoroutineScope()
 
     var currentIndex by remember { mutableIntStateOf(0) }
+    val lazyGridState = rememberLazyGridState()
     val showLargeTitle by remember { derivedStateOf { currentIndex < 6 } }
     val titleFontSize by animateFloatAsState(
         targetValue = if (showLargeTitle) 48f else 24f,
@@ -235,7 +237,8 @@ fun FollowingSeasonScreen(
                 modifier = Modifier
                     .padding(innerPadding)
                     .focusRestorer()
-                    .blockDownFocusExitAtGridEnd(
+                    .keepGridFocus(
+                        state = lazyGridState,
                         currentIndexProvider = { currentIndex },
                         itemCount = followingSeasons.size,
                         columnCount = 6
