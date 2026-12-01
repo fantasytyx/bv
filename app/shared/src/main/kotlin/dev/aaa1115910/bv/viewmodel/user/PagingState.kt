@@ -9,7 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** 一页数据：`items` 已按列表当前内容去重，可直接追加；`hasMore` 为服务端给出的结论 */
-class PageResult<T>(
+data class PageResult<T>(
     val items: List<T>,
     val hasMore: Boolean,
     val nextPage: Int = 0,
@@ -47,6 +47,10 @@ class PagingState {
     private var token = 0
 
     val canLoad get() = !loading && hasMore
+
+    /** 可以在没有用户操作时自动补下一页：不在途、还有下一页、且上次没有出错（否则会空转重试） */
+    val canAutoLoad get() = canLoad && error == null
+
     val currentPage get() = page
 
     /** 清空列表内容与游标；进行中的请求回来后会因为 token 变化被丢弃 */    fun reset() {

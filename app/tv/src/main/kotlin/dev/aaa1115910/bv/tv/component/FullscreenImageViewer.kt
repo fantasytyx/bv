@@ -33,6 +33,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -48,11 +50,39 @@ import coil.request.ImageRequest
 import coil.size.Size
 import dev.aaa1115910.biliapi.entity.Picture
 import kotlin.math.max
+import kotlin.math.sqrt
 import dev.aaa1115910.bv.util.isDpadDown
 import dev.aaa1115910.bv.util.isDpadLeft
 import dev.aaa1115910.bv.util.isDpadRight
 import dev.aaa1115910.bv.util.isDpadUp
 import dev.aaa1115910.bv.util.isKeyDown
+
+/**
+ * 大图查看器的解码尺寸（像素）。
+ *
+ * 按原图尺寸解码会把相机直出的大图整张读进内存（8000×4000 就有 128MB），超过 Canvas 能绘制的
+ * 上限（约 100MB）会直接崩（`Canvas: trying to draw too large … bitmap`）。而屏幕上最多也就显示
+ * 这么多像素，所以按原图比例缩到「一屏的像素数」以内：1080p 下约 200 万像素（8MB），放大查看时
+ * 按这个分辨率放大。
+ *
+ * @param width 原图宽（像素），0 表示接口没给
+ */
+internal fun decodeImageSize(
+    width: Int,
+    height: Int,
+    screen: IntSize
+): IntSize {
+    val maxPixels = screen.width.toLong() * screen.height
+    if (width <= 0 || height <= 0 || maxPixels <= 0) {
+        return IntSize(screen.width.coerceAtLeast(1), screen.height.coerceAtLeast(1))
+    }
+    // 只缩不放：原图比一屏还小时按原尺寸解码
+    val scale = minOf(1f, sqrt(maxPixels.toFloat() / (width.toLong() * height).toFloat()))
+    return IntSize(
+        width = (width * scale).toInt().coerceAtLeast(1),
+        height = (height * scale).toInt().coerceAtLeast(1)
+    )
+}
 
 /**
  * 全屏图片查看器
@@ -84,17 +114,21 @@ fun FullscreenImageViewer(
     val focusRequester = remember { FocusRequester() }
 
     val context = LocalContext.current
+    val screenSize = LocalWindowInfo.current.containerSize
     val isBitmapItem = currentIndex in bitmapOverrides
     val painter = if (isBitmapItem) {
         BitmapPainter(bitmapOverrides[currentIndex]!!)
     } else {
-        val pictureUrl = pictures[currentIndex].url
-        // 显式按原图尺寸请求：否则 Coil 会用画布尺寸作为请求尺寸，切图时下一张会沿用上一张已渲染的尺寸，
-        // 相同 URL 还会命中该尺寸的内存缓存，导致越切越小
-        val request = remember(pictureUrl) {
+        val picture = pictures[currentIndex]
+        // 显式给解码尺寸，不能让 Coil 按原图解码：相机直出的大图整张读进内存有上百 MB，
+        // 超过 Canvas 能绘制的上限（100MB）会直接崩（"Canvas: trying to draw too large … bitmap"）。
+        // 也不再依赖画布尺寸，避免切图时下一张沿用上一张的尺寸、越切越小。
+        // 精度保持默认的 INEXACT：只缩小不拉伸，接口没给宽高时也不会被拉成屏幕比例
+        val request = remember(picture.url, screenSize) {
+            val decodeSize = decodeImageSize(picture.width, picture.height, screenSize)
             ImageRequest.Builder(context)
-                .data(pictureUrl)
-                .size(Size.ORIGINAL)
+                .data(picture.url)
+                .size(Size(decodeSize.width, decodeSize.height))
                 .build()
         }
         rememberAsyncImagePainter(model = request)

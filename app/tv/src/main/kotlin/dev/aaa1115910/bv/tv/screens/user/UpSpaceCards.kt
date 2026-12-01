@@ -175,6 +175,12 @@ fun SpaceCollectionCard(
     }
 }
 
+/**
+ * 列表底部的加载/错误/没有更多状态行。
+ *
+ * 作为 lazy 列表的 item 使用时不要给它提供 key：内容为空时状态行是唯一的 item，
+ * 数据插入到它前面后，布局会按 key 继续把它锚定在视口顶部，首屏就停在列表底部。
+ */
 @Composable
 fun SpaceContentStatus(
     loading: Boolean,
@@ -251,7 +257,7 @@ fun SpaceContentStatus(
                     )
                 }
 
-                canRetry -> Text("重试")
+                error != null -> Text("重试")
 
                 hasMore -> Text("加载更多")
 

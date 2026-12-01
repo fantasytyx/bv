@@ -29,7 +29,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,21 +63,22 @@ import dev.aaa1115910.bv.tv.component.videocard.SmallVideoCard
 import dev.aaa1115910.bv.tv.screens.user.DynamicWaterfall
 import dev.aaa1115910.bv.tv.screens.user.SpaceContentStatus
 import dev.aaa1115910.bv.tv.screens.user.openDynamic
-import dev.aaa1115910.bv.tv.util.keepGridFocus
+import dev.aaa1115910.bv.tv.util.LoadMoreWhenNotScrollable
+import dev.aaa1115910.bv.tv.util.ProvideListBringIntoViewSpec
 import dev.aaa1115910.bv.tv.util.dynamicsNavItemsFlow
 import dev.aaa1115910.bv.tv.util.gridFocusItemCount
+import dev.aaa1115910.bv.tv.util.keepGridFocus
 import dev.aaa1115910.bv.tv.util.onMenuKeyDown
 import dev.aaa1115910.bv.tv.util.parseDynamicsNavItemsOrder
-import dev.aaa1115910.bv.tv.util.ProvideListBringIntoViewSpec
 import dev.aaa1115910.bv.tv.util.redirectLeftFocusAtLeftEdge
 import dev.aaa1115910.bv.tv.util.requestFocusWithRetry
+import dev.aaa1115910.bv.tv.util.statusLoading
 import dev.aaa1115910.bv.repository.VideoInfoRepository
 import dev.aaa1115910.bv.util.Prefs
 import dev.aaa1115910.bv.util.collectAsStateLazily
+import dev.aaa1115910.bv.viewmodel.home.DynamicFeed
 import dev.aaa1115910.bv.viewmodel.home.DynamicViewModel
 import dev.aaa1115910.bv.viewmodel.home.FollowedUpPanelViewModel
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 
@@ -92,7 +92,6 @@ fun DynamicsScreen(
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
-    val scope = rememberCoroutineScope()
     val videoInfoRepository: VideoInfoRepository = koinInject()
     val tabItems by dynamicsNavItemsFlow.collectAsStateLazily {
         parseDynamicsNavItemsOrder(Prefs.dynamicsNavItemsOrder)
@@ -113,16 +112,18 @@ fun DynamicsScreen(
     val showPanel = showPanelPref && dynamicViewModel.isLogin
     val columns = if (showPanel) 3 else 4
 
-    // 右侧两个 tab 平时各自保留滚动位置；换数据源（选中/取消 UP、刷新后重置回「全部」）要回到顶部。
-    // 只有一个 tab 在组合中，所以记一个版本号让两个 tab 各自消费一次：
-    // 可见的立刻消费，隐藏的等切过去时再消费（不回顶会被当成「刷新没生效」）
-    var feedResetVersion by remember { mutableIntStateOf(0) }
-    var videoResetConsumed by remember { mutableIntStateOf(0) }
-    var allResetConsumed by remember { mutableIntStateOf(0) }
+    // 当前数据源（关注流 / 选中的 UP）：换源时换成另一个对象，两个 tab 据此重新拉第一页并回顶
+    val feed = dynamicViewModel.feed
+    // 各 tab 已经回顶过的数据源：切 tab 回来时保留原来的滚动位置
+    var videoScrolledFeed by remember { mutableStateOf<DynamicFeed?>(null) }
+    var allScrolledFeed by remember { mutableStateOf<DynamicFeed?>(null) }
 
     var currentFocusedIndex by remember { mutableIntStateOf(-1) }
     val shouldLoadMore by remember {
-        derivedStateOf { dynamicViewModel.currentVideos.isNotEmpty() && currentFocusedIndex + 12 > dynamicViewModel.currentVideos.size }
+        derivedStateOf {
+            val videos = dynamicViewModel.feed.videos
+            videos.isNotEmpty() && currentFocusedIndex + 12 > videos.size
+        }
     }
     val onClickVideo: (DynamicVideo) -> Unit = { dynamic ->
         val proxyArea = ProxyArea.checkProxyArea(dynamic.title)
@@ -131,7 +132,7 @@ fun DynamicsScreen(
         val hasSeasonHint = dynamic.seasonId != null || dynamic.epid != null
 
         videoInfoRepository.setPreloadedVideoList(
-            dynamicViewModel.currentVideos.map { item ->
+            dynamicViewModel.feed.videos.map { item ->
                 VideoCardData(
                     avid = item.aid,
                     title = item.title,
@@ -182,20 +183,8 @@ fun DynamicsScreen(
 
     //不能直接使用 LaunchedEffect(currentFocusedIndex)，会导致整个页面重组
     LaunchedEffect(shouldLoadMore) {
-        if (shouldLoadMore) {
-            if (dynamicViewModel.selectedUp == null) {
-                scope.launch(Dispatchers.IO) {
-                    dynamicViewModel.loadMoreVideo()
-                }
-            } else {
-                dynamicViewModel.loadMoreForSelection()
-            }
-        }
-    }
-
-    // 切到「全部」时由 ViewModel 决定该拉关注流还是选中 UP 的下一页；已加载过的不会重复请求
-    LaunchedEffect(currentTab) {
-        if (currentTab == DynamicsTopNavItem.All) dynamicViewModel.ensureCurrentFeedLoaded()
+        // 「全部」tab 的翻页由瀑布流自己的焦点触发，这里只处理视频列表
+        if (shouldLoadMore && currentTab == DynamicsTopNavItem.Video) dynamicViewModel.loadMoreVideos()
     }
 
     // 二级 tab 被隐藏/重排后，选中项要落回可见项上（tab 行渲染时会把选中状态交给 TopNav）
@@ -236,11 +225,7 @@ fun DynamicsScreen(
                     viewModel = panelViewModel,
                     selectedMid = dynamicViewModel.selectedUp,
                     focusRequester = panelFocusRequester,
-                    onSelectedUpChange = { mid ->
-                        dynamicViewModel.selectUp(mid)
-                        // 换数据源：右侧两个 tab 的列表都要回到顶部，由各自 tab 消费这个版本号
-                        feedResetVersion++
-                    },
+                    onSelectedUpChange = { mid -> dynamicViewModel.selectUp(mid) },
                     // 没有二级 tab 行时，面板按返回 / 顶部再按 ↑ 都改成交给右侧内容区与上方的首页导航
                     onBack = {
                         if (showTabBar) tabFocusRequester.requestFocus()
@@ -262,14 +247,19 @@ fun DynamicsScreen(
                 if (dynamicViewModel.isLogin) {
                     when (currentTab) {
                         DynamicsTopNavItem.Video -> {
-                            // 消费「回到顶部」请求。挂在本 tab 的组合里：列表此时已布局，
-                            // scrollToItem 的「等首次布局」不会一直挂起，且会强制重measure
-                            LaunchedEffect(feedResetVersion) {
-                                if (videoResetConsumed == feedResetVersion) return@LaunchedEffect
-                                val version = feedResetVersion
+                            // 换数据源时回到顶部。挂在本 tab 的组合里：列表此时已布局，
+                            // scrollToItem 的「等首次布局」不会一直挂起
+                            LaunchedEffect(feed) {
+                                if (videoScrolledFeed === feed) return@LaunchedEffect
                                 lazyGridState.scrollToItem(0)
-                                videoResetConsumed = version
+                                videoScrolledFeed = feed
                             }
+                            // 首屏只有一两条时列表滚不动，焦点触发不到翻页，这里补到能滚为止
+                            LoadMoreWhenNotScrollable(
+                                state = lazyGridState,
+                                paging = feed.videoPaging,
+                                onLoadMore = dynamicViewModel::loadMoreVideos
+                            )
                             val padding = dimensionResource(R.dimen.grid_padding)
                             val spacedBy = dimensionResource(R.dimen.grid_spacedBy)
                             // 面板可见时，面板内边距 5dp + 网格起始 8dp = 13dp，正好是原来 26dp 的一半
@@ -290,10 +280,10 @@ fun DynamicsScreen(
                                             state = lazyGridState,
                                             currentIndexProvider = { currentFocusedIndex },
                                             itemCount = gridFocusItemCount(
-                                                contentItemCount = dynamicViewModel.currentVideos.size,
+                                                contentItemCount = feed.videos.size,
                                                 // 只有出错时状态行才占焦点（见 SpaceContentStatus），平时 DOWN 停在最后一行，
                                                 // 避免翻页追加把状态行挤出组合、焦点掉到左侧导航栏
-                                                footerFocusable = dynamicViewModel.currentVideoPaging.error != null,
+                                                footerFocusable = feed.videoPaging.error != null,
                                                 columnCount = columns
                                             ),
                                             columnCount = columns
@@ -319,7 +309,7 @@ fun DynamicsScreen(
                                             }
                                         )
                                         .onMenuKeyDown {
-                                            dynamicViewModel.currentVideos.getOrNull(currentFocusedIndex)?.let { video ->
+                                            feed.videos.getOrNull(currentFocusedIndex)?.let { video ->
                                                 onLongClickVideo(video)
                                             }
                                         },
@@ -330,7 +320,7 @@ fun DynamicsScreen(
                                     horizontalArrangement = Arrangement.spacedBy(spacedBy)
                                 ) {
                                     itemsIndexed(
-                                    items = dynamicViewModel.currentVideos,
+                                    items = feed.videos,
                                     key = { index, item -> "$index-av-${item.aid}" }
                                 ) { index, item ->
                                     SmallVideoCard(
@@ -354,20 +344,20 @@ fun DynamicsScreen(
                                     )
                                 }
 
-                                if (dynamicViewModel.currentVideos.isEmpty()) {
+                                if (feed.videos.isEmpty()) {
                                     item(span = { GridItemSpan(maxLineSpan) }) {
                                         Box(
                                             modifier = Modifier.fillMaxSize(),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             when {
-                                                dynamicViewModel.currentVideoPaging.loading -> LoadingTip()
-                                                dynamicViewModel.currentVideoPaging.error != null -> Text(
-                                                    text = dynamicViewModel.currentVideoPaging.error.orEmpty(),
+                                                feed.videoPaging.loading -> LoadingTip()
+                                                feed.videoPaging.error != null -> Text(
+                                                    text = feed.videoPaging.error.orEmpty(),
                                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                                                 )
 
-                                                !dynamicViewModel.currentVideoPaging.hasMore -> Text(
+                                                !feed.videoPaging.hasMore -> Text(
                                                     text = stringResource(SharedR.string.no_data),
                                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                                                 )
@@ -376,22 +366,13 @@ fun DynamicsScreen(
                                     }
                                 }
 
-                                if (dynamicViewModel.currentVideos.isNotEmpty()) {
-                                    item(
-                                        key = "dynamics-video-status",
-                                        span = { GridItemSpan(maxLineSpan) }
-                                    ) {
+                                if (feed.videos.isNotEmpty()) {
+                                    item(span = { GridItemSpan(maxLineSpan) }) {
                                         SpaceContentStatus(
-                                            loading = dynamicViewModel.currentVideoPaging.loading,
-                                            error = dynamicViewModel.currentVideoPaging.error,
-                                            hasMore = dynamicViewModel.currentVideoPaging.hasMore,
-                                            onRetry = {
-                                                if (dynamicViewModel.selectedUp == null) {
-                                                    scope.launch(Dispatchers.IO) { dynamicViewModel.loadMoreVideo() }
-                                                } else {
-                                                    dynamicViewModel.loadMoreForSelection()
-                                                }
-                                            },
+                                            loading = feed.videoPaging.statusLoading(lazyGridState),
+                                            error = feed.videoPaging.error,
+                                            hasMore = feed.videoPaging.hasMore,
+                                            onRetry = dynamicViewModel::loadMoreVideos,
                                             onFocused = { currentFocusedIndex = -1 }
                                         )
                                     }
@@ -419,26 +400,25 @@ fun DynamicsScreen(
                     }
 
                     DynamicsTopNavItem.All -> {
-                        // 与视频 tab 相同：切到本 tab 时消费未处理的「回到顶部」请求
-                        LaunchedEffect(feedResetVersion) {
-                            if (allResetConsumed == feedResetVersion) return@LaunchedEffect
-                            val version = feedResetVersion
+                        // 与视频 tab 相同：换数据源时回到顶部
+                        LaunchedEffect(feed) {
+                            if (allScrolledFeed === feed) return@LaunchedEffect
                             allState.scrollToItem(0)
-                            allResetConsumed = version
+                            allScrolledFeed = feed
                         }
+                        // 首屏只有一两条时列表滚不动，焦点触发不到翻页，这里补到能滚为止
+                        LoadMoreWhenNotScrollable(
+                            state = allState,
+                            paging = feed.itemPaging,
+                            onLoadMore = dynamicViewModel::loadMoreItems
+                        )
                         DynamicWaterfall(
-                            items = dynamicViewModel.currentAll,
+                            items = feed.items,
                             state = allState,
                             onItemClick = {
-                                openDynamic(context, it, videoInfoRepository, dynamicViewModel.currentAll)
+                                openDynamic(context, it, videoInfoRepository, feed.items)
                             },
-                            onLoadMore = {
-                                if (dynamicViewModel.selectedUp == null) {
-                                    scope.launch(Dispatchers.IO) { dynamicViewModel.loadMoreAll() }
-                                } else {
-                                    dynamicViewModel.loadMoreForSelection()
-                                }
-                            },
+                            onLoadMore = dynamicViewModel::loadMoreItems,
                             modifier = Modifier.fillMaxSize(),
                             // 面板可见时同样把左右之间的间距收到一半（面板 5dp + 这里 12dp）
                             contentPadding = if (showPanel) {
@@ -450,19 +430,13 @@ fun DynamicsScreen(
                             horizontalSpacing = if (showPanel) 16.dp else 24.dp,
                             onItemLongClick = { menuDynamic = it },
                             leftEdgeFocusRequester = panelFocusRequester.takeIf { showPanel },
-                            footerFocusable = dynamicViewModel.currentAllPaging.error != null,
+                            footerFocusable = feed.itemPaging.error != null,
                             footer = {
                                 SpaceContentStatus(
-                                    loading = dynamicViewModel.currentAllPaging.loading,
-                                    error = dynamicViewModel.currentAllPaging.error,
-                                    hasMore = dynamicViewModel.currentAllPaging.hasMore,
-                                    onRetry = {
-                                        if (dynamicViewModel.selectedUp == null) {
-                                            scope.launch(Dispatchers.IO) { dynamicViewModel.loadMoreAll() }
-                                        } else {
-                                            dynamicViewModel.loadMoreForSelection()
-                                        }
-                                    }
+                                    loading = feed.itemPaging.statusLoading(allState),
+                                    error = feed.itemPaging.error,
+                                    hasMore = feed.itemPaging.hasMore,
+                                    onRetry = dynamicViewModel::loadMoreItems
                                 )
                             }
                         )

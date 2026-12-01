@@ -38,7 +38,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -109,20 +108,12 @@ fun FollowedUpPanel(
     // 只在「从全部下移到列表」时用到：把焦点交给之前选中过的 UP
     val selectedUpFocusRequester = remember { FocusRequester() }
 
-    // 首屏阶段（用户还没把焦点移进面板）把首项钉在顶部。
-    // 空列表 → 数据到齐的那个布局帧里，LazyColumn 自己有可能把位置挪到中途：此时焦点还停在
-    // 二级 Tab，没有任何代码显式滚动，一次性 scrollToItem 拦不住，只能持续纠正
-    // （列表为空时索引恒为 0，这个 watchdog 不会误触发）。
-    // 一旦用户真的进了面板（下面这个 effect），位置就完全交回给用户
+    // 首屏阶段（用户还没把焦点移进面板）列表位置由 layout 自己钉在顶部（状态行不带 key，
+    // 见下面 LazyColumn）；一旦用户真的进了面板，位置就完全交回给用户
     var scrollTakenOver by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.load()
-        snapshotFlow { listState.firstVisibleItemIndex }.collect { index ->
-            if (index != 0 && !scrollTakenOver && selectedMid == null) {
-                listState.scrollToItem(0)
-            }
-        }
     }
     // 有选择UP首屏阶段就定位到选中的UP
     LaunchedEffect(selectedMid, scrollTakenOver) {
@@ -267,17 +258,16 @@ fun FollowedUpPanel(
                         onClick = { onSelectedUpChange(up.mid) }
                     )
                 }
-                // 状态行（加载中 / 加载失败重试）是列表最后一项：随列表一起滚动，只有滚到底部才看得到
+                // 状态行（加载中 / 加载失败重试）是列表最后一项：随列表一起滚动，只有滚到底部才看得到。
+                // 不要给它 key：首屏它还是唯一一项，数据插入到它前面后布局会按 key 继续把它
+                // 锚定在视口顶部，面板就停在列表末尾
                 if (viewModel.hasStatus) {
-                    item(key = PanelStatusItemKey) { PanelStatus(viewModel) }
+                    item { PanelStatus(viewModel) }
                 }
             }
         }
     }
 }
-
-/** 列表末尾状态行的 key，唯一即可（UP 项的 key 是 mid） */
-private const val PanelStatusItemKey = "panel-status"
 
 @Composable
 private fun PanelSearchBar(

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import dev.aaa1115910.bv.tv.screens.user.DetailScrollContainer
 import dev.aaa1115910.bv.tv.screens.user.DynamicDetailScreen
 import dev.aaa1115910.bv.ui.theme.BVTheme
 
@@ -24,7 +25,10 @@ class DynamicDetailActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             BVTheme(forceDark = true) {
-                DynamicDetailScreen(intent.getStringExtra(EXTRA_DYNAMIC_ID).orEmpty())
+                // 换焦点时只补最小滚动，避免长图/长文被拽回（见 DetailBringIntoViewSpec）
+                DetailScrollContainer {
+                    DynamicDetailScreen(intent.getStringExtra(EXTRA_DYNAMIC_ID).orEmpty())
+                }
             }
         }
     }

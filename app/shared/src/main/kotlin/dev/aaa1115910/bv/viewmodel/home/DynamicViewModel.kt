@@ -6,8 +6,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.aaa1115910.biliapi.entity.ugc.toSmartDate
 import dev.aaa1115910.biliapi.entity.user.DynamicItem
 import dev.aaa1115910.biliapi.entity.user.DynamicVideo
+import dev.aaa1115910.biliapi.entity.user.SpaceVideo
+import dev.aaa1115910.biliapi.entity.user.SpaceVideoPage
 import dev.aaa1115910.biliapi.http.entity.AuthFailureException
 import dev.aaa1115910.biliapi.repositories.UserRepository
 import dev.aaa1115910.bv.BVApp
@@ -19,11 +22,46 @@ import dev.aaa1115910.bv.viewmodel.user.PageResult
 import dev.aaa1115910.bv.viewmodel.user.PagingState
 import dev.aaa1115910.bv.viewmodel.user.newItems
 import io.github.oshai.kotlinlogging.KotlinLogging
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.koin.core.annotation.KoinViewModel
 import dev.aaa1115910.bv.repository.UserRepository as BvUserRepository
+
+/**
+ * 一个数据源（关注流，或左侧面板选中的某个 UP）在两个 tab 上的列表与分页。
+ *
+ * 两个 tab 的翻页流程完全一样，区别只在请求本身，所以收在这一个类里；换源
+ * （选中/取消 UP、刷新）时 [DynamicViewModel] 直接换一个新实例，调用方以对象身份
+ * 判断「数据源变了」，据此重新拉第一页并把列表滚回顶部。
+ */
+class DynamicFeed(
+    private val fetchItems: suspend (page: Int, offset: String) -> PageResult<DynamicItem>,
+    private val fetchVideos: suspend (page: Int, offset: String) -> PageResult<DynamicVideo>
+) {
+    val items = mutableStateListOf<DynamicItem>()
+    val itemPaging = PagingState()
+
+    val videos = mutableStateListOf<DynamicVideo>()
+    val videoPaging = PagingState()
+
+    /** 翻「全部」下一页 */
+    suspend fun loadMoreItems(): Boolean = itemPaging.load(
+        fetch = { page, offset ->
+            val result = fetchItems(page, offset)
+            result.copy(items = result.items.newItems(items.mapNotNullTo(mutableSetOf()) { it.id }) { it.id })
+        },
+        append = items::addAll
+    )
+
+    /** 翻「视频」下一页 */
+    suspend fun loadMoreVideos(): Boolean = videoPaging.load(
+        fetch = { page, offset ->
+            val result = fetchVideos(page, offset)
+            val known = videos.mapTo(mutableSetOf()) { it.aid.toString() }
+            result.copy(items = result.items.newItems(known) { it.aid.toString() })
+        },
+        append = videos::addAll
+    )
+}
 
 @KoinViewModel
 class DynamicViewModel(
@@ -34,160 +72,146 @@ class DynamicViewModel(
         private val logger = KotlinLogging.logger {}
     }
 
-    val dynamicVideoList = mutableStateListOf<DynamicVideo>()
-    val dynamicAllList = mutableStateListOf<DynamicItem>()
-
-    val videos = PagingState()
-    val all = PagingState()
-
     private var videoUpdateBaseline: String? = null
     private var allUpdateBaseline: String? = null
 
-    private class UpFeed {
-        val items = mutableStateListOf<DynamicItem>()
-        val paging = PagingState()
-    }
+    /** 关注流：没有选中 UP 时两个 tab 的数据源 */
+    private var followFeed = createFollowFeed()
 
-    private val upFeeds = mutableMapOf<Long, UpFeed>()
+    private val upFeeds = mutableMapOf<Long, DynamicFeed>()
 
     /** 左侧面板选中的 UP；null = 关注流 */
     var selectedUp by mutableStateOf<Long?>(null)
         private set
 
-    val currentAll: List<DynamicItem>
-        get() = selectedUp?.let { upFeeds[it]?.items } ?: dynamicAllList
-    val currentVideos: List<DynamicVideo>
-        get() = if (selectedUp == null) {
-            dynamicVideoList
-        } else {
-            currentAll.filter { it.video != null }.map { DynamicVideo.fromDynamicItem(it) }
-        }
-    val currentAllPaging: PagingState
-        get() = selectedUp?.let { upFeeds[it]?.paging } ?: all
-    val currentVideoPaging: PagingState
-        get() = if (selectedUp == null) videos else currentAllPaging
-
-    fun selectUp(mid: Long?) {
-        selectedUp = mid
-        if (mid == null) {
-            // 切回关注流：一直在看某个 UP 时关注流可能一次都没拉过，这里补一次
-            ensureCurrentFeedLoaded()
-            return
-        }
-        ensureFeedLoaded(upFeeds.getOrPut(mid) { UpFeed() }, mid)
-    }
-
-    /** 切到「全部」tab 时确保当前数据源已有内容；已加载过的 UP 不再发请求 */
-    fun ensureCurrentFeedLoaded() {
-        val mid = selectedUp
-        if (mid == null) {
-            if (dynamicAllList.isEmpty() && all.hasMore) {
-                viewModelScope.launch { loadMoreAll() }
-            }
-            return
-        }
-        ensureFeedLoaded(upFeeds.getOrPut(mid) { UpFeed() }, mid)
-    }
-
-    private fun ensureFeedLoaded(feed: UpFeed, mid: Long) {
-        if (feed.items.isEmpty()) viewModelScope.launch { loadUpFeed(mid, reset = false) }
-    }
-
-    /** 两个 tab 共用同一份分页：哪个 tab 触发都拉该 UP 的下一页 */
-    fun loadMoreForSelection() {
-        val mid = selectedUp ?: return
-        viewModelScope.launch { loadUpFeed(mid, reset = false) }
-    }
-
-    fun refreshSelection() {
-        val mid = selectedUp ?: return
-        viewModelScope.launch { loadUpFeed(mid, reset = true) }
-    }
-
-    private suspend fun loadUpFeed(mid: Long, reset: Boolean) {
-        val feed = upFeeds.getOrPut(mid) { UpFeed() }
-        withContext(Dispatchers.Main) {
-            if (reset) {
-                feed.paging.reset()
-                feed.items.clear()
-            }
-            if (!bvUserRepository.isLogin) return@withContext
-            val ok = feed.paging.load(
-                fetch = { _, offset ->
-                    val data = userRepository.getDynamicsByUp(mid, offset)
-                    val known = feed.items.mapNotNullTo(mutableSetOf()) { it.id }
-                    PageResult(
-                        items = data.dynamics.newItems(known) { it.id },
-                        hasMore = data.hasMore,
-                        nextOffset = data.historyOffset
-                    )
-                },
-                append = feed.items::addAll
-            )
-            if (!ok) reportLoadFailure(feed.paging.lastException)
-        }
-    }
+    /**
+     * 当前数据源。换源（选中/取消 UP、刷新）时换成另一个对象，
+     * 页面据此重新拉第一页并把列表滚回顶部。
+     */
+    var feed by mutableStateOf(followFeed)
+        private set
 
     val isLogin get() = bvUserRepository.isLogin
 
-    init {
-        println("=====init DynamicViewModel")
+    fun selectUp(mid: Long?) {
+        selectedUp = mid
+        feed = if (mid == null) followFeed else upFeeds.getOrPut(mid) { createUpFeed(mid) }
     }
 
-    // PagingState.load 的 append 在调用方上下文执行，而调用方都在 IO 上，所以这里切主线程改 Compose 状态
-    suspend fun loadMoreVideo() {
-        if (!bvUserRepository.isLogin) return
-        withContext(Dispatchers.Main) {
-            val ok = videos.load(
-                fetch = { page, offset ->
-                    logger.fInfo { "Load more dynamic videos [apiType=${Prefs.apiType}, offset=$offset, page=$page]" }
-                    val data = userRepository.getDynamicVideos(
-                        page = page,
-                        offset = offset,
-                        updateBaseline = videoUpdateBaseline ?: "",
-                        preferApiType = Prefs.apiType
-                    )
-                    videoUpdateBaseline = data.updateBaseline
-                    val known = dynamicVideoList.mapTo(mutableSetOf()) { it.aid.toString() }
-                    PageResult(
-                        items = data.videos.newItems(known) { it.aid.toString() },
-                        hasMore = data.hasMore,
-                        nextPage = page + 1,
-                        nextOffset = data.historyOffset
-                    )
-                },
-                append = { dynamicVideoList.addAll(it) }
-            )
-            if (!ok) reportLoadFailure(videos.lastException)
+    /** 重新进入「动态」（再次点击入口）：丢掉当前数据源已加载的内容，下次组合重新拉第一页 */
+    fun refresh() {
+        val mid = selectedUp
+        feed = if (mid == null) {
+            createFollowFeed().also { followFeed = it }
+        } else {
+            createUpFeed(mid).also { upFeeds[mid] = it }
         }
     }
 
-    suspend fun loadMoreAll() {
-        if (!bvUserRepository.isLogin) return
-        withContext(Dispatchers.Main) {
-            val ok = all.load(
-                fetch = { page, offset ->
-                    logger.fInfo { "Load more dynamic all [apiType=${Prefs.apiType}, offset=$offset, page=$page]" }
-                    val data = userRepository.getDynamics(
-                        page = page,
-                        offset = offset,
-                        updateBaseline = allUpdateBaseline ?: "",
-                        preferApiType = Prefs.apiType
-                    )
-                    allUpdateBaseline = data.updateBaseline
-                    val known = dynamicAllList.mapNotNullTo(mutableSetOf()) { it.id }
-                    PageResult(
-                        items = data.dynamics.newItems(known) { it.id },
-                        hasMore = data.hasMore,
-                        nextPage = page + 1,
-                        nextOffset = data.historyOffset
-                    )
-                },
-                append = { dynamicAllList.addAll(it) }
-            )
-            if (!ok) reportLoadFailure(all.lastException)
+    /** 翻当前数据源「全部」tab 的下一页 */
+    fun loadMoreItems() {
+        if (!isLogin) return
+        val source = feed
+        viewModelScope.launch {
+            if (!source.loadMoreItems()) reportLoadFailure(source.itemPaging.lastException)
         }
     }
+
+    /** 翻当前数据源「视频」tab 的下一页 */
+    fun loadMoreVideos() {
+        if (!isLogin) return
+        val source = feed
+        viewModelScope.launch {
+            if (!source.loadMoreVideos()) reportLoadFailure(source.videoPaging.lastException)
+        }
+    }
+
+    private fun createFollowFeed(): DynamicFeed {
+        // 关注流的翻页要带「上次刷到哪」，换数据源时清空，否则新的第一页会沿用旧游标
+        videoUpdateBaseline = null
+        allUpdateBaseline = null
+        return DynamicFeed(
+            fetchItems = { page, offset ->
+                logger.fInfo { "Load dynamic all [apiType=${Prefs.apiType}, page=$page, offset=$offset]" }
+                val data = userRepository.getDynamics(
+                    page = page,
+                    offset = offset,
+                    updateBaseline = allUpdateBaseline ?: "",
+                    preferApiType = Prefs.apiType
+                )
+                allUpdateBaseline = data.updateBaseline
+                PageResult(
+                    items = data.dynamics,
+                    hasMore = data.hasMore,
+                    nextPage = page + 1,
+                    nextOffset = data.historyOffset
+                )
+            },
+            fetchVideos = { page, offset ->
+                logger.fInfo { "Load dynamic videos [apiType=${Prefs.apiType}, page=$page, offset=$offset]" }
+                val data = userRepository.getDynamicVideos(
+                    page = page,
+                    offset = offset,
+                    updateBaseline = videoUpdateBaseline ?: "",
+                    preferApiType = Prefs.apiType
+                )
+                videoUpdateBaseline = data.updateBaseline
+                PageResult(
+                    items = data.videos,
+                    hasMore = data.hasMore,
+                    nextPage = page + 1,
+                    nextOffset = data.historyOffset
+                )
+            }
+        )
+    }
+
+    private fun createUpFeed(mid: Long): DynamicFeed {
+        // UP 空间的投稿列表按 SpaceVideoPage 游标翻页，游标只属于这一份 feed（换源即丢弃）
+        var videoPage = SpaceVideoPage()
+        return DynamicFeed(
+            fetchItems = { _, offset ->
+                val data = userRepository.getDynamicsByUp(mid, offset)
+                PageResult(
+                    items = data.dynamics,
+                    hasMore = data.hasMore,
+                    nextOffset = data.historyOffset
+                )
+            },
+            fetchVideos = { _, _ ->
+                // 动态里混着大量合集/图文条目，从 feed 里筛视频往往要翻十几页才凑满一屏，
+                // 所以「视频」tab 直接走 UP 空间的投稿接口
+                val data = userRepository.getSpaceVideos(
+                    mid = mid,
+                    page = videoPage,
+                    preferApiType = Prefs.apiType
+                )
+                videoPage = data.page
+                PageResult(
+                    items = data.videos.map { it.toDynamicVideo() },
+                    hasMore = data.page.hasNext
+                )
+            }
+        )
+    }
+
+    private fun SpaceVideo.toDynamicVideo() = DynamicVideo(
+        aid = aid,
+        bvid = bvid,
+        cid = 0,
+        title = title,
+        cover = cover,
+        author = author,
+        authorId = authorId,
+        duration = duration,
+        play = play,
+        danmaku = danmaku,
+        avatar = "",
+        time = publishDate.time,
+        pubTime = publishDate.time.toSmartDate(),
+        isChargingArc = isChargingArc,
+        chargingArcBadge = chargingArcBadge
+    )
 
     private fun reportLoadFailure(cause: Throwable?) {
         when (cause) {
@@ -199,17 +223,5 @@ class DynamicViewModel(
                 "加载动态失败: ${cause.localizedMessage}".toast(BVApp.context)
             }
         }
-    }
-
-    fun clearVideoData() {
-        videos.reset()
-        dynamicVideoList.clear()
-        videoUpdateBaseline = null
-    }
-
-    fun clearAllData() {
-        all.reset()
-        dynamicAllList.clear()
-        allUpdateBaseline = null
     }
 }

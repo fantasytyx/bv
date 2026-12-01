@@ -52,8 +52,10 @@ import dev.aaa1115910.bv.tv.screens.user.SpaceCollectionCard
 import dev.aaa1115910.bv.tv.screens.user.SpaceContentStatus
 import dev.aaa1115910.bv.tv.screens.user.UpSpaceHeaderChip
 import dev.aaa1115910.bv.tv.util.ProvideListBringIntoViewSpec
+import dev.aaa1115910.bv.tv.util.LoadMoreWhenNotScrollable
 import dev.aaa1115910.bv.tv.util.keepGridFocus
 import dev.aaa1115910.bv.tv.util.gridFocusItemCount
+import dev.aaa1115910.bv.tv.util.statusLoading
 import dev.aaa1115910.bv.tv.util.requestFocusWithRetry
 import dev.aaa1115910.bv.tv.util.stableItemKey
 import dev.aaa1115910.bv.util.Prefs
@@ -164,6 +166,12 @@ fun OtherFavoriteScreen(
                         onFocused = { currentIndex = 0 },
                         onBack = closeFolder
                     )
+                    // 首屏只有一两条时列表滚不动，焦点触发不到翻页，这里补到能滚为止
+                    LoadMoreWhenNotScrollable(
+                        state = contentGridState,
+                        paging = viewModel.contentPaging,
+                        onLoadMore = { viewModel.loadMore() }
+                    )
                     LazyVerticalGrid(
                         modifier = Modifier
                             .fillMaxSize()
@@ -222,9 +230,9 @@ fun OtherFavoriteScreen(
                             )
                         }
 
-                        item(key = "other-favorite-content-status", span = { GridItemSpan(maxLineSpan) }) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
                             SpaceContentStatus(
-                                loading = viewModel.contentPaging.loading,
+                                loading = viewModel.contentPaging.statusLoading(contentGridState),
                                 error = viewModel.contentPaging.error,
                                 hasMore = viewModel.contentPaging.hasMore,
                                 onRetry = { viewModel.loadMore() },
@@ -237,6 +245,12 @@ fun OtherFavoriteScreen(
                 viewModel.currentTab == OtherFavoriteTab.Articles -> ProvideListBringIntoViewSpec(
                     padding = GridPadding
                 ) {
+                    // 首屏只有一两条时列表滚不动，焦点触发不到翻页，这里补到能滚为止
+                    LoadMoreWhenNotScrollable(
+                        state = articleGridState,
+                        paging = viewModel.articlesPaging,
+                        onLoadMore = { viewModel.loadMore() }
+                    )
                     LazyVerticalGrid(
                         modifier = Modifier
                             .fillMaxSize()
@@ -273,9 +287,9 @@ fun OtherFavoriteScreen(
                             )
                         }
 
-                        item(key = "other-favorite-article-status", span = { GridItemSpan(maxLineSpan) }) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
                             SpaceContentStatus(
-                                loading = viewModel.articlesPaging.loading,
+                                loading = viewModel.articlesPaging.statusLoading(articleGridState),
                                 error = viewModel.articlesPaging.error,
                                 hasMore = viewModel.articlesPaging.hasMore,
                                 onRetry = { viewModel.loadMore() },
@@ -286,6 +300,12 @@ fun OtherFavoriteScreen(
                 }
 
                 else -> ProvideListBringIntoViewSpec(padding = GridPadding) {
+                    // 首屏只有一两条时列表滚不动，焦点触发不到翻页，这里补到能滚为止
+                    LoadMoreWhenNotScrollable(
+                        state = folderGridState,
+                        paging = viewModel.foldersPaging,
+                        onLoadMore = { viewModel.loadMore() }
+                    )
                     LazyVerticalGrid(
                         modifier = Modifier
                             .fillMaxSize()
@@ -342,9 +362,9 @@ fun OtherFavoriteScreen(
                             )
                         }
 
-                        item(key = "other-favorite-folder-status", span = { GridItemSpan(maxLineSpan) }) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
                             SpaceContentStatus(
-                                loading = viewModel.foldersPaging.loading,
+                                loading = viewModel.foldersPaging.statusLoading(folderGridState),
                                 error = viewModel.foldersPaging.error,
                                 hasMore = viewModel.foldersPaging.hasMore,
                                 onRetry = { viewModel.loadMore() },

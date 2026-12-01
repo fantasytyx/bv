@@ -32,7 +32,10 @@ import dev.aaa1115910.bv.player.VideoPlayerOptions
 import dev.aaa1115910.bv.player.audio.VolumeBalanceAudioProcessor
 import dev.aaa1115910.bv.player.cdn.BufferingAction
 import dev.aaa1115910.bv.player.cdn.CdnFailoverDataSourceFactory
+import dev.aaa1115910.bv.player.cdn.ContainerRecoveryPolicy
 import dev.aaa1115910.bv.player.cdn.FrequentBufferingDetector
+import dev.aaa1115910.bv.player.cdn.MediaResponseGuardInterceptor
+import dev.aaa1115910.bv.player.cdn.RecoveryStep
 import dev.aaa1115910.bv.player.entity.AudioBalanceLevel
 import dev.aaa1115910.bv.player.entity.AudioLoudness
 import dev.aaa1115910.bv.util.formatHourMinSec
@@ -52,9 +55,6 @@ private data class BufferConfig(
 private const val SKIP_SILENCE_MIN_SPEED = 2.5f
 
 private const val TAG = "ExoMediaPlayer"
-
-/** 一次播放（[ExoMediaPlayer.playUrl] 起）内，容器解析失败后允许整段重载的次数。 */
-private const val MAX_MALFORMED_CONTAINER_RETRIES = 2
 
 /** 频繁缓冲判据一：窗口内进入缓冲的次数。起播与快进/快退引起的那次都不计。 */
 private const val FREQUENT_BUFFERING_COUNT = 3
@@ -81,8 +81,8 @@ class ExoMediaPlayer(
     private var lastFrameTimestamp: Long = 0L
     private var realTimeFps: Float = 0f
 
-    /** 本次播放已用掉的容器解析失败重载次数，见 [retryMalformedContainer]。 */
-    private var malformedContainerRetries: Int = 0
+    /** 一次播放内的容器恢复阶梯，见 [retryMalformedContainer]。 */
+    private val containerRecovery = ContainerRecoveryPolicy()
 
     /**
      * 非直播且有多个候选地址时才会创建，用于「频繁缓冲换地址」。视频与音频各持有一份：
@@ -97,9 +97,18 @@ class ExoMediaPlayer(
     private val bufferingTimeoutHandler = Handler(Looper.getMainLooper())
     private val bufferingTimeoutCheck = Runnable { onBufferingTimeout() }
 
+    /**
+     * 复用 [OkHttpUtil] 的自定义 TrustManager 与连接池，额外挂上 Range 校验拦截器。
+     * `newBuilder()` 不会丢连接池 / Dispatcher / DNS，只多一个拦截器。
+     */
     @OptIn(UnstableApi::class)
     private val dataSourceFactory =
-        OkHttpDataSource.Factory(OkHttpUtil.generateCustomSslOkHttpClient(context)).apply {
+        OkHttpDataSource.Factory(
+            OkHttpUtil.generateCustomSslOkHttpClient(context)
+                .newBuilder()
+                .addInterceptor(MediaResponseGuardInterceptor())
+                .build()
+        ).apply {
             options.userAgent?.let { setUserAgent(it) }
             options.referer?.let { setDefaultRequestProperties(mapOf("referer" to it)) }
         }
@@ -175,7 +184,7 @@ class ExoMediaPlayer(
 
     @OptIn(UnstableApi::class)
     override fun playUrl(videoUrls: List<String>, audioUrls: List<String>) {
-        malformedContainerRetries = 0
+        containerRecovery.reset()
         val video = createMediaSource(videoUrls)
         val audio = createMediaSource(audioUrls)
         videoFailoverFactory = video?.second
@@ -450,6 +459,7 @@ class ExoMediaPlayer(
                 resolution: ${player.videoSize.width} x ${player.videoSize.height} @ ${String.format("%.1f", fps)}fps
                 video: ${player.videoFormat?.sampleMimeType ?: "null"} (${formatBitrate(videoBitrate)}) [${getVideoDecoderName()}]
                 audio: ${player.audioFormat?.sampleMimeType ?: "null"} (${formatBitrate(audioBitrate)}) [${getAudioRendererName()}]
+                cdn: ${videoFailoverFactory?.describeActive() ?: "single"} (recoveries=${containerRecovery.usedCount})
                 frames: rendered=$renderedFrames dropped=$droppedFrames
             """.trimIndent()
             return if (extraDebugInfo.isNotEmpty()) "$base\n$extraDebugInfo" else base
@@ -531,6 +541,7 @@ class ExoMediaPlayer(
     }
 
     override fun onPlayerError(error: PlaybackException) {
+        Log.e(TAG, "onPlayerError: ${errorSummary(error)}", error)
         if (isInBackground) return
         // HLS 直播落后于直播窗口时，跳转到直播最新位置而非报错
         if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
@@ -549,42 +560,87 @@ class ExoMediaPlayer(
     }
 
     /**
-     * 容器解析失败时整段重载，返回 true 表示已接管这次错误。
+     * 容器解析失败的两级恢复，返回 true 表示已接管这次错误。
      *
      * 典型来源是字节范围续传拼不上（`Invalid NAL length` 之类）：断流后 ExoPlayer 会从断点
      * 续传并保留已解析的 extractor 状态，一旦续传换到了别的节点，后半段字节和前半段对不齐。
-     * extractor 状态已经脏了，只能从干净的 extractor 重新来一遍，等价于用户手动重载。
+     * extractor 状态已经脏了，只能从干净的 extractor 重新来一遍。阶梯见 [ContainerRecoveryPolicy]：
+     * 原地重载 → 换 CDN → 放弃。
      *
-     * 直播交给原有的重试路径（`BvPlayer` 的 onLiveRetry 会重新取流地址）：直播地址会过期，
-     * 重载同一个地址没意义，seekTo 也不适用于直播窗口。
+     * 只有一条地址时 `NEXT_CDN` 没有下一个候选，直接落到 `GIVE_UP`。
+     *
+     * 直播不在这里处理：直播地址会过期，重载同一个地址没意义，seek 也不适用于直播窗口，
+     * 交给上层 `onLiveRetry`（见 `BvPlayer`）。
      */
     private fun retryMalformedContainer(error: PlaybackException): Boolean {
         if (isLive) return false
         if (error.errorCode != PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED) return false
         val player = mPlayer ?: return false
-        if (malformedContainerRetries >= MAX_MALFORMED_CONTAINER_RETRIES) return false
-        malformedContainerRetries++
-        val position = player.currentPosition
+        val position = player.currentPosition.coerceAtLeast(0L)
+        while (true) {
+            when (containerRecovery.next()) {
+                RecoveryStep.RELOAD_SAME_CDN -> {
+                    Log.w(TAG, "malformed container, reload at ${position}ms (recovery ${containerRecovery.usedCount})")
+                    return reloadAt(player, position)
+                }
+                RecoveryStep.NEXT_CDN -> {
+                    val videoSwitched = videoFailoverFactory?.advanceToNext() ?: false
+                    val audioSwitched = audioFailoverFactory?.advanceToNext() ?: false
+                    if (!videoSwitched && !audioSwitched) continue
+                    Log.w(
+                        TAG,
+                        "malformed container, switch cdn to ${videoFailoverFactory?.describeActive()} " +
+                                "at ${position}ms (recovery ${containerRecovery.usedCount})"
+                    )
+                    return reloadAt(player, position)
+                }
+                RecoveryStep.GIVE_UP -> return false
+            }
+        }
+    }
+
+    /** 用全新的 extractor 从 [position] 重新开始，保持原来的播放意图。 */
+    private fun reloadAt(player: ExoPlayer, position: Long): Boolean {
         val playWhenReady = player.playWhenReady
-        Log.w(TAG, "malformed container, reload at ${position}ms (retry $malformedContainerRetries)", error)
         player.prepare()
         if (position > 0) player.seekTo(position)
         player.playWhenReady = playWhenReady
         return true
     }
 
+    /** 一行错误摘要：错误码、位置、缓冲位置、在用 CDN、已用恢复次数。 */
+    private fun errorSummary(error: PlaybackException): String {
+        val player = mPlayer
+        return buildString {
+            append("code=${error.errorCodeName}(${error.errorCode})")
+            append(", position=${player?.currentPosition ?: -1}ms")
+            append(", buffered=${player?.bufferedPosition ?: -1}ms")
+            append(", cdn=${videoFailoverFactory?.describeActive() ?: "single"}")
+            append(", recoveries=${containerRecovery.usedCount}")
+        }
+    }
+
     /**
-     * 从后台恢复时检查播放器状态，若处于错误态则重新 prepare 恢复播放
+     * 从后台恢复时检查播放器状态，若处于错误态则重新 prepare 恢复播放。
+     *
+     * 后台期间 [onPlayerError] 直接返回，错误只留在 `player.playerError` 里，所以这里必须
+     * 自己判断类型：直播从直播窗口重新起播（seek 到旧位置没有意义），点播回原位置；
+     * 并且重置恢复配额，否则用户切一次后台就用掉了这次播放的全部自救机会。
      */
     fun recoverIfNeeded() {
         val player = mPlayer ?: return
-        if (player.playerError != null) {
-            println("recoverIfNeeded: ${player.playerError}")
-            val pos = player.currentPosition
+        val error = player.playerError ?: return
+        Log.i(TAG, "recoverIfNeeded: ${errorSummary(error)}")
+        containerRecovery.reset()
+        if (isLive) {
             player.prepare()
-            if (pos > 0) player.seekTo(pos)
             player.play()
+            return
         }
+        val pos = player.currentPosition.coerceAtLeast(0L)
+        player.prepare()
+        if (pos > 0) player.seekTo(pos)
+        player.play()
     }
 
     /**

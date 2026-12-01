@@ -8,6 +8,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,12 +26,18 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -38,11 +45,16 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
@@ -73,6 +85,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal val AccentColor = Color(0xFFFB7299)
+
+/** 详情列表的底部留白：滚到最后一项时把它一起滚出来，提示「已经到底了」 */
+internal val DetailBottomContentPadding = 40.dp
 
 /**
  * 图文/动态详情页共用的头部。
@@ -274,20 +289,95 @@ internal suspend fun LazyListState.animateDetailScrollBy(delta: Float) {
 }
 
 /**
+ * 焦点丢失兜底。
+ *
+ * 详情页的焦点全靠内容项自己持有。内容看完全部以后按方向键，焦点搜索会落空（Android 上这一步在
+ * Compose 之后由 View 层做），落空后焦点会被清掉：焦点不在任何控件上，之后整页方向键、确认键都失灵。
+ * 这里盯住「页面里还有没有焦点」，发现没了就把它交还给视口里的内容；如果刚才按的是下键，顺便把最后
+ * 一项没露全的部分和底部留白滚出来（提示「已经到底了」）。
+ *
+ * @param pageFocused 详情页里任意控件是否有焦点（把 onFocusChanged 挂在页面根节点上）
+ * @param blocked 有弹窗 / 大图打开时焦点离开内容是正常的，不要抢
+ * @param isDownward true：最近一次上下键按的是下键，交还焦点时从最后一项开始
+ * @param onRestore 交还焦点的动作
+ */
+@Composable
+fun DetailFocusLossGuard(
+    pageFocused: Boolean,
+    listState: LazyListState,
+    blocked: Boolean,
+    isDownward: () -> Boolean,
+    onRestore: suspend (fromBottom: Boolean) -> Unit
+) {
+    val view = LocalView.current
+    LaunchedEffect(pageFocused, blocked) {
+        if (pageFocused || blocked) return@LaunchedEffect
+        // 等这一帧：落空的焦点搜索与焦点事件派发都在这一帧里完成
+        delay(FocusLossRestoreDelayMs)
+        if (pageFocused || blocked) return@LaunchedEffect
+        // 滚动中被清掉的焦点，由页面在滚动结束时交还
+        if (listState.isScrollInProgress) return@LaunchedEffect
+        // 页面已经切走（打开播放页等）时不要抢焦点
+        if (!view.hasWindowFocus()) return@LaunchedEffect
+        val fromBottom = isDownward()
+        if (fromBottom) {
+            val info = listState.layoutInfo
+            val lastItem = info.visibleItemsInfo.lastOrNull()
+            val remaining = if (lastItem == null) {
+                0f
+            } else {
+                (lastItem.offset + lastItem.size - info.viewportEndOffset).toFloat() +
+                    info.afterContentPadding
+            }
+            if (remaining > 0f) listState.animateDetailScrollBy(remaining)
+        }
+        onRestore(fromBottom)
+    }
+}
+
+/** [DetailFocusLossGuard] 交还焦点前的等待（ms）：焦点的清掉与派发都发生在按键那一帧 */
+private const val FocusLossRestoreDelayMs = 60L
+
+/**
+ * 页面最后一个焦点落点的「再按下键」：把最后一项没露全的部分和底部留白滚出来，并吞掉这一下。
+ *
+ * 只挂在页面最后一个落点上（宫格的最后一行、内嵌转发内容里最后一个可聚焦控件、最后一张卡片）：
+ * 挂在别的落点上会把「下移到下一项」也一起吞掉。
+ */
+fun Modifier.revealListEndOnDown(
+    listState: LazyListState,
+    scope: CoroutineScope
+): Modifier = onKeyEvent { event ->
+    if (event.type != KeyEventType.KeyDown || event.key != Key.DirectionDown) {
+        return@onKeyEvent false
+    }
+    scope.launch { listState.revealEndPadding() }
+    true
+}
+
+/** 把最后一项没露全的部分和底部留白滚出来（提示「已经到底了」） */
+internal suspend fun LazyListState.revealEndPadding() {
+    val info = layoutInfo
+    val lastItem = info.visibleItemsInfo.lastOrNull() ?: return
+    val remaining = (lastItem.offset + lastItem.size - info.viewportEndOffset).toFloat() +
+        info.afterContentPadding
+    if (remaining > 0f) animateDetailScrollBy(remaining)
+}
+
+/**
  * 高度可能超过视口的内容项（正文、长图）获得焦点时，上下键先滚动列表把没显示的部分露出来，
  * 滚到边界再交给 [onUpAtTop] / [onDownAtBottom] 换焦点（见 ArticleDetailScreen 里的 focusItem）。
  *
  * @param itemKey 内容项所在列表项的 key
- * @param endPaddingPx 页面最后一项额外的下滚量：把列表底部留白一起露出来，提示"已经到底了"
  * @param onUpAtTop 已经滚到顶部时按上键的处理，null 表示交给默认的焦点搜索
  * @param onDownAtBottom 已经滚到底部时按下键的处理，null 表示交给默认的焦点搜索
+ *   （页面最后一项没有下一项，按下去落空后由 [DetailFocusLossGuard] 把焦点交还回来）
  */
 fun handleDetailScrollKey(
     event: KeyEvent,
     listState: LazyListState,
     scope: CoroutineScope,
     itemKey: String,
-    endPaddingPx: Float = 0f,
     onUpAtTop: (() -> Unit)? = null,
     onDownAtBottom: (() -> Unit)? = null
 ): Boolean {
@@ -319,9 +409,9 @@ fun handleDetailScrollKey(
         }
 
         Key.DirectionDown -> {
-            // 这一项底部还没露出来的高度（最后一项连底部留白一起算）
+            // 这一项底部还没露出来的高度
             val hidden = itemInfo?.let {
-                (it.offset + it.size - layoutInfo.viewportEndOffset).toFloat() + endPaddingPx
+                (it.offset + it.size - layoutInfo.viewportEndOffset).toFloat()
             } ?: 0f
             when {
                 hidden > minRemain -> {
@@ -426,7 +516,7 @@ suspend fun restoreListFocus(
     fromBottom: Boolean
 ) {
     // 滚动的目标项要等布局更新后才存在，所以整段重试
-    repeat(20) { attempt ->
+    repeat(20) {
         val visible = listState.layoutInfo.visibleItemsInfo
         val ordered = if (fromBottom) {
             visible.sortedByDescending { it.index }
@@ -437,12 +527,10 @@ suspend fun restoreListFocus(
             val focus = itemFocus[info.key as? String] ?: return@flatMap emptyList()
             if (fromBottom) listOfNotNull(focus.last, focus.first) else listOf(focus.first)
         }
-        android.util.Log.d(
-            "BVDBG",
-            "restore attempt=$attempt visible=${visible.map { it.key }} candidates=${candidates.size}"
-        )
         for (candidate in candidates) {
-            if (runCatching { candidate.requestFocus() }.isSuccess) return
+            // requestFocus 失败有两种：requester 还没 attach（抛异常）或节点暂时不可聚焦（返回 false），
+            // 都要继续试下一个落点，否则这一项就再也聚焦不上了
+            if (runCatching { candidate.requestFocus() }.getOrDefault(false)) return
         }
         delay(50)
     }
@@ -549,12 +637,15 @@ internal fun DetailContentBlock.lastFocusRequester(
 }
 
 /**
- * 详情页的焦点滚动策略：**只要目标还有一部分在视口里，就一分钱也不滚。**
+ * 详情页的焦点滚动策略：**尽量不滚，只把焦点露出来。**
  *
- * 正文的滚动完全由上下键驱动（见 [handleDetailScrollKey]），焦点换到下一项时不能反过来动滚动位置。
- * TV 上默认的 bring-into-view 会把聚焦内容对齐到视口约 30% 处：于是"按键滚过去 → 聚焦新项 →
- * 又被拽回来一段"，看起来就是滚过头再回弹。整块都在视口外时仍然交给默认策略，保证焦点不会
- * 落在看不见的地方。
+ * 正文的滚动完全由上下键驱动（见 [handleDetailScrollKey]），焦点换到下一项时不能反过来动滚动位置：
+ * TV 上默认的 bring-into-view 会把聚焦内容对齐到视口约 30% 处，于是"按键滚过去 → 聚焦新项 →
+ * 又被拽回来一段"，看起来就是滚过头再回弹。这里只按需补最小的一段位移：
+ *
+ * - 目标有一部分在视口里、且比视口矮（宫格里的一张图、一小段文字）：滚够露出来就行；
+ * - 目标比视口还高（长文、长图）：交给上下键滚动，这里一动不动；
+ * - 目标整块在视口外：交给默认策略，保证焦点不会落在看不见的地方。
  */
 @OptIn(ExperimentalFoundationApi::class)
 internal class DetailBringIntoViewSpec(
@@ -563,9 +654,47 @@ internal class DetailBringIntoViewSpec(
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
         val entirelyAbove = offset + size <= 0f
         val entirelyBelow = offset >= containerSize
-        if (!entirelyAbove && !entirelyBelow) return 0f
-        return default.calculateScrollDistance(offset, size, containerSize)
+        if (entirelyAbove || entirelyBelow) {
+            return default.calculateScrollDistance(offset, size, containerSize)
+        }
+        if (size > containerSize) return 0f
+        return when {
+            offset < 0f -> offset
+            offset + size > containerSize -> offset + size - containerSize
+            else -> 0f
+        }
     }
+}
+
+/** 详情页的滚动区域：统一装上 [DetailBringIntoViewSpec]，换焦点时不把内容拽来拽去 */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun DetailScrollContainer(content: @Composable () -> Unit) {
+    val defaultSpec = LocalBringIntoViewSpec.current
+    val spec = remember(defaultSpec) { DetailBringIntoViewSpec(defaultSpec) }
+    CompositionLocalProvider(LocalBringIntoViewSpec provides spec, content = content)
+}
+
+/** 详情页图片的聚焦边框宽度 */
+private val DetailImageBorderWidth = 3.dp
+
+/**
+ * 图片内容相对边框的内收量。
+ *
+ * tv-material 的 Surface 边框画在内容上，图片贴边时白边会压在最亮的像素上，聚焦反而看不出明显轮廓；
+ * 让图片再向内收 1dp，边框就落在页面底色上，和图片之间也留出一条可见的间隙。
+ */
+private val DetailImageContentInset = DetailImageBorderWidth + 1.dp
+
+/**
+ * 宫格最左 / 最右列的左右键改为「取消焦点搜索」。
+ *
+ * 宫格同一行内的左右移动交给默认的几何搜索（同一行都已组合，一定找得到）；但最边缘那一列再往外
+ * 没有目标，搜索落空会把焦点清掉、之后整页方向键都失灵，所以这里把边缘方向钉住，焦点留在原地。
+ */
+private fun Modifier.gridRowEdgeFocus(column: Int, columns: Int): Modifier = focusProperties {
+    if (column == 0) left = FocusRequester.Cancel
+    if (column == columns - 1) right = FocusRequester.Cancel
 }
 
 /**
@@ -578,6 +707,8 @@ internal class DetailBringIntoViewSpec(
  * @param startIndex 本块第一张图在 [pictures] 中的下标
  * @param count 本块图片张数
  * @param onPreviewKey 单张图块获得焦点时的按键处理（长图的上下键滚动），宫格不经过它
+ * @param modifier 整块的布局修饰符（动态详情用它判断宫格是否已经滚进视口）
+ * @param lastRowModifier 只挂给最后一行图片的修饰符（页面最后一个落点用它露出底部留白）
  */
 @Composable
 fun DetailImageGrid(
@@ -588,7 +719,9 @@ fun DetailImageGrid(
     startIndex: Int = 0,
     count: Int = pictures.size - startIndex,
     thumbnailSize: ImageSize = ImageSize.DetailImageCover,
-    onPreviewKey: (KeyEvent) -> Boolean = { false }
+    onPreviewKey: (KeyEvent) -> Boolean = { false },
+    modifier: Modifier = Modifier,
+    lastRowModifier: Modifier = Modifier
 ) {
     val endIndex = (startIndex + count).coerceAtMost(pictures.size)
     if (endIndex <= startIndex) return
@@ -596,9 +729,14 @@ fun DetailImageGrid(
     if (endIndex - startIndex == 1) {
         DetailSingleImage(
             picture = pictures[startIndex],
-            modifier = imageFocusRequesters.getOrNull(startIndex)
-                ?.let { Modifier.focusRequester(it) }
-                ?: Modifier,
+            modifier = modifier
+                .then(lastRowModifier)
+                .focusProperties { left = FocusRequester.Cancel; right = FocusRequester.Cancel }
+                .then(
+                    imageFocusRequesters.getOrNull(startIndex)
+                        ?.let { Modifier.focusRequester(it) }
+                        ?: Modifier
+                ),
             onFocusChanged = onFocusChanged,
             onPreviewKey = onPreviewKey,
             onClick = { onImageClick(startIndex) }
@@ -606,19 +744,26 @@ fun DetailImageGrid(
         return
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        (startIndex until endIndex).chunked(3).forEach { rowIndices ->
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        val rows = (startIndex until endIndex).chunked(3)
+        rows.forEachIndexed { rowIndex, rowIndices ->
+            val rowModifier = if (rowIndex == rows.lastIndex) lastRowModifier else Modifier
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                rowIndices.forEach { index ->
+                rowIndices.forEachIndexed { column, index ->
                     DetailImageTile(
                         // 宫格里用缩略图；点开大图时 FullscreenImageViewer 仍用 picture.url 原图
                         model = pictures[index].url.resizedImageUrl(thumbnailSize),
                         modifier = Modifier
                             .weight(1f)
                             .aspectRatio(1f)
+                            .then(rowModifier)
+                            .gridRowEdgeFocus(column = column, columns = rowIndices.size)
                             .then(
                                 imageFocusRequesters.getOrNull(index)
                                     ?.let { Modifier.focusRequester(it) }
@@ -680,20 +825,29 @@ private fun DetailSingleImage(
             onClick = onClick,
             shape = ClickableSurfaceDefaults.shape(shape = shape),
             colors = ClickableSurfaceDefaults.colors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                pressedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                containerColor = Color.Transparent,
+                focusedContainerColor = Color.Transparent,
+                pressedContainerColor = Color.Transparent
             ),
             scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1f, pressedScale = 1f),
             border = ClickableSurfaceDefaults.border(
-                border = Border(BorderStroke(3.dp, Color.Transparent), shape = shape),
-                focusedBorder = Border(BorderStroke(3.dp, MaterialTheme.colorScheme.border), shape = shape)
+                border = Border(BorderStroke(DetailImageBorderWidth, Color.Transparent), shape = shape),
+                focusedBorder = Border(
+                    BorderStroke(
+                        DetailImageBorderWidth,
+                        MaterialTheme.colorScheme.onBackground
+                    ),
+                    shape = shape
+                )
             )
         ) {
             Image(
                 painter = painter,
                 contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(DetailImageContentInset)
+                    .clip(RoundedCornerShape(3.dp)),
                 contentScale = ContentScale.Fit
             )
         }
@@ -719,14 +873,23 @@ private fun DetailImageTile(
         ),
         scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1f, pressedScale = 1f),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(3.dp, Color.Transparent), shape = shape),
-            focusedBorder = Border(BorderStroke(3.dp, MaterialTheme.colorScheme.border), shape = shape)
+            border = Border(BorderStroke(DetailImageBorderWidth, Color.Transparent), shape = shape),
+            focusedBorder = Border(
+                BorderStroke(
+                    DetailImageBorderWidth,
+                    MaterialTheme.colorScheme.onBackground
+                ),
+                shape = shape
+            )
         )
     ) {
         AsyncImage(
             model = model,
             contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(DetailImageContentInset)
+                .clip(RoundedCornerShape(3.dp)),
             contentScale = ContentScale.Crop
         )
     }
@@ -818,6 +981,10 @@ fun DetailVideoCard(
  * 转发动态里引用的图文内容，用背景框和动态详情正文区分开。
  *
  * 只展示内容本身，不带头部与互动操作。
+ *
+ * @param videoFocusRequester 内嵌视频卡的焦点落点。传进来时由调用方登记，页面的焦点交还
+ *   （[restoreListFocus]）才能落在这张卡上；不传则自己建一个
+ * @param endModifier 只挂给「最后一个可聚焦控件」的修饰符（转发内容是页面最后一项时露出底部留白）
  */
 @Composable
 fun EmbeddedArticleContent(
@@ -827,7 +994,9 @@ fun EmbeddedArticleContent(
     onImageClick: (Int) -> Unit,
     onVideoClick: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    videoFocusRequester: FocusRequester? = null,
     bodyFocusRequester: FocusRequester? = null,
+    endModifier: Modifier = Modifier,
     onBodyPreviewKey: (KeyEvent) -> Boolean = { false },
     onImagePreviewKey: (KeyEvent) -> Boolean = { false },
     onFocusChanged: (Boolean) -> Unit = {},
@@ -837,11 +1006,29 @@ fun EmbeddedArticleContent(
     val shape = RoundedCornerShape(8.dp)
     val scope = rememberCoroutineScope()
     val firstImageFocusRequester = imageFocusRequesters.firstOrNull()
-    val videoFocusRequester = remember { FocusRequester() }
+    val internalVideoFocusRequester = remember { FocusRequester() }
+    val videoRequester = videoFocusRequester ?: internalVideoFocusRequester
     val bodyText = article.bodyText
     // 内嵌视频卡上键进入宫格时落到最后一张；只有一张图时默认焦点搜索本来就只可能是它
     val lastImageEntryRequester = imageFocusRequesters.lastOrNull()
         ?.takeIf { pictures.size > 1 }
+    // 宫格是否已经滚进视口。宫格紧跟在正文下方，它露出来就说明正文已经看全了：
+    // 此时下键应该落到第一张图，而不是继续滚动正文
+    var gridVisible by remember { mutableStateOf(false) }
+    val windowHeight = LocalWindowInfo.current.containerSize.height
+
+    /** 把焦点送进宫格的第一张（宫格还没露出来时由它自己先滚过去） */
+    fun enterImageGrid(): Boolean {
+        val requester = firstImageFocusRequester ?: return false
+        scope.launch { requester.requestFocusWhenAttached() }
+        return true
+    }
+
+    /** 没有宫格时，正文下方的视频卡就是下键的去处 */
+    fun enterVideo(): Boolean {
+        scope.launch { videoRequester.requestFocusWhenAttached() }
+        return true
+    }
 
     Column(
         modifier = modifier
@@ -892,18 +1079,14 @@ fun EmbeddedArticleContent(
                     .focusedBorder(shape = RoundedCornerShape(6.dp))
                     .onPreviewKeyEvent { event ->
                         when {
-                            // 正文内部滚动优先
+                            // 宫格已经露出来（正文已全部可见）：下键落到第一张图
+                            gridVisible && event.isEnterImageGridKey() -> enterImageGrid()
+                            // 正文自己还没露全：下键先在正文内部滚动
                             onBodyPreviewKey(event) -> true
                             // 正文滚到底后下键默认会落到宫格中间那张，这里固定落到第一张
-                            pictures.isNotEmpty() && event.isEnterImageGridKey() -> {
-                                val requester = firstImageFocusRequester
-                                if (requester != null) {
-                                    scope.launch { requester.requestFocusWhenAttached() }
-                                    true
-                                } else {
-                                    false
-                                }
-                            }
+                            pictures.isNotEmpty() && event.isEnterImageGridKey() -> enterImageGrid()
+                            // 没有宫格时正文下方只有视频卡：下键直接交给它
+                            article.video != null && event.isEnterImageGridKey() -> enterVideo()
                             // 正文滚到顶后上键交给外层的上一项（外层宫格的最后一张）
                             onBodyUpAtTop != null && event.isEnterImageGridUpKey() -> {
                                 onBodyUpAtTop()
@@ -912,7 +1095,9 @@ fun EmbeddedArticleContent(
 
                             else -> false
                         }
-                    },
+                    }
+                    // 没有图片、没有视频时，引用正文就是这段内容的最后一个落点
+                    .then(if (pictures.isEmpty() && article.video == null) endModifier else Modifier),
                 fontSize = 18.sp,
                 lineHeight = 28.sp,
                 // 引用正文里也可能有整段 URL
@@ -926,20 +1111,26 @@ fun EmbeddedArticleContent(
                 imageFocusRequesters = imageFocusRequesters,
                 onFocusChanged = onFocusChanged,
                 onImageClick = onImageClick,
-                onPreviewKey = onImagePreviewKey
+                onPreviewKey = onImagePreviewKey,
+                modifier = Modifier.onGloballyPositioned { coordinates ->
+                    val bounds = coordinates.boundsInWindow()
+                    val visible = bounds.top < windowHeight && bounds.bottom > 0f
+                    if (visible != gridVisible) gridVisible = visible
+                },
+                lastRowModifier = if (article.video == null) endModifier else Modifier
             )
         }
         article.video?.let { video ->
             DetailVideoCard(
                 video = video,
-                focusRequester = videoFocusRequester,
-                modifier = if (lastImageEntryRequester != null) {
+                focusRequester = videoRequester,
+                modifier = (if (lastImageEntryRequester != null) {
                     Modifier.enterImageGridOnUp(scope) {
                         lastImageEntryRequester.requestFocusWhenAttached()
                     }
                 } else {
                     Modifier
-                },
+                }).then(endModifier),
                 onClick = { onVideoClick(video.aid) }
             )
         }

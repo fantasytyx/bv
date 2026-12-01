@@ -62,10 +62,16 @@ internal class CdnFailoverDataSourceFactory(
 
     /** 见 [CdnFailoverState.skipServing]。 */
     fun skipServing(): Boolean = state.skipServing()
+
+    /** 见 [CdnFailoverState.describeActive]。 */
+    fun describeActive(): String? = state.describeActive()
+
+    /** 见 [CdnFailoverState.advanceToNext]。 */
+    fun advanceToNext(): Boolean = state.advanceToNext()
 }
 
 /** 候选列表与当前首选下标，被同一播放会话内的所有 DataSource 共享。 */
-private class CdnFailoverState(candidates: List<String>) {
+internal class CdnFailoverState(candidates: List<String>) {
     val candidates: List<String> = candidates.filter { it.isNotBlank() }
 
     /** 已经当过「实际在用地址」并且被判为慢的候选下标。 */
@@ -83,6 +89,22 @@ private class CdnFailoverState(candidates: List<String>) {
     /** 当前候选不可用时推进到下一个，供下次 open 换节点重试。 */
     fun advance() {
         if (candidates.size > 1) preferredIndex = (preferredIndex + 1) % candidates.size
+    }
+
+    /** 当前在用地址的 `[下标/总数] host`，没有候选时返回 null。 */
+    fun describeActive(): String? {
+        val url = candidates.getOrNull(preferredIndex) ?: return null
+        return "[${preferredIndex + 1}/${candidates.size}] ${cdnHostOf(url) ?: url}"
+    }
+
+    /**
+     * 纯轮换到下一个候选，供容器恢复使用。与 [skipServing] 不同：不把当前下标记进
+     * [abandoned]——容器错位是「这份字节和上一段拼不上」，不代表这个节点整体不可用。
+     */
+    fun advanceToNext(): Boolean {
+        if (candidates.size <= 1) return false
+        preferredIndex = (preferredIndex + 1) % candidates.size
+        return true
     }
 
     /**

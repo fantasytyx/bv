@@ -24,7 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
@@ -43,8 +42,6 @@ import dev.aaa1115910.bv.util.ifElse
 import dev.aaa1115910.bv.util.toast
 import dev.aaa1115910.bv.viewmodel.home.DynamicViewModel
 import io.github.oshai.kotlinlogging.KotlinLogging
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3WindowSizeClassApi::class)
@@ -57,7 +54,6 @@ fun DynamicScreen(
     onShowPreviewer: (newPictures: List<Picture>, afterSetPictures: () -> Unit) -> Unit
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val logger = KotlinLogging.logger { }
     val windowSize = calculateWindowSizeClass(context as Activity).widthSizeClass
 
@@ -98,12 +94,10 @@ fun DynamicScreen(
     }
 
     dynamicGridState.OnBottomReached(
-        loading = dynamicViewModel.all.loading
+        loading = dynamicViewModel.feed.itemPaging.loading
     ) {
         logger.fInfo { "on reached rcmd page bottom" }
-        scope.launch(Dispatchers.IO) {
-            dynamicViewModel.loadMoreAll()
-        }
+        dynamicViewModel.loadMoreItems()
     }
 
     Scaffold(
@@ -135,7 +129,7 @@ fun DynamicScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(if (lane == 1) 0.dp else 8.dp)
             ) {
-                items(items = dynamicViewModel.dynamicAllList) { dynamicItem ->
+                items(items = dynamicViewModel.feed.items) { dynamicItem ->
                     DynamicItem(
                         modifier = Modifier
                             .ifElse(lane != 1, Modifier.clip(MaterialTheme.shapes.medium)),

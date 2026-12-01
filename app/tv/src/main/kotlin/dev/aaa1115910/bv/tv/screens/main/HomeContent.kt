@@ -139,8 +139,8 @@ fun HomeContent(
                 }
 
                 HomeTopNavItem.Dynamics -> {
-                    if (dynamicViewModel.dynamicVideoList.isEmpty()) {
-                        dynamicViewModel.loadMoreVideo()
+                    if (dynamicViewModel.feed.videos.isEmpty()) {
+                        dynamicViewModel.loadMoreVideos()
                     }
                 }
 
@@ -272,16 +272,8 @@ fun HomeContent(
                         }
 
                         HomeTopNavItem.Dynamics -> {
-                            if (dynamicViewModel.selectedUp != null) {
-                                logger.fInfo { "refresh selected up dynamic data" }
-                                dynamicViewModel.refreshSelection()
-                            } else {
-                                logger.fInfo { "clear dynamic data" }
-                                dynamicViewModel.clearVideoData()
-                                dynamicViewModel.clearAllData()
-                                logger.fInfo { "reload dynamic data" }
-                                scope.launch(Dispatchers.IO) { dynamicViewModel.loadMoreVideo() }
-                            }
+                            logger.fInfo { "refresh dynamic data" }
+                            dynamicViewModel.refresh()
                         }
 
                         HomeTopNavItem.Favorite -> {

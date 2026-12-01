@@ -61,6 +61,7 @@ import dev.aaa1115910.bv.util.CdnSpeedStore
 import dev.aaa1115910.bv.util.GeetestChallengeData
 import dev.aaa1115910.bv.util.GeetestSession
 import dev.aaa1115910.bv.util.GeetestSubmitResult
+import dev.aaa1115910.bv.util.LiveRetryBackoff
 import dev.aaa1115910.bv.util.Prefs
 import dev.aaa1115910.bv.util.RiskCaptchaSession
 import dev.aaa1115910.bv.util.VVoucherAlreadyAttemptedException
@@ -290,6 +291,9 @@ class VideoPlayerV3ViewModel(
     // 直播自动重连
     private var liveRetryJob: Job? = null
 
+    /** 直播自动重连的退避间隔，见 [LiveRetryBackoff]。 */
+    private val liveRetryBackoff = LiveRetryBackoff()
+
     // 直播URL主动刷新
     private var liveUrlRefreshJob: Job? = null
     private var consecutiveRefreshFailures = 0
@@ -317,6 +321,8 @@ class VideoPlayerV3ViewModel(
         private const val REFRESH_RETRY_INTERVAL_MS = 10_000L
         // 最大连续刷新失败次数
         private const val MAX_REFRESH_FAILURES = 3
+        // 直播重连后，start() 入队到确认「真的播起来」的间隔（用于归零重连退避）
+        private const val LIVE_PLAYBACK_CONFIRM_MS = 5_000L
 
         // 点播CDN URL自动刷新常量
         // 在CDN URL过期前提前刷新的时间
@@ -1828,6 +1834,8 @@ class VideoPlayerV3ViewModel(
      * @param qn 请求的画质编号，默认30000（最高值，服务端会自动降级）
      */
     fun loadLiveStreamWithQuality(roomId: Int, qn: Int = 30000) {
+        // 进直播、换画质、换线路、从后台切回都是新的播放上下文，重连退避归零
+        liveRetryBackoff.reset()
         var isSwitchRoom = false
         if (liveRoomId != roomId) {
             // 切换直播间时重置画质和编码为默认值
@@ -1950,14 +1958,15 @@ class VideoPlayerV3ViewModel(
     }
 
     /**
-     * 直播流错误时自动重连
-     * 延迟 2 秒后重新获取直播流 URL 并播放。
+     * 直播流错误时自动重连。
+     *
+     * 不设次数上限——直播断流不可预测，停下就意味着用户必须手动点；对接口的压力靠退避
+     * 间隔控制（[LiveRetryBackoff]：2s、2s、4s、8s、15s、30s 封顶），真正播起来后归零。
      * 使用 liveRetryJob 做防抖：新的重连请求会取消上一次未执行的延迟重试。
      * 当直播间已关闭（liveStatus != 1）时，fetchLiveStreamUrl 返回 null，自动停止重试。
      */
     fun retryLiveStream() {
         if (!isLive) return
-        logger.fInfo { "Scheduling live stream retry in 2s for room $liveRoomId" }
 
         // 防抖：取消上一次待执行的重试
         liveRetryJob?.cancel()
@@ -1965,14 +1974,20 @@ class VideoPlayerV3ViewModel(
         liveUrlRefreshJob?.cancel()
         liveUrlRefreshJob = null
 
+        val delayMs = liveRetryBackoff.currentDelayMs
+        logger.fInfo { "Scheduling live stream retry in ${delayMs}ms for room $liveRoomId" }
+
         liveRetryJob = viewModelScope.launch(Dispatchers.IO) {
-            delay(2000)
-            // 仅在播放器未在播放时重试
+            delay(delayMs)
+            // 已经播起来说明这次断流自愈了：不重试，并把退避归零
             val playing = withContext(Dispatchers.Main) { videoPlayer?.isPlaying == true }
             if (playing) {
+                liveRetryBackoff.reset()
                 logger.fInfo { "Player is already playing, skip retry" }
                 return@launch
             }
+            // 退避只在真正发出请求时推进：上面的防抖与「已在播放」都可能让这一次不执行
+            liveRetryBackoff.onAttempt()
             logger.fInfo { "Retrying live stream for room $liveRoomId, qn=$currentLiveQn" }
             withContext(Dispatchers.Main) {
                 loadState = RequestState.Doing
@@ -2014,6 +2029,11 @@ class VideoPlayerV3ViewModel(
             // 重置刷新失败计数并重新调度刷新
             consecutiveRefreshFailures = 0
             scheduleLiveUrlRefresh()
+            // start() 只是入队；确认真的播起来再把退避归零，否则「取到地址就失败」会一直卡在 2s
+            delay(LIVE_PLAYBACK_CONFIRM_MS)
+            if (withContext(Dispatchers.Main) { videoPlayer?.isPlaying == true }) {
+                liveRetryBackoff.reset()
+            }
         }
     }
 

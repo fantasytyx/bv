@@ -19,4 +19,5 @@ interface CdnSpeedRecorder {
 }
 
 /** 从播放地址中解析 CDN 主机名；解析失败返回 null。 */
-fun cdnHostOf(url: String): String? = runCatching { android.net.Uri.parse(url).host }.getOrNull()
+fun cdnHostOf(url: String): String? =
+    runCatching { java.net.URI(url).host }.getOrNull()

@@ -79,9 +79,11 @@ import dev.aaa1115910.bv.tv.component.TopNavItem
 import dev.aaa1115910.bv.tv.component.videocard.SmallVideoCard
 import dev.aaa1115910.bv.tv.manager.FollowStateManager
 import dev.aaa1115910.bv.tv.util.ProvideListBringIntoViewSpec
+import dev.aaa1115910.bv.tv.util.LoadMoreWhenNotScrollable
 import dev.aaa1115910.bv.tv.util.archiveFocusIndex
 import dev.aaa1115910.bv.tv.util.keepGridFocus
 import dev.aaa1115910.bv.tv.util.gridFocusItemCount
+import dev.aaa1115910.bv.tv.util.statusLoading
 import dev.aaa1115910.bv.tv.util.stableItemKey
 import dev.aaa1115910.bv.tv.util.requestFocusWithRetry
 import dev.aaa1115910.bv.ui.theme.BVTheme
@@ -141,11 +143,8 @@ fun UpSpaceScreen(
 
         else -> userSpaceViewModel.tvSpaceVideos.size
     }
-    val isLoading = listState.loading
     val error = listState.error
     val hasMore = listState.hasMore
-    // 首屏请求刚发出、列表还是空的时候 loading 还没置位，这时也应该按「加载中」展示
-    val statusLoading = isLoading || (contentCount == 0 && hasMore)
 
     // 监听关注状态变化
     val followStateMap by FollowStateManager.followStateMap.collectAsState()
@@ -535,6 +534,23 @@ fun UpSpaceScreen(
                 }
             }
         ProvideListBringIntoViewSpec(padding = 24.dp) {
+            // 视频/图文/合集三个 tab 共用 lazyGridState；动态与合集详情各有自己的列表，各自处理。
+            // 首屏只有一两条时列表滚不动，焦点触发不到翻页，这里自动补到能滚为止
+            if (!selectedArchive && selectedTab != UserSpaceTab.Dynamics) {
+                LoadMoreWhenNotScrollable(
+                    state = lazyGridState,
+                    paging = listState,
+                    onLoadMore = { userSpaceViewModel.load(selectedTab) }
+                )
+            }
+            // 动态瀑布流同上
+            if (selectedTab == UserSpaceTab.Dynamics && !selectedArchive) {
+                LoadMoreWhenNotScrollable(
+                    state = dynamicGridState,
+                    paging = listState,
+                    onLoadMore = { userSpaceViewModel.load(UserSpaceTab.Dynamics) }
+                )
+            }
             when {
                 selectedTab == UserSpaceTab.Dynamics -> DynamicWaterfall(
                     items = userSpaceViewModel.tvSpaceDynamics,
@@ -548,7 +564,7 @@ fun UpSpaceScreen(
                     footerFocusable = error != null,
                     footer = {
                         SpaceContentStatus(
-                            loading = statusLoading,
+                            loading = listState.statusLoading(dynamicGridState),
                             error = error,
                             hasMore = hasMore,
                             onRetry = { userSpaceViewModel.load(UserSpaceTab.Dynamics) },
@@ -566,6 +582,12 @@ fun UpSpaceScreen(
                         onFocused = { currentIndex = 0 },
                         onBack = closeArchiveAndRestoreFocus,
                         onToggleSubscribe = { userSpaceViewModel.toggleCollectionSubscription() }
+                    )
+                    // 首屏只有一两条稿件时列表滚不动，焦点触发不到翻页，这里补到能滚为止
+                    LoadMoreWhenNotScrollable(
+                        state = archiveGridState,
+                        paging = userSpaceViewModel.archives,
+                        onLoadMore = { userSpaceViewModel.loadArchives() }
                     )
                     LazyVerticalGrid(
                         modifier = Modifier
@@ -617,9 +639,9 @@ fun UpSpaceScreen(
                         }
 
                         // 底部状态行常驻：稿件加载完后显示「没有更多内容」，也让到底后的 DOWN 有落点
-                        item(key = "up-archive-status", span = { GridItemSpan(maxLineSpan) }) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
                             SpaceContentStatus(
-                                loading = statusLoading,
+                                loading = listState.statusLoading(archiveGridState),
                                 error = error,
                                 hasMore = hasMore,
                                 onRetry = { userSpaceViewModel.loadArchives() },
@@ -752,9 +774,9 @@ fun UpSpaceScreen(
 
                     // 四个列表都在底部常驻状态行：到底后显示「没有更多内容」
                     // 该行始终存在且可聚焦，所以 itemCount 里按可聚焦计入（否则到底后 DOWN 被守卫吞掉，这一行永远滚不进来）
-                    item(key = "up-content-status", span = { GridItemSpan(maxLineSpan) }) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
                         SpaceContentStatus(
-                            loading = statusLoading,
+                            loading = listState.statusLoading(lazyGridState),
                             error = error,
                             hasMore = hasMore,
                             onRetry = { userSpaceViewModel.load(selectedTab) },

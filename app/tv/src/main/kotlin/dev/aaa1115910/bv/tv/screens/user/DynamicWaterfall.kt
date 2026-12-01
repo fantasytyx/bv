@@ -225,7 +225,7 @@ fun DynamicWaterfall(
         }
 
         if (footer != null) {
-            item(key = "space-content-status", span = StaggeredGridItemSpan.FullLine) {
+            item(span = StaggeredGridItemSpan.FullLine) {
                 // 焦点落在底部状态上时不再按卡片处理，避免上下键被卡片逻辑劫持
                 Box(
                     modifier = Modifier.onFocusChanged {

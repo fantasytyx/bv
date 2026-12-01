@@ -10,34 +10,31 @@ import androidx.compose.material.icons.rounded.People
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import dev.aaa1115910.biliapi.entity.FavoriteResourceType
 import dev.aaa1115910.biliapi.entity.user.DynamicItem
-import dev.aaa1115910.biliapi.entity.user.DynamicType
-import dev.aaa1115910.biliapi.repositories.FavoriteRepository
-import dev.aaa1115910.biliapi.repositories.LikeRepository
 import dev.aaa1115910.bv.tv.activities.dynamic.DynamicDetailActivity
 import dev.aaa1115910.bv.tv.activities.user.ArticleActivity
 import dev.aaa1115910.bv.tv.activities.user.FollowActivity
 import dev.aaa1115910.bv.tv.activities.video.UpInfoActivity
+import dev.aaa1115910.bv.tv.manager.DynamicUserActionManager
 import dev.aaa1115910.bv.util.Prefs
-import io.github.oshai.kotlinlogging.KotlinLogging
+import dev.aaa1115910.bv.util.toast
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import org.koin.compose.koinInject
 
 private val ActionedColor = Color(0xfffb7299)
 
 /**
  * 动态卡片的长按菜单：视频卡直接复用 [VideoActionMenu]，其余卡片用 [CardActionMenu] 拼动态专属项。
- * 图文与其它卡片只在本地覆盖点赞/收藏状态，不额外发查询请求。
+ * 点赞/收藏状态由 [DynamicUserActionManager] 持有，菜单每次打开都会刷新一次服务端状态。
  */
 @Composable
 fun DynamicActionMenu(
@@ -46,10 +43,10 @@ fun DynamicActionMenu(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val likeRepository: LikeRepository = koinInject()
-    val favoriteRepository: FavoriteRepository = koinInject()
-    val logger = remember { KotlinLogging.logger("DynamicActionMenu") }
+    // 点击菜单项会立刻关闭菜单。绑在组合上的 scope 会随菜单销毁而取消，
+    // 请求中途被取消就表现为「点了没反应」（点赞/收藏都没生效），所以用独立的 scope，
+    // 与 VideoActionMenu 一致。
+    val scope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) }
     val video = dynamic.video
     val upInfo: () -> Unit = {
         if (dynamic.author.mid > 0) {
@@ -87,48 +84,20 @@ fun DynamicActionMenu(
         return
     }
 
-    val isDraw = dynamic.type == DynamicType.Draw && dynamic.blocked == null &&
-        dynamic.id?.toLongOrNull() != null
+    val dynamicId = dynamic.id
+    // 图文动态进图文详情、菜单里有收藏；其余卡片进动态详情
+    val isOpus = DynamicUserActionManager.isOpus(dynamic)
     // 菜单打开时对登录态取快照，不响应运行时登出
     val isLogin = remember { Prefs.isLogin }
-    var liked by remember(dynamic.id) { mutableStateOf(dynamic.footer?.liked == true) }
-    var favorited by remember(dynamic.id) { mutableStateOf(dynamic.footer?.favorited == true) }
+    val actionState by DynamicUserActionManager.getStateFlow(dynamic).collectAsState()
+    // 列表里的状态不可靠（没有收藏、点赞也可能过期），每次打开都拉一次权威值
+    LaunchedEffect(dynamicId) { DynamicUserActionManager.refresh(dynamic) }
 
     val detail: () -> Unit = {
-        if (isDraw) {
-            dynamic.id?.toLongOrNull()?.let { ArticleActivity.actionStart(context, it) }
+        if (isOpus) {
+            dynamicId?.toLongOrNull()?.let { ArticleActivity.actionStart(context, it) }
         } else {
-            dynamic.id?.let { DynamicDetailActivity.actionStart(context, it) }
-        }
-    }
-    val toggleLike: () -> Unit = like@{
-        val id = dynamic.id ?: return@like
-        scope.launch {
-            val target = !liked
-            runCatching {
-                withContext(Dispatchers.IO) { likeRepository.setDynamicLike(id, target) }
-            }.onSuccess {
-                liked = target
-            }.onFailure { error ->
-                logger.warn(error) { "Set dynamic like failed" }
-            }
-        }
-    }
-    val toggleFavorite: () -> Unit = {
-        val id = dynamic.id?.toLongOrNull()
-        if (id != null) {
-            scope.launch {
-                val target = !favorited
-                runCatching {
-                    withContext(Dispatchers.IO) {
-                        favoriteRepository.setOpusFavorite(opusId = id, favorite = target)
-                    }
-                }.onSuccess {
-                    favorited = target
-                }.onFailure { error ->
-                    logger.warn(error) { "Set opus favorite failed" }
-                }
-            }
+            dynamicId?.let { DynamicDetailActivity.actionStart(context, it) }
         }
     }
 
@@ -138,24 +107,30 @@ fun DynamicActionMenu(
         items = buildList {
             add(CardActionMenuItem(icon = Icons.Rounded.Person, text = "UP 主页") { upInfo() })
             add(CardActionMenuItem(icon = Icons.Rounded.Info, text = "详情") { detail() })
-            if (isLogin) {
+            if (isLogin && dynamicId != null) {
                 add(
                     CardActionMenuItem(
-                        icon = if (liked) Icons.Rounded.ThumbUp else Icons.Outlined.ThumbUp,
-                        text = if (liked) "已点赞" else "点赞",
-                        tint = if (liked) ActionedColor else null
+                        icon = if (actionState.liked) Icons.Rounded.ThumbUp else Icons.Outlined.ThumbUp,
+                        text = if (actionState.liked) "已点赞" else "点赞",
+                        tint = if (actionState.liked) ActionedColor else null
                     ) {
-                        toggleLike()
+                        scope.launch {
+                            DynamicUserActionManager.setLike(dynamic, like = !actionState.liked)
+                                .onFailure { (it.message ?: "点赞失败").toast(context) }
+                        }
                     }
                 )
-                if (isDraw) {
+                if (isOpus) {
                     add(
                         CardActionMenuItem(
-                            icon = if (favorited) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                            text = if (favorited) "已收藏" else "收藏",
-                            tint = if (favorited) ActionedColor else null
+                            icon = if (actionState.favorited) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                            text = if (actionState.favorited) "已收藏" else "收藏",
+                            tint = if (actionState.favorited) ActionedColor else null
                         ) {
-                            toggleFavorite()
+                            scope.launch {
+                                DynamicUserActionManager.setFavorite(dynamic, favorite = !actionState.favorited)
+                                    .onFailure { (it.message ?: "收藏失败").toast(context) }
+                            }
                         }
                     )
                 }

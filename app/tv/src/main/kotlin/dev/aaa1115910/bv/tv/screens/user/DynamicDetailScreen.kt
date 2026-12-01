@@ -32,11 +32,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -115,6 +117,12 @@ fun DynamicDetailScreen(
     var isHorizontalFocusActive by remember(dynamicId) { mutableStateOf(false) }
     // 焦点落在正文（含转发引用里的正文）上时界面上没有任何卡片被选中，右键改为进入头部互动区
     var isBodyFocused by remember(dynamicId) { mutableStateOf(false) }
+    // 列表里是否还有焦点：焦点所在的项被滚出组合范围时 Compose 会直接清掉焦点，靠它发现问题
+    var contentFocused by remember(dynamicId) { mutableStateOf(false) }
+    // 页面里是否还有焦点：焦点被方向键搜索落空清掉后靠它发现，见 DetailFocusLossGuard
+    var pageFocused by remember(dynamicId) { mutableStateOf(false) }
+    // 最近一次上下键按的是不是下键：焦点丢了以后从哪一头交还
+    var downwardKey by remember(dynamicId) { mutableStateOf(false) }
 
     val bodyFocusRequester = remember { FocusRequester() }
     val blockedFocusRequester = remember { FocusRequester() }
@@ -122,6 +130,8 @@ fun DynamicDetailScreen(
     val pgcFocusRequester = remember { FocusRequester() }
     val liveFocusRequester = remember { FocusRequester() }
     val quotedBodyFocusRequester = remember { FocusRequester() }
+    // 转发内容里的视频卡：图文引用（EmbeddedArticleContent）与只转发视频是两条渲染路径
+    val quotedEmbeddedVideoFocusRequester = remember { FocusRequester() }
     val quotedVideoFocusRequester = remember { FocusRequester() }
     val firstActionFocusRequester = remember { FocusRequester() }
 
@@ -169,13 +179,27 @@ fun DynamicDetailScreen(
     }
     val imageFocusRequesters = rememberDetailImageFocusRequesters(pictures)
     val quotedImageFocusRequesters = rememberDetailImageFocusRequesters(quotedPictures)
+    val quotedBodyText = remember(quotedArticle) { quotedArticle?.bodyText.orEmpty() }
+    // 转发内容里带视频卡时，它才是这段内容的最后一个焦点落点（渲染顺序：正文 → 宫格 → 视频卡）
+    val quotedVideoAvailable = quotedArticle?.video != null
+    // 转发内容的第一个 / 最后一个焦点落点，按渲染顺序：正文 → 图片宫格 → 视频卡
+    val quotedFirstFocusRequester = when {
+        quotedBodyText.isNotBlank() -> quotedBodyFocusRequester
+        quotedImageFocusRequesters.isNotEmpty() -> quotedImageFocusRequesters.first()
+        else -> quotedEmbeddedVideoFocusRequester
+    }
+    val quotedLastFocusRequester = when {
+        quotedVideoAvailable -> quotedEmbeddedVideoFocusRequester
+        quotedImageFocusRequesters.isNotEmpty() -> quotedImageFocusRequesters.last()
+        else -> quotedBodyFocusRequester
+    }
 
     /**
      * 大图查看器串起整页图片：动态自己的图片宫格 + 转发内容里的图片宫格。
      * 打开任意一张后左右切换能一路看完，不用退出重进。
      */
     val viewerPictures = remember(pictures, quotedPictures) { pictures + quotedPictures }
-    val itemFocus = remember(imageFocusRequesters, quotedImageFocusRequesters) {
+    val itemFocus = remember(imageFocusRequesters, quotedImageFocusRequesters, quotedBodyText) {
         buildMap<String, DetailItemFocus> {
             put(DynamicLiveItemKey, DetailItemFocus(liveFocusRequester))
             put(DynamicBlockedItemKey, DetailItemFocus(blockedFocusRequester))
@@ -190,10 +214,7 @@ fun DynamicDetailScreen(
             put(DynamicPgcItemKey, DetailItemFocus(pgcFocusRequester))
             put(
                 DynamicQuoteItemKey,
-                DetailItemFocus(
-                    quotedBodyFocusRequester,
-                    quotedImageFocusRequesters.lastOrNull() ?: quotedBodyFocusRequester
-                )
+                DetailItemFocus(quotedFirstFocusRequester, quotedLastFocusRequester)
             )
             put(DynamicQuoteVideoItemKey, DetailItemFocus(quotedVideoFocusRequester))
         }
@@ -231,11 +252,39 @@ fun DynamicDetailScreen(
         return requester?.requestFocusWithRetry(attempts = 5, delayMs = 30L) ?: false
     }
 
+    /**
+     * 程序滚动后把焦点交还给内容，兼做「焦点丢了」的兜底。
+     *
+     * 焦点所在的项被滚出组合范围时 Compose 会连着把焦点清掉，页面上就没有焦点目标了：方向键不再做
+     * 焦点搜索，头部的互动按钮也聚焦不到；而「宫格焦点」标记还停在 true，左右键的整页跳转也会失效。
+     * 所以每次滚动停下都确认一次焦点还在不在，不在就交给视口里的内容。
+     */
     LaunchedEffect(dynamic) {
         if (dynamic == null) return@LaunchedEffect
-        delay(120)
-        restoreContentFocus()
+        snapshotFlow { listState.isScrollInProgress }.collect { scrolling ->
+            if (scrolling) return@collect
+            // 等这一帧的布局与组合落定：焦点正是随这次滚动被清掉的
+            delay(80)
+            if (contentFocused) return@collect
+            isHorizontalFocusActive = false
+            isBodyFocused = false
+            restoreContentFocus()
+        }
     }
+
+    // 焦点兜底：方向键的焦点搜索一旦落空，Compose/平台会把焦点清掉，之后整页方向键、确认键都失灵。
+    // 这里盯住页面焦点，发现没了就把焦点交还给视口里的内容；刚才按的是下键时顺手把底部留白滚出来。
+    DetailFocusLossGuard(
+        pageFocused = pageFocused,
+        listState = listState,
+        blocked = showComments || showShare || imageIndex != null || chargeUrl != null,
+        isDownward = { downwardKey },
+        onRestore = { fromBottom ->
+            isHorizontalFocusActive = false
+            isBodyFocused = false
+            restoreListFocus(listState, itemFocus, fromBottom)
+        }
+    )
 
     fun toggleLike() {
         val current = dynamic ?: return
@@ -347,11 +396,45 @@ fun DynamicDetailScreen(
         }
     }
 
+    // 列表里的最后一项：只有它的「再按下键」用来露出底部留白（见 revealListEndOnDown）
+    val quoted = dynamic?.orig
+    val quotedHasArticleContent = quoted != null &&
+        (quoted.draw != null || quoted.article != null || quoted.word != null)
+    val lastItemKey = dynamic?.let { current ->
+        listOfNotNull(
+            current.blocked?.let { DynamicBlockedItemKey },
+            current.liveRcmd?.let { DynamicLiveItemKey },
+            DynamicBodyItemKey.takeIf { bodyText.isNotBlank() },
+            DynamicImagesItemKey.takeIf { pictures.isNotEmpty() },
+            current.video?.let { DynamicVideoItemKey },
+            current.pgc?.let { DynamicPgcItemKey },
+            current.article?.let { DynamicArticleItemKey },
+            when {
+                quotedArticle != null -> DynamicQuoteItemKey
+                quoted?.video != null && !quotedHasArticleContent -> DynamicQuoteVideoItemKey
+                else -> null
+            }
+        ).lastOrNull()
+    }
+
+    // 页面最后一项再按下键：把剩下的位移（最后一项没露全的部分 + 底部留白）滚出来
+    val revealEnd: () -> Unit = { scope.launch { listState.revealEndPadding() } }
+
+    /** 页面最后一项才需要「再按下键露出底部留白」 */
+    fun endModifier(key: String): Modifier =
+        if (lastItemKey == key) Modifier.revealListEndOnDown(listState, scope) else Modifier
+
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .onFocusChanged { pageFocused = it.hasFocus }
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                // 记下上下键方向：焦点被清掉后靠它决定从哪一头交还
+                when (event.key) {
+                    Key.DirectionDown -> downwardKey = true
+                    Key.DirectionUp -> downwardKey = false
+                }
                 when (event.key) {
                     // 菜单键：显示评论
                     Key.Menu -> {
@@ -430,15 +513,22 @@ fun DynamicDetailScreen(
 
                 else -> LazyColumn(
                     state = listState,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .onFocusChanged { contentFocused = it.hasFocus },
                     verticalArrangement = Arrangement.spacedBy(20.dp),
-                    contentPadding = PaddingValues(start = 48.dp, end = 48.dp, bottom = 40.dp)
+                    contentPadding = PaddingValues(
+                        start = 48.dp,
+                        end = 48.dp,
+                        bottom = DetailBottomContentPadding
+                    )
                 ) {
                     currentDynamic.blocked?.let { blocked ->
                         item(key = DynamicBlockedItemKey) {
                             ChargeBlockedCard(
                                 blocked = blocked,
                                 focusRequester = blockedFocusRequester,
+                                modifier = endModifier(DynamicBlockedItemKey),
                                 onClick = { showChargeQr(blocked.jumpUrl) }
                             )
                         }
@@ -449,6 +539,7 @@ fun DynamicDetailScreen(
                             DetailLiveCard(
                                 live = live,
                                 focusRequester = liveFocusRequester,
+                                modifier = endModifier(DynamicLiveItemKey),
                                 onClick = {
                                     if (live.roomId <= 0) {
                                         "该直播间信息不完整".toast(context)
@@ -484,10 +575,12 @@ fun DynamicDetailScreen(
                                         listState = listState,
                                         scope = scope,
                                         itemKey = DynamicBodyItemKey,
-                                        onDownAtBottom = if (pictures.isEmpty()) {
-                                            null
-                                        } else {
-                                            ::enterImagesFromBody
+                                        onDownAtBottom = when {
+                                            pictures.isNotEmpty() -> ::enterImagesFromBody
+                                            // 正文是页面最后一项：再按下键露出底部留白
+                                            lastItemKey == DynamicBodyItemKey -> revealEnd
+
+                                            else -> null
                                         }
                                     )
                                 }
@@ -510,7 +603,8 @@ fun DynamicDetailScreen(
                                         scope = scope,
                                         itemKey = DynamicImagesItemKey
                                     )
-                                }
+                                },
+                                lastRowModifier = endModifier(DynamicImagesItemKey)
                             )
                         }
                     }
@@ -520,7 +614,7 @@ fun DynamicDetailScreen(
                             DetailVideoCard(
                                 video = video.toArticleVideo(),
                                 focusRequester = videoFocusRequester,
-                                modifier = gridEnterModifier(),
+                                modifier = gridEnterModifier().then(endModifier(DynamicVideoItemKey)),
                                 onClick = {
                                     VideoInfoActivity.actionStart(context, video.aid)
                                 }
@@ -537,7 +631,7 @@ fun DynamicDetailScreen(
                                     cover = pgc.cover
                                 ),
                                 focusRequester = pgcFocusRequester,
-                                modifier = gridEnterModifier(),
+                                modifier = gridEnterModifier().then(endModifier(DynamicPgcItemKey)),
                                 onClick = {
                                     if (pgc.aid > 0) {
                                         VideoInfoActivity.actionStart(context, pgc.aid)
@@ -553,17 +647,14 @@ fun DynamicDetailScreen(
                         item(key = DynamicArticleItemKey) {
                             DetailActionChip(
                                 text = "打开专栏：${article.title}",
-                                modifier = gridEnterModifier(),
+                                modifier = gridEnterModifier().then(endModifier(DynamicArticleItemKey)),
                                 onClick = { openDynamicUrl(context, article.url) }
                             )
                         }
                     }
 
                     // 转发动态引用的内容：图文用背景框嵌入，视频用视频卡片
-                    val quoted = currentDynamic.orig
                     val currentQuotedArticle = quotedArticle
-                    val quotedHasArticleContent = quoted != null &&
-                        (quoted.draw != null || quoted.article != null || quoted.word != null)
                     when {
                         currentQuotedArticle != null -> item(key = DynamicQuoteItemKey) {
                             EmbeddedArticleContent(
@@ -571,6 +662,8 @@ fun DynamicDetailScreen(
                                 pictures = quotedPictures,
                                 imageFocusRequesters = quotedImageFocusRequesters,
                                 bodyFocusRequester = quotedBodyFocusRequester,
+                                videoFocusRequester = quotedEmbeddedVideoFocusRequester,
+                                endModifier = endModifier(DynamicQuoteItemKey),
                                 onBodyPreviewKey = { event ->
                                     handleDetailScrollKey(
                                         event = event,
@@ -602,7 +695,8 @@ fun DynamicDetailScreen(
                             DetailVideoCard(
                                 video = quotedVideo.toArticleVideo(),
                                 focusRequester = quotedVideoFocusRequester,
-                                modifier = gridEnterModifier(),
+                                modifier = gridEnterModifier()
+                                    .then(endModifier(DynamicQuoteVideoItemKey)),
                                 onClick = {
                                     VideoInfoActivity.actionStart(context, quotedVideo.aid)
                                 }
@@ -666,11 +760,12 @@ fun DynamicDetailScreen(
 private fun DetailLiveCard(
     live: DynamicItem.DynamicLiveRcmdModule,
     focusRequester: FocusRequester,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val shape = RoundedCornerShape(8.dp)
     Surface(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .focusRequester(focusRequester),
         onClick = onClick,
