@@ -51,11 +51,12 @@ fun SeasonInfoButtons(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (isPublished) {
-            Button(
-                onClick = onPlay,
-                modifier = Modifier.focusRequester(playButtonFocusRequester)
-            ) {
+        // 未发布时该按钮是页面上唯一可用的按钮，同样要作为默认焦点目标
+        Button(
+            onClick = { if (isPublished) onPlay() },
+            modifier = Modifier.focusRequester(playButtonFocusRequester)
+        ) {
+            if (isPublished) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -66,10 +67,7 @@ fun SeasonInfoButtons(
                     )
                     Text(text = if (lastPlayedIndex == -1) "开始播放" else lastPlayedTitle)
                 }
-
-            }
-        } else {
-            Button(onClick = {}) {
+            } else {
                 Text(text = publishDate)
             }
         }

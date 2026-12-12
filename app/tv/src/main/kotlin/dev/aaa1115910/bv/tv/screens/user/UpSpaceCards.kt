@@ -48,6 +48,7 @@ import dev.aaa1115910.biliapi.entity.ugc.toSmartDate
 import dev.aaa1115910.biliapi.entity.user.SpaceArticle
 import dev.aaa1115910.biliapi.entity.user.SpaceCollection
 import dev.aaa1115910.biliapi.entity.user.SpaceSeries
+import dev.aaa1115910.bv.tv.component.UpIcon
 import dev.aaa1115910.bv.util.ImageSize
 import dev.aaa1115910.bv.util.resizedImageUrl
 
@@ -55,7 +56,9 @@ import dev.aaa1115910.bv.util.resizedImageUrl
 fun SpaceArticleCard(
     article: SpaceArticle,
     modifier: Modifier = Modifier,
+    showUpInfo: Boolean = false,
     onClick: () -> Unit,
+    onLongClick: () -> Unit = {},
     onFocus: () -> Unit
 ) {
     val likeText = formatCount(article.likeCount)
@@ -64,6 +67,7 @@ fun SpaceArticleCard(
             .fillMaxWidth()
             .onFocusChanged { if (it.isFocused) onFocus() },
         onClick = onClick,
+        onLongClick = onLongClick,
         shape = ClickableSurfaceDefaults.shape(shape = MaterialTheme.shapes.medium)
     ) {
         Column {
@@ -74,7 +78,7 @@ fun SpaceArticleCard(
                         contentDescription = null,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(180.dp),
+                            .height(156.dp),
                         contentScale = ContentScale.Crop
                     )
                     DynamicBadge(
@@ -87,8 +91,8 @@ fun SpaceArticleCard(
                 }
             }
             Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.padding(vertical = 10.dp, horizontal = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(article.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp))
                 // 没有封面时没有图片区可以压角标，点赞数仍然放在标题下面
@@ -106,6 +110,35 @@ fun SpaceArticleCard(
                             color = LocalContentColor.current.copy(alpha = 0.65f),
                             fontSize = 13.sp
                         )
+                    }
+                }
+                if (showUpInfo) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        if (article.upName.isNotBlank()) {
+                            // 跟随 Surface 的内容色，聚焦反色时图标和文字一起变
+                            UpIcon(color = LocalContentColor.current)
+                            Text(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 2.dp),
+                                text = article.upName,
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (article.pubTime.isNotBlank()) {
+                            Text(
+                                text = article.pubTime,
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Visible
+                            )
+                        }
                     }
                 }
             }
@@ -129,6 +162,7 @@ fun SpaceCollectionCard(
     modifier: Modifier = Modifier,
     badgeText: String? = null,
     onClick: () -> Unit,
+    onLongClick: () -> Unit = {},
     onFocus: () -> Unit
 ) {
     Surface(
@@ -136,6 +170,7 @@ fun SpaceCollectionCard(
             .fillMaxWidth()
             .onFocusChanged { if (it.isFocused) onFocus() },
         onClick = onClick,
+        onLongClick = onLongClick,
         shape = ClickableSurfaceDefaults.shape(shape = MaterialTheme.shapes.medium)
     ) {
         Column {

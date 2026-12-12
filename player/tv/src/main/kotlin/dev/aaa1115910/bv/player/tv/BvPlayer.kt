@@ -183,6 +183,7 @@ fun BvPlayer(
     var openPlayListRequestToken by remember { mutableLongStateOf(0L) }
     var defaultAspectRatio by remember { mutableFloatStateOf(16 / 9f) }
     var showInfoProvider: () -> Boolean by remember { mutableStateOf({ false }) }
+    var showVideoListProvider: () -> Boolean by remember { mutableStateOf({ false }) }
     val lastHeartbeatReportAtMs = remember { java.util.concurrent.atomic.AtomicLong(0L) }
     val lastHeartbeatTime = remember { java.util.concurrent.atomic.AtomicInteger(Int.MIN_VALUE) }
 
@@ -457,14 +458,14 @@ fun BvPlayer(
             scope.launch(Dispatchers.Main) {
                 isPlaying = false
                 if (!videoPlayerConfigData.incognitoMode && !videoPlayerConfigData.isLive) sendHeartbeat(scope, true)
-                if (!showInfoProvider()) {
+                if (!showInfoProvider() && !showVideoListProvider()) {
                     if (autoOpenPlayListOnVideoEnd) {
                         openPlayListRequestToken = System.currentTimeMillis()
                     } else {
                         onLoadNextVideo(false)
                     }
                 } else {
-                    logger.info { "Skip auto next because info panel visible" }
+                    logger.info { "Skip auto next because info panel or video list is visible" }
                 }
             }
         }
@@ -646,6 +647,7 @@ fun BvPlayer(
             onToggleRelatedRooms = onToggleRelatedRooms,
             onSwitchNextRoom = onSwitchNextRoom,
             registerShowInfoProvider = { provider -> showInfoProvider = provider },
+            registerShowVideoListProvider = { provider -> showVideoListProvider = provider },
             onViewerCountTipCanShowChanged = onViewerCountTipCanShowChanged,
             viewerCountText = viewerCountText,
             isShowSkipTip = isShowSkipTip,

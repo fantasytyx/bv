@@ -114,6 +114,8 @@ data class DynamicItem(
      * 外层 [type] 是卡片的声明类型，这里才是实际内容；gRPC 接口没有这个字符串，此时为空。
      */
     var majorType: String = "",
+    /** 卡片左上角的模块标签（`modules.module_tag.text`，如「置顶」），gRPC 接口没有该字段 */
+    val tagText: String = "",
     val author: DynamicAuthorModule,
     var video: DynamicVideoModule? = null,
     var draw: DynamicDrawModule? = null,
@@ -148,6 +150,7 @@ data class DynamicItem(
                 commentType = item.basic.commentType,
                 type = dynamicType,
                 majorType = moduleDynamic.major?.type.orEmpty(),
+                tagText = item.modules.moduleTag?.text.orEmpty(),
                 author = item.modules.moduleAuthor?.let(DynamicAuthorModule::fromModuleAuthor)
                     ?: DynamicAuthorModule("", "", 0, "", ""),
                 bodyText = moduleDynamic.desc?.text.orEmpty(),

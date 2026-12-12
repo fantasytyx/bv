@@ -20,8 +20,10 @@ class SpaceArticleDataTest {
                 {
                   "opus_id": "1262969506060304391",
                   "content": "全场最忧郁",
+                  "author": {"name": "bishi"},
                   "cover": {"url": "https://example.com/cover.png"},
-                  "stat": {"like": "501"}
+                  "stat": {"like": "501"},
+                  "pub_time": "3小时前"
                 },
                 {"opus_id": "1262969506060304392", "content": "无封面"}
               ],
@@ -38,8 +40,12 @@ class SpaceArticleDataTest {
         assertEquals("全场最忧郁", page.articles[0].title)
         assertEquals("https://example.com/cover.png", page.articles[0].cover)
         assertEquals(501L, page.articles[0].likeCount)
+        assertEquals("bishi", page.articles[0].upName)
+        assertEquals("3小时前", page.articles[0].pubTime)
         assertEquals("", page.articles[1].cover)
         assertEquals(0L, page.articles[1].likeCount)
+        assertEquals("", page.articles[1].upName)
+        assertEquals("", page.articles[1].pubTime)
         assertEquals("994847299188293689", page.nextOffset)
         assertTrue(page.hasMore)
     }

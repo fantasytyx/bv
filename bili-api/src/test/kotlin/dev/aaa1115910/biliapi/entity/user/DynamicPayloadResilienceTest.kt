@@ -24,6 +24,19 @@ class DynamicPayloadResilienceTest {
     private fun stat() = """"module_stat":{"like":{"count":1},"comment":{"count":2},"forward":{"count":3}}"""
 
     @Test
+    fun `pinned dynamic carries the module tag text`() {
+        val dynamic = item(
+            """{"id_str":"1","type":"DYNAMIC_TYPE_WORD","modules":{
+            ${author()},
+            "module_dynamic":{"desc":{"text":"正文"}},
+            "module_tag":{"text":"置顶"},
+            ${stat()}}}"""
+        )
+
+        assertEquals("置顶", dynamic.tagText)
+    }
+
+    @Test
     fun `AV dynamic without an archive payload does not throw`() {
         val dynamic = item(
             """{"id_str":"1","type":"DYNAMIC_TYPE_AV","modules":{

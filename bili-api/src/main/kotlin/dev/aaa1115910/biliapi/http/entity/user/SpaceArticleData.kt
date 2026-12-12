@@ -17,8 +17,16 @@ data class SpaceArticleItem(
     @SerialName("opus_id")
     val opusId: String? = null,
     val content: String? = null,
+    val author: SpaceArticleAuthor? = null,
     val cover: SpaceArticleCover? = null,
-    val stat: SpaceArticleStats? = null
+    val stat: SpaceArticleStats? = null,
+    @SerialName("pub_time")
+    val pubTime: String? = null
+)
+
+@Serializable
+data class SpaceArticleAuthor(
+    val name: String? = null
 )
 
 @Serializable

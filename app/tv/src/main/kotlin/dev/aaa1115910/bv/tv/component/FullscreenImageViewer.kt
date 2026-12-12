@@ -49,7 +49,6 @@ import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
 import coil.size.Size
 import dev.aaa1115910.biliapi.entity.Picture
-import kotlin.math.max
 import kotlin.math.sqrt
 import dev.aaa1115910.bv.util.isDpadDown
 import dev.aaa1115910.bv.util.isDpadLeft
@@ -85,6 +84,36 @@ internal fun decodeImageSize(
 }
 
 /**
+ * 图片按 [ContentScale.Inside] 贴合视口后的显示比例：只缩小不放大。
+ *
+ * @return 1 表示按原图尺寸显示
+ */
+internal fun fitScale(
+    imageWidth: Float,
+    imageHeight: Float,
+    viewportWidth: Float,
+    viewportHeight: Float
+): Float {
+    if (imageWidth <= 0f || imageHeight <= 0f || viewportWidth <= 0f || viewportHeight <= 0f) return 1f
+    return minOf(1f, viewportWidth / imageWidth, viewportHeight / imageHeight)
+}
+
+/** 平移时允许图片边缘越过屏幕边缘的距离，固定值保证上下左右露出的背景一样大 */
+private val PanOvershoot = 48.dp
+
+/**
+ * 图片单边最多能平移的距离（像素）。
+ *
+ * 图片超出视口的部分可以全部拉进来（边缘正好贴住视口边缘），再额外多出 [overshoot] 像素，
+ * 让图片边缘能往屏幕里挪一点、露出背景，方便看出图片边界；
+ * 该方向上没有超出视口时不允许移动，这样未放大时图片仍然居中。
+ */
+internal fun panLimit(contentLength: Float, viewportLength: Float, overshoot: Float): Float {
+    val overflow = (contentLength - viewportLength) / 2f
+    return if (overflow <= 0f) 0f else overflow + overshoot
+}
+
+/**
  * 全屏图片查看器
  *
  * @param pictures 图片列表
@@ -110,6 +139,7 @@ fun FullscreenImageViewer(
 
     val density = LocalDensity.current
     val panStepPx = with(density) { 40.dp.toPx() }
+    val panOvershootPx = with(density) { PanOvershoot.toPx() }
 
     val focusRequester = remember { FocusRequester() }
 
@@ -163,27 +193,20 @@ fun FullscreenImageViewer(
                     if (!event.isKeyDown()) return@onPreviewKeyEvent false
 
                     fun clampOffset() {
-                        if (imageWidthPx <= 0f || imageHeightPx <= 0f) return
-                        val scaledWidth = scale * imageWidthPx
-                        val scaledHeight = scale * imageHeightPx
-                        if (scaledWidth <= viewportWidthPx) {
+                        if (imageWidthPx <= 0f || imageHeightPx <= 0f ||
+                            viewportWidthPx <= 0f || viewportHeightPx <= 0f
+                        ) {
+                            // 尺寸还没测出来时算不出边界，只能保证不偏移
                             offsetX = 0f
-                        } else {
-                            val maxOffsetX = max(
-                                scaledWidth / 2f - 0.42f * viewportWidthPx,
-                                0.08f * viewportWidthPx
-                            )
-                            offsetX = offsetX.coerceIn(-maxOffsetX, maxOffsetX)
-                        }
-                        if (scaledHeight <= viewportHeightPx) {
                             offsetY = 0f
-                        } else {
-                            val maxOffsetY = max(
-                                scaledHeight / 2f - 0.42f * viewportHeightPx,
-                                0.08f * viewportHeightPx
-                            )
-                            offsetY = offsetY.coerceIn(-maxOffsetY, maxOffsetY)
+                            return
                         }
+                        // 屏幕上实际显示的是「原图 × 贴合比例」，边界要按它算而不是原图像素尺寸
+                        val fit = fitScale(imageWidthPx, imageHeightPx, viewportWidthPx, viewportHeightPx)
+                        val limitX = panLimit(imageWidthPx * fit * scale, viewportWidthPx, panOvershootPx)
+                        val limitY = panLimit(imageHeightPx * fit * scale, viewportHeightPx, panOvershootPx)
+                        offsetX = offsetX.coerceIn(-limitX, limitX)
+                        offsetY = offsetY.coerceIn(-limitY, limitY)
                     }
 
                     when (event.key) {
@@ -196,9 +219,15 @@ fun FullscreenImageViewer(
                             val levels = listOf(1f, 1.5f, 2f, 3f)
                             val idx = levels.indexOf(scale).coerceAtLeast(0)
                             val newScale = levels[(idx + 1) % levels.size]
-                            val ratio = newScale / scale
-                            offsetX *= ratio
-                            offsetY *= ratio
+                            if (newScale == 1f) {
+                                // 回到 100% 时重新居中
+                                offsetX = 0f
+                                offsetY = 0f
+                            } else {
+                                val ratio = newScale / scale
+                                offsetX *= ratio
+                                offsetY *= ratio
+                            }
                             scale = newScale
                             clampOffset()
                             true

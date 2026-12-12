@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,10 +62,12 @@ import dev.aaa1115910.biliapi.entity.Picture
 import dev.aaa1115910.biliapi.entity.user.ArticleViewData
 import dev.aaa1115910.biliapi.entity.user.ArticleVideo
 import dev.aaa1115910.biliapi.entity.user.DynamicItem
+import dev.aaa1115910.biliapi.entity.user.DynamicType
 import dev.aaa1115910.biliapi.entity.user.toArticleVideo
 import dev.aaa1115910.biliapi.entity.user.toQuotedArticle
 import dev.aaa1115910.biliapi.repositories.LikeRepository
 import dev.aaa1115910.biliapi.repositories.UserRepository
+import dev.aaa1115910.biliapi.util.toHttpsUrl
 import dev.aaa1115910.bv.tv.activities.video.VideoInfoActivity
 import dev.aaa1115910.bv.tv.activities.video.VideoPlayerV3Activity
 import dev.aaa1115910.bv.tv.component.CommentPanel
@@ -91,6 +94,9 @@ private const val DynamicPgcItemKey = "dynamic-pgc"
 private const val DynamicArticleItemKey = "dynamic-article"
 private const val DynamicQuoteVideoItemKey = "dynamic-quote-video"
 
+/** 文章正文内容块的列表项 key：文字块与图片块按段落顺序交替 */
+private fun dynamicArticleBlockKey(index: Int) = "dynamic-article-block-$index"
+
 @Composable
 fun DynamicDetailScreen(
     dynamicId: String,
@@ -103,6 +109,9 @@ fun DynamicDetailScreen(
 
     var dynamic by remember(dynamicId) { mutableStateOf<DynamicItem?>(null) }
     var quotedArticle by remember(dynamicId) { mutableStateOf<ArticleViewData?>(null) }
+    // 文章动态的段落顺序与图片只在 opus 详情里：动态详情的正文是一段带 `[图片]` 占位符的文本，
+    // 有些接口连图片都不下发。抓到正文后按段落做图文混排。
+    var articleContent by remember(dynamicId) { mutableStateOf<ArticleViewData?>(null) }
     var error by remember(dynamicId) { mutableStateOf<String?>(null) }
     var imageIndex by remember(dynamicId) { mutableStateOf<Int?>(null) }
     // 退出大图后要聚焦回点开的那一张（用户在大图里翻过页也回到进入前那张）
@@ -154,13 +163,39 @@ fun DynamicDetailScreen(
 
         // 引用内容已经在动态详情的 orig 里，不需要再请求一次图文详情
         quotedArticle = current.orig?.toQuotedArticle()
+
+        // 文章动态补一次 opus 详情：正文图片与段落顺序只在那里，动态详情只会把图片压成 `[图片]`。
+        // 旧版专栏动态（`/read/cv…`）取不到 opus 内容，请求失败后保持原有的正文 + 封面宫格。
+        if (current.type == DynamicType.Article && current.blocked == null) {
+            current.id?.toLongOrNull()?.let { opusId ->
+                articleContent = runCatching {
+                    withContext(Dispatchers.IO) { userRepository.getSpaceArticle(opusId) }
+                }.getOrNull()
+            }
+        }
     }
 
-    val pictures = remember(dynamic) {
-        dynamic?.draw?.images?.takeIf { it.isNotEmpty() }
+    // 文章正文按段落切成「文字块 / 图片块」，图片留在它原本的位置（图文混排）
+    val articleBlocks = remember(articleContent) {
+        buildDetailContentBlocks(articleContent?.paragraphs.orEmpty())
+    }
+    val pictures = remember(dynamic, articleContent) {
+        articleContent?.paragraphs
+            ?.mapNotNull { paragraph ->
+                val url = paragraph.imageUrl?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+                paragraph to url
+            }
+            ?.mapIndexed { index, (paragraph, url) ->
+                Picture(url, paragraph.imageWidth, paragraph.imageHeight, "article-image-$index")
+            }
+            ?: dynamic?.draw?.images?.takeIf { it.isNotEmpty() }
             ?: dynamic?.article?.covers.orEmpty().mapIndexed { index, url ->
                 Picture(url, 0, 0, "article-cover-$index")
             }
+    }
+    // 文章正文里每个文字块各有一个焦点落点；图片块复用 imageFocusRequesters 里对应的那几张
+    val textBlockFocusRequesters = remember(articleBlocks) {
+        List(articleBlocks.size) { FocusRequester() }
     }
     val quotedPictures = remember(quotedArticle) {
         quotedArticle?.paragraphs.orEmpty()
@@ -199,16 +234,43 @@ fun DynamicDetailScreen(
      * 打开任意一张后左右切换能一路看完，不用退出重进。
      */
     val viewerPictures = remember(pictures, quotedPictures) { pictures + quotedPictures }
-    val itemFocus = remember(imageFocusRequesters, quotedImageFocusRequesters, quotedBodyText) {
+    val itemFocus = remember(
+        imageFocusRequesters,
+        quotedImageFocusRequesters,
+        quotedBodyText,
+        articleBlocks,
+        textBlockFocusRequesters
+    ) {
         buildMap<String, DetailItemFocus> {
             put(DynamicLiveItemKey, DetailItemFocus(liveFocusRequester))
             put(DynamicBlockedItemKey, DetailItemFocus(blockedFocusRequester))
-            put(DynamicBodyItemKey, DetailItemFocus(bodyFocusRequester))
-            if (imageFocusRequesters.isNotEmpty()) {
-                put(
-                    DynamicImagesItemKey,
-                    DetailItemFocus(imageFocusRequesters.first(), imageFocusRequesters.last())
-                )
+            if (articleBlocks.isEmpty()) {
+                put(DynamicBodyItemKey, DetailItemFocus(bodyFocusRequester))
+                if (imageFocusRequesters.isNotEmpty()) {
+                    put(
+                        DynamicImagesItemKey,
+                        DetailItemFocus(imageFocusRequesters.first(), imageFocusRequesters.last())
+                    )
+                }
+            } else {
+                articleBlocks.forEachIndexed { index, block ->
+                    val first = block.firstFocusRequester(
+                        blockIndex = index,
+                        textRequesters = textBlockFocusRequesters,
+                        imageRequesters = imageFocusRequesters
+                    ) ?: return@forEachIndexed
+                    put(
+                        dynamicArticleBlockKey(index),
+                        DetailItemFocus(
+                            first = first,
+                            last = block.lastFocusRequester(
+                                blockIndex = index,
+                                textRequesters = textBlockFocusRequesters,
+                                imageRequesters = imageFocusRequesters
+                            )
+                        )
+                    )
+                }
             }
             put(DynamicVideoItemKey, DetailItemFocus(videoFocusRequester))
             put(DynamicPgcItemKey, DetailItemFocus(pgcFocusRequester))
@@ -404,11 +466,17 @@ fun DynamicDetailScreen(
         listOfNotNull(
             current.blocked?.let { DynamicBlockedItemKey },
             current.liveRcmd?.let { DynamicLiveItemKey },
-            DynamicBodyItemKey.takeIf { bodyText.isNotBlank() },
-            DynamicImagesItemKey.takeIf { pictures.isNotEmpty() },
+            when {
+                // 文章正文按段落混排，最后一个内容块才是正文的末尾
+                articleBlocks.isNotEmpty() -> dynamicArticleBlockKey(articleBlocks.lastIndex)
+                pictures.isNotEmpty() -> DynamicImagesItemKey
+                bodyText.isNotBlank() -> DynamicBodyItemKey
+                else -> null
+            },
             current.video?.let { DynamicVideoItemKey },
             current.pgc?.let { DynamicPgcItemKey },
-            current.article?.let { DynamicArticleItemKey },
+            // 文章正文已经就地渲染，不再需要「打开专栏」
+            current.article?.takeIf { articleContent == null }?.let { DynamicArticleItemKey },
             when {
                 quotedArticle != null -> DynamicQuoteItemKey
                 quoted?.video != null && !quotedHasArticleContent -> DynamicQuoteVideoItemKey
@@ -423,6 +491,34 @@ fun DynamicDetailScreen(
     /** 页面最后一项才需要「再按下键露出底部留白」 */
     fun endModifier(key: String): Modifier =
         if (lastItemKey == key) Modifier.revealListEndOnDown(listState, scope) else Modifier
+
+    /** 文章正文块在列表里的下标：块前面还有充电卡片与直播卡片 */
+    fun articleBlockItemIndex(index: Int): Int =
+        (if (dynamic?.blocked != null) 1 else 0) + (if (dynamic?.liveRcmd != null) 1 else 0) + index
+
+    /**
+     * 把焦点交给某个正文块。
+     *
+     * 目标块已经排在视口里就直接聚焦；还没组合出来时先按一个步长把它滚进来再试，
+     * 最后退回逐项对齐，保证上下键不会因为块太长而落空。
+     */
+    fun focusArticleBlock(index: Int, fromBottom: Boolean) {
+        val block = articleBlocks.getOrNull(index) ?: return
+        val requester = if (fromBottom) {
+            block.lastFocusRequester(index, textBlockFocusRequesters, imageFocusRequesters)
+        } else {
+            block.firstFocusRequester(index, textBlockFocusRequesters, imageFocusRequesters)
+        } ?: return
+        val itemIndex = articleBlockItemIndex(index)
+        scope.launch {
+            val placed = listState.layoutInfo.visibleItemsInfo.any { it.index == itemIndex }
+            if (placed && requester.requestFocusWithRetry(attempts = 1, delayMs = 0L)) return@launch
+            listState.animateScrollBy((if (fromBottom) -1 else 1) * detailScrollStepPx(listState))
+            if (requester.requestFocusWithRetry(attempts = 2, delayMs = 20L)) return@launch
+            listState.animateScrollToItem(itemIndex)
+            requester.requestFocusWithRetry(attempts = 2, delayMs = 20L)
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -563,49 +659,134 @@ fun DynamicDetailScreen(
                         }
                     }
 
-                    if (bodyText.isNotBlank()) {
-                        item(key = DynamicBodyItemKey) {
-                            DetailBody(
-                                text = bodyText,
-                                focusRequester = bodyFocusRequester,
-                                onFocusChanged = { isBodyFocused = it },
-                                onPreviewKey = { event ->
-                                    handleDetailScrollKey(
-                                        event = event,
-                                        listState = listState,
-                                        scope = scope,
-                                        itemKey = DynamicBodyItemKey,
-                                        onDownAtBottom = when {
-                                            pictures.isNotEmpty() -> ::enterImagesFromBody
-                                            // 正文是页面最后一项：再按下键露出底部留白
-                                            lastItemKey == DynamicBodyItemKey -> revealEnd
+                    if (articleBlocks.isEmpty()) {
+                        if (bodyText.isNotBlank()) {
+                            item(key = DynamicBodyItemKey) {
+                                DetailBody(
+                                    text = bodyText,
+                                    focusRequester = bodyFocusRequester,
+                                    onFocusChanged = { isBodyFocused = it },
+                                    onPreviewKey = { event ->
+                                        handleDetailScrollKey(
+                                            event = event,
+                                            listState = listState,
+                                            scope = scope,
+                                            itemKey = DynamicBodyItemKey,
+                                            onDownAtBottom = when {
+                                                pictures.isNotEmpty() -> ::enterImagesFromBody
+                                                // 正文是页面最后一项：再按下键露出底部留白
+                                                lastItemKey == DynamicBodyItemKey -> revealEnd
 
-                                            else -> null
+                                                else -> null
+                                            }
+                                        )
+                                    }
+                                )
+                            }
+                        }
+
+                        if (pictures.isNotEmpty()) {
+                            item(key = DynamicImagesItemKey) {
+                                DetailImageGrid(
+                                    pictures = pictures,
+                                    imageFocusRequesters = imageFocusRequesters,
+                                    onFocusChanged = { isHorizontalFocusActive = it },
+                                    onImageClick = { index -> imageIndex = index },
+                                    // 单张长图铺满宽度后比一屏还高：上下键滚动查看没显示的部分
+                                    onPreviewKey = { event ->
+                                        handleDetailScrollKey(
+                                            event = event,
+                                            listState = listState,
+                                            scope = scope,
+                                            itemKey = DynamicImagesItemKey
+                                        )
+                                    },
+                                    lastRowModifier = endModifier(DynamicImagesItemKey)
+                                )
+                            }
+                        }
+                    } else {
+                        // 文章正文按段落混排：文字块与图片块交替，图片留在它原本的位置
+                        articleBlocks.forEachIndexed { blockIndex, block ->
+                            val key = dynamicArticleBlockKey(blockIndex)
+                            when (block) {
+                                is DetailContentBlock.Text -> item(key = key) {
+                                    DetailBody(
+                                        text = block.text,
+                                        focusRequester = textBlockFocusRequesters[blockIndex],
+                                        onFocusChanged = { isBodyFocused = it },
+                                        onPreviewKey = { event ->
+                                            handleDetailScrollKey(
+                                                event = event,
+                                                listState = listState,
+                                                scope = scope,
+                                                itemKey = key,
+                                                onUpAtTop = if (blockIndex > 0) {
+                                                    { focusArticleBlock(blockIndex - 1, fromBottom = true) }
+                                                } else {
+                                                    null
+                                                },
+                                                onDownAtBottom = when {
+                                                    blockIndex < articleBlocks.lastIndex -> {
+                                                        { focusArticleBlock(blockIndex + 1, fromBottom = false) }
+                                                    }
+
+                                                    lastItemKey == key -> revealEnd
+                                                    else -> null
+                                                }
+                                            )
                                         }
                                     )
                                 }
-                            )
-                        }
-                    }
 
-                    if (pictures.isNotEmpty()) {
-                        item(key = DynamicImagesItemKey) {
-                            DetailImageGrid(
-                                pictures = pictures,
-                                imageFocusRequesters = imageFocusRequesters,
-                                onFocusChanged = { isHorizontalFocusActive = it },
-                                onImageClick = { index -> imageIndex = index },
-                                // 单张长图铺满宽度后比一屏还高：上下键滚动查看没显示的部分
-                                onPreviewKey = { event ->
-                                    handleDetailScrollKey(
-                                        event = event,
-                                        listState = listState,
-                                        scope = scope,
-                                        itemKey = DynamicImagesItemKey
+                                is DetailContentBlock.Images -> item(key = key) {
+                                    DetailImageGrid(
+                                        pictures = pictures,
+                                        imageFocusRequesters = imageFocusRequesters,
+                                        startIndex = block.startIndex,
+                                        count = block.count,
+                                        onFocusChanged = { isHorizontalFocusActive = it },
+                                        onImageClick = { index -> imageIndex = index },
+                                        // 单张长图铺满宽度后比一屏还高：上下键先滚动看全，到边界再换块
+                                        onPreviewKey = { event ->
+                                            if (block.count != 1) {
+                                                false
+                                            } else {
+                                                handleDetailScrollKey(
+                                                    event = event,
+                                                    listState = listState,
+                                                    scope = scope,
+                                                    itemKey = key,
+                                                    onUpAtTop = if (blockIndex > 0) {
+                                                        {
+                                                            focusArticleBlock(
+                                                                blockIndex - 1,
+                                                                fromBottom = true
+                                                            )
+                                                        }
+                                                    } else {
+                                                        null
+                                                    },
+                                                    onDownAtBottom = when {
+                                                        blockIndex < articleBlocks.lastIndex -> {
+                                                            {
+                                                                focusArticleBlock(
+                                                                    blockIndex + 1,
+                                                                    fromBottom = false
+                                                                )
+                                                            }
+                                                        }
+
+                                                        lastItemKey == key -> revealEnd
+                                                        else -> null
+                                                    }
+                                                )
+                                            }
+                                        },
+                                        lastRowModifier = endModifier(key)
                                     )
-                                },
-                                lastRowModifier = endModifier(DynamicImagesItemKey)
-                            )
+                                }
+                            }
                         }
                     }
 
@@ -643,7 +824,8 @@ fun DynamicDetailScreen(
                         }
                     }
 
-                    currentDynamic.article?.let { article ->
+                    // 文章正文已经就地渲染（图文混排）时不再提供「打开专栏」
+                    currentDynamic.article?.takeIf { articleContent == null }?.let { article ->
                         item(key = DynamicArticleItemKey) {
                             DetailActionChip(
                                 text = "打开专栏：${article.title}",
@@ -856,16 +1038,12 @@ private fun DetailLiveCard(
 }
 
 private fun dynamicShareUrl(dynamic: DynamicItem?, dynamicId: String): String =
-    dynamic?.jumpUrl?.takeIf { it.isNotBlank() } ?: "https://t.bilibili.com/$dynamicId"
+    dynamic?.jumpUrl?.toHttpsUrl()?.takeIf { it.isNotBlank() }
+        ?: "https://t.bilibili.com/$dynamicId"
 
 private fun openDynamicUrl(context: Context, url: String) {
     // 接口下发的是 //www.bilibili.com/... 这种协议相对地址，直接 ACTION_VIEW 会找不到应用
-    val normalized = when {
-        url.isBlank() -> ""
-        url.startsWith("//") -> "https:$url"
-        url.startsWith("http://") || url.startsWith("https://") -> url
-        else -> "https://$url"
-    }
+    val normalized = url.toHttpsUrl()
     try {
         if (normalized.isBlank()) throw IllegalArgumentException("empty url")
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(normalized)))

@@ -88,6 +88,7 @@ data class OpusDetailTitle(
 
 @Serializable
 data class OpusDetailAuthor(
+    val mid: Long = 0,
     val name: String = "",
     @SerialName("pub_time")
     val pubTime: String = ""

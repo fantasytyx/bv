@@ -47,7 +47,16 @@ class DynamicUserActionManagerTest {
     }
 
     @Test
-    fun `only draw dynamics are favoritable`() {
+    fun `opus article dynamic can be favorited`() {
+        val item = dynamic(type = DynamicType.Article).apply {
+            draw = DynamicItem.DynamicDrawModule(title = "标题", text = "正文", images = emptyList())
+        }
+
+        assertTrue(DynamicUserActionManager.isOpus(item))
+    }
+
+    @Test
+    fun `only opus dynamics are favoritable`() {
         assertFalse(DynamicUserActionManager.isOpus(dynamic(type = DynamicType.Forward)))
         assertFalse(DynamicUserActionManager.isOpus(dynamic(type = DynamicType.Article)))
         assertFalse(DynamicUserActionManager.isOpus(dynamic(type = DynamicType.Word)))

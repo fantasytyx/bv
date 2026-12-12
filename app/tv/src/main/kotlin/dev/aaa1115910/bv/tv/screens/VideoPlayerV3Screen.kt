@@ -139,6 +139,10 @@ private data class VideoPlayerScreenPrefsSnapshot(
     val nextTipDuration: Float,
 )
 
+// 长按会立即产生一次动作（下键=播放下一个，中间键=加速播放），其随后的 KeyUp 不能被当成倒计时确认或取消。
+// Key(763) 是部分设备下发的长按中间键
+private val longPressKeys = listOf(Key.DirectionDown, Key.Enter, Key.DirectionCenter, Key(763))
+
 @Composable
 fun VideoPlayerV3Screen(
     modifier: Modifier = Modifier,
@@ -228,8 +232,8 @@ fun VideoPlayerV3Screen(
     var autoActionCountdownJob by remember { mutableStateOf<Job?>(null) }
     var autoActionTipVisible by remember { mutableStateOf(false) }
     var autoActionTipText by remember { mutableStateOf("") }
-    // 长按下键会立即触发“播放下一个”，标记跳过它自己的 KeyUp 取消逻辑
-    var skipNextKeyUpCancel by remember { mutableStateOf(false) }
+    // 记录长按中的按键，跳过它自己的 KeyUp（见 longPressKeys）
+    var skipNextKeyUpCancel by remember { mutableStateOf<Key?>(null) }
     var showDebugInfo by remember { mutableStateOf(Prefs.playerShowDebugInfo) }
     var audioBalanceLevel by remember { mutableStateOf(Prefs.playerAudioBalanceLevel) }
 
@@ -468,16 +472,15 @@ fun VideoPlayerV3Screen(
         Box(
             modifier = Modifier
                 .onPreviewKeyEvent { keyEvent ->
-                    // 长按下键会立即触发“播放下一个”，其 KeyUp 会立刻取消刚显示的倒计时，需要跳过
+                    // 长按的 KeyUp 不能当成倒计时的确认或取消：长按下键会立即播放下一个，
+                    // 长按中间键（加速播放）到片尾弹出提示后松手也应保持提示
                     if (keyEvent.type == KeyEventType.KeyDown
-                        && keyEvent.key == Key.DirectionDown
-                        && keyEvent.nativeKeyEvent.isLongPress) {
-                        skipNextKeyUpCancel = true
+                        && (keyEvent.nativeKeyEvent.isLongPress || keyEvent.key == Key(763))
+                        && longPressKeys.contains(keyEvent.key)) {
+                        skipNextKeyUpCancel = keyEvent.key
                     }
-                    if (keyEvent.type == KeyEventType.KeyUp
-                        && keyEvent.key == Key.DirectionDown
-                        && skipNextKeyUpCancel) {
-                        skipNextKeyUpCancel = false
+                    if (keyEvent.type == KeyEventType.KeyUp && keyEvent.key == skipNextKeyUpCancel) {
+                        skipNextKeyUpCancel = null
                         return@onPreviewKeyEvent false
                     }
                     if (keyEvent.type == KeyEventType.KeyUp && listOf(Key.Enter, Key.DirectionCenter).contains(keyEvent.key) && autoActionCountdownJob != null && nextTipCardData != null) {

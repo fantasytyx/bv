@@ -1,10 +1,10 @@
 package dev.aaa1115910.bv.tv.manager
 
 import dev.aaa1115910.biliapi.entity.user.DynamicItem
-import dev.aaa1115910.biliapi.entity.user.DynamicType
 import dev.aaa1115910.biliapi.repositories.FavoriteRepository
 import dev.aaa1115910.biliapi.repositories.LikeRepository
 import dev.aaa1115910.biliapi.repositories.UserRepository
+import dev.aaa1115910.bv.tv.screens.user.opusId
 import dev.aaa1115910.bv.util.Prefs
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
@@ -38,11 +38,10 @@ object DynamicUserActionManager {
     private val noState = MutableStateFlow(DynamicActionState())
 
     /**
-     * 图文（opus）动态：进图文详情，也是唯一能收藏的卡片类型，
+     * 图文/文章（opus）动态：进图文详情，也是唯一能收藏的卡片类型，
      * 且点赞与收藏状态能在 opus 详情里一次拿到。
      */
-    fun isOpus(dynamic: DynamicItem) =
-        dynamic.type == DynamicType.Draw && dynamic.blocked == null && dynamic.id?.toLongOrNull() != null
+    fun isOpus(dynamic: DynamicItem) = dynamic.opusId() != null
 
     fun getStateFlow(dynamic: DynamicItem, uid: Long = Prefs.uid): StateFlow<DynamicActionState> {
         val id = dynamic.id ?: return noState

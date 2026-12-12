@@ -18,7 +18,7 @@ fun openDynamic(
 ) {
     val video = dynamic.video
     when (dynamic.cardAction()) {
-        DynamicCardAction.Article -> dynamic.id?.toLongOrNull()
+        DynamicCardAction.Article -> dynamic.opusId()
             ?.let { ArticleActivity.actionStart(context, it) }
 
         DynamicCardAction.Video -> video?.let { playVideo ->
@@ -29,7 +29,10 @@ fun openDynamic(
                             avid = videoItem.aid,
                             title = videoItem.title,
                             cover = videoItem.cover,
-                            upName = "",
+                            // 视频动态的 UP 信息在动态作者模块里，视频模块本身不带
+                            upName = item.author.author,
+                            upId = item.author.mid,
+                            upFace = item.author.avatar,
                             play = videoItem.playCount,
                             danmaku = videoItem.danmakuCount,
                             time = videoItem.durationSeconds * 1000L,

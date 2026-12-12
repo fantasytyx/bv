@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -27,6 +28,7 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -43,6 +45,8 @@ import dev.aaa1115910.bv.tv.component.VideoActionMenu
 import dev.aaa1115910.bv.tv.util.onMenuKeyDown
 import dev.aaa1115910.bv.tv.util.stableItemKey
 import dev.aaa1115910.bv.util.ifElse
+import dev.aaa1115910.bv.util.isDpadDown
+import dev.aaa1115910.bv.util.isKeyDown
 
 @Composable
 fun TabbedVideosPanel(
@@ -57,6 +61,8 @@ fun TabbedVideosPanel(
     val context = LocalContext.current
     val density = LocalDensity.current
     var selectedTabIndex by remember { mutableIntStateOf(0) }
+    // 在卡片上按下键切 tab 后，等新 tab 的卡片就位再把焦点落上去
+    var focusCardAfterTabSwitch by remember { mutableStateOf(false) }
     var hasFocus by remember { mutableStateOf(false) }
     val titleFontSize by animateFloatAsState(
         targetValue = 24f,
@@ -81,6 +87,9 @@ fun TabbedVideosPanel(
         if (selectedTabIndex >= tabs.size) selectedTabIndex = 0
     }
 
+    // 只在有内容的 tab 之间循环：空 tab 没有可聚焦卡片，切过去焦点会掉出去
+    val tabsWithItems = remember(tabs) { tabs.indices.filter { tabs[it].second.isNotEmpty() } }
+
     val currentVideos = tabs.getOrNull(selectedTabIndex)?.second ?: emptyList()
 
     // Find index of current video in the preloaded list tab
@@ -100,6 +109,12 @@ fun TabbedVideosPanel(
     LaunchedEffect(selectedTabIndex, targetIndex, currentVideos.size) {
         if (currentVideos.isNotEmpty()) {
             lazyListState.scrollToItem(targetIndex)
+            if (focusCardAfterTabSwitch) {
+                focusCardAfterTabSwitch = false
+                // 等新 tab 的卡片挂上 focusRequester，否则 requestFocus 会抛异常
+                withFrameNanos { }
+                runCatching { focusRequester.requestFocus() }
+            }
         }
     }
 
@@ -175,6 +190,19 @@ fun TabbedVideosPanel(
                 .focusRestorer(focusRequester)
                 .onMenuKeyDown {
                     currentVideos.getOrNull(currentIndex)?.let(onLongClickVideo)
+                }
+                // 卡片上按下键：循环切到下一个有内容的 tab
+                .onPreviewKeyEvent { event ->
+                    if (!event.isDpadDown() || tabsWithItems.size < 2) {
+                        return@onPreviewKeyEvent false
+                    }
+                    if (event.isKeyDown() && event.nativeKeyEvent.repeatCount == 0) {
+                        selectedTabIndex = tabsWithItems.firstOrNull { it > selectedTabIndex }
+                            ?: tabsWithItems.first()
+                        focusCardAfterTabSwitch = true
+                    }
+                    // 长按重复与 KeyUp 一并吞掉，避免焦点从面板掉下去
+                    true
                 },
             state = lazyListState,
             horizontalArrangement = Arrangement.spacedBy(20.dp),

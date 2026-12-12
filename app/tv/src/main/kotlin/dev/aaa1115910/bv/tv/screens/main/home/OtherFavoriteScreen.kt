@@ -18,6 +18,15 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.ThumbUp
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Done
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
@@ -32,21 +41,35 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Button
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
+import dev.aaa1115910.biliapi.entity.CollectedFavorite
 import dev.aaa1115910.biliapi.entity.CollectedFavoriteType
+import dev.aaa1115910.biliapi.entity.user.SpaceArticle
+import dev.aaa1115910.bv.R
 import dev.aaa1115910.bv.entity.proxy.ProxyArea
 import dev.aaa1115910.bv.repository.VideoInfoRepository
 import dev.aaa1115910.bv.tv.activities.user.ArticleActivity
 import dev.aaa1115910.bv.tv.activities.video.SeasonInfoActivity
+import dev.aaa1115910.bv.tv.activities.video.UpInfoActivity
 import dev.aaa1115910.bv.tv.activities.video.VideoInfoActivity
+import dev.aaa1115910.bv.tv.component.CardActionMenu
+import dev.aaa1115910.bv.tv.component.CardActionMenuItem
 import dev.aaa1115910.bv.tv.component.TopNav
 import dev.aaa1115910.bv.tv.component.TopNavItem
+import dev.aaa1115910.bv.tv.component.TvAlertDialog
 import dev.aaa1115910.bv.tv.component.videocard.SmallVideoCard
+import dev.aaa1115910.bv.tv.screens.user.AccentColor
 import dev.aaa1115910.bv.tv.screens.user.SpaceArticleCard
 import dev.aaa1115910.bv.tv.screens.user.SpaceCollectionCard
 import dev.aaa1115910.bv.tv.screens.user.SpaceContentStatus
@@ -55,11 +78,14 @@ import dev.aaa1115910.bv.tv.util.ProvideListBringIntoViewSpec
 import dev.aaa1115910.bv.tv.util.LoadMoreWhenNotScrollable
 import dev.aaa1115910.bv.tv.util.keepGridFocus
 import dev.aaa1115910.bv.tv.util.gridFocusItemCount
+import dev.aaa1115910.bv.tv.util.onMenuKeyDown
 import dev.aaa1115910.bv.tv.util.statusLoading
 import dev.aaa1115910.bv.tv.util.requestFocusWithRetry
 import dev.aaa1115910.bv.tv.util.stableItemKey
 import dev.aaa1115910.bv.util.Prefs
 import dev.aaa1115910.bv.util.collectAsStateLazily
+import dev.aaa1115910.bv.util.toast
+import dev.aaa1115910.bv.viewmodel.home.ArticleActionState
 import dev.aaa1115910.bv.viewmodel.home.OtherFavoriteTab
 import dev.aaa1115910.bv.viewmodel.home.OtherFavoriteViewModel
 import dev.aaa1115910.bv.viewmodel.home.itemKey
@@ -100,6 +126,17 @@ fun OtherFavoriteScreen(
         folderFocusRequesters.getOrPut(key) { FocusRequester() }
     }
 
+    // 卡片菜单与删除模式
+    var menuArticle by remember { mutableStateOf<SpaceArticle?>(null) }
+    var menuFolder by remember { mutableStateOf<CollectedFavorite?>(null) }
+    var deleteMode by remember { mutableStateOf(false) }
+    var pendingDeleteArticle by remember { mutableStateOf<SpaceArticle?>(null) }
+    var pendingDeleteSeason by remember { mutableStateOf<CollectedFavorite?>(null) }
+    val articleFocusRequesters = remember { mutableMapOf<Long, FocusRequester>() }
+    val articleFocusRequesterFor: (Long) -> FocusRequester = { id ->
+        articleFocusRequesters.getOrPut(id) { FocusRequester() }
+    }
+
     val selectedFolder = viewModel.selectedFolder
     val tabItems = remember { OtherFavoriteTab.entries.map(::OtherFavoriteTopNavItem) }
 
@@ -107,6 +144,42 @@ fun OtherFavoriteScreen(
         returnFolderKey = openedFolderKey
         currentIndex = 0
         viewModel.closeContent()
+    }
+
+    // 删除会把卡片移出列表，先把焦点交给相邻卡片，否则焦点会掉到导航栏
+    val deleteSuccessText = stringResource(R.string.favorite_delete_success)
+    val deleteFailedText = stringResource(R.string.favorite_delete_failed)
+    val deleteArticle: (SpaceArticle) -> Unit = { article ->
+        val index = viewModel.articles.indexOfFirst { it.id == article.id }
+        val neighbourIndex = if (index < viewModel.articles.size - 1) index + 1 else index - 1
+        viewModel.articles.getOrNull(neighbourIndex)
+            ?.let { runCatching { articleFocusRequesterFor(it.id).requestFocus() } }
+        scope.launch {
+            runCatching { viewModel.removeArticle(article) }
+                .onSuccess { deleteSuccessText.toast(context) }
+                .onFailure { deleteFailedText.toast(context) }
+            if (viewModel.articles.isEmpty()) deleteMode = false
+        }
+    }
+
+    val deleteSeason: (CollectedFavorite) -> Unit = { folder ->
+        val index = viewModel.folders.indexOfFirst { it.itemKey() == folder.itemKey() }
+        val neighbourIndex = if (index < viewModel.folders.size - 1) index + 1 else index - 1
+        viewModel.folders.getOrNull(neighbourIndex)
+            ?.let { next -> runCatching { folderFocusRequesterFor(next.itemKey()).requestFocus() } }
+        scope.launch {
+            runCatching { viewModel.removeSeason(folder) }
+                .onSuccess { "取消订阅成功".toast(context) }
+                .onFailure { "取消订阅失败".toast(context) }
+            if (viewModel.folders.isEmpty()) deleteMode = false
+        }
+    }
+
+    // 收藏夹没有订阅与取消收藏的接口，菜单里只剩 UP 主页；一个可点项都没有时就不弹空菜单
+    val openFolderMenu: (CollectedFavorite) -> Unit = { folder ->
+        if (folder.ownerMid > 0 || folder.type == CollectedFavoriteType.Season) {
+            menuFolder = folder
+        }
     }
 
     // 打开内容后把焦点放到第一张卡片上，而不是头部返回按钮
@@ -128,6 +201,8 @@ fun OtherFavoriteScreen(
     }
 
     BackHandler(enabled = selectedFolder != null) { closeFolder() }
+    // 后注册的优先：删除模式先吃掉返回键，退回普通列表
+    BackHandler(enabled = deleteMode) { deleteMode = false }
 
     // 登录后首次进入时可能还没人触发加载；已有数据或正在加载时是空操作
     LaunchedEffect(Unit) { viewModel.loadIfEmpty() }
@@ -146,6 +221,9 @@ fun OtherFavoriteScreen(
                     currentIndex = 0
                     returnFolderKey = null
                     openedFolderKey = null
+                    deleteMode = false
+                    menuArticle = null
+                    menuFolder = null
                     if (viewModel.selectedFolder != null) viewModel.closeContent()
                     viewModel.selectTab(tab)
                     scope.launch {
@@ -157,6 +235,18 @@ fun OtherFavoriteScreen(
                 }
             }
         )
+
+        if (deleteMode) {
+            Text(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(end = GridPadding, top = 4.dp, bottom = 2.dp),
+                text = "删除模式 · 单击卡片确认删除，按返回键退出",
+                color = Color.Red.copy(alpha = 0.8f),
+                fontSize = 12.sp,
+                textAlign = TextAlign.End
+            )
+        }
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             when {
@@ -264,7 +354,12 @@ fun OtherFavoriteScreen(
                                     columnCount = GridColumns
                                 ),
                                 columnCount = GridColumns
-                            ),
+                            )
+                            .onMenuKeyDown {
+                                if (!deleteMode) {
+                                    viewModel.articles.getOrNull(currentIndex)?.let { menuArticle = it }
+                                }
+                            },
                         columns = GridCells.Fixed(GridColumns),
                         state = articleGridState,
                         contentPadding = PaddingValues(GridPadding),
@@ -276,8 +371,19 @@ fun OtherFavoriteScreen(
                             key = { _, article -> article.id }
                         ) { index, article ->
                             SpaceArticleCard(
+                                modifier = Modifier.focusRequester(articleFocusRequesterFor(article.id)),
                                 article = article,
-                                onClick = { ArticleActivity.actionStart(context, article.id) },
+                                showUpInfo = true,
+                                onClick = {
+                                    if (deleteMode) {
+                                        pendingDeleteArticle = article
+                                    } else {
+                                        ArticleActivity.actionStart(context, article.id)
+                                    }
+                                },
+                                onLongClick = {
+                                    if (deleteMode) deleteArticle(article) else menuArticle = article
+                                },
                                 onFocus = {
                                     currentIndex = index
                                     if (index + LoadMoreThreshold > viewModel.articles.size) {
@@ -319,7 +425,12 @@ fun OtherFavoriteScreen(
                                     columnCount = GridColumns
                                 ),
                                 columnCount = GridColumns
-                            ),
+                            )
+                            .onMenuKeyDown {
+                                if (!deleteMode) {
+                                    viewModel.folders.getOrNull(currentIndex)?.let(openFolderMenu)
+                                }
+                            },
                         columns = GridCells.Fixed(GridColumns),
                         state = folderGridState,
                         contentPadding = PaddingValues(GridPadding),
@@ -345,12 +456,28 @@ fun OtherFavoriteScreen(
                                     folderFocusRequesterFor(folder.itemKey())
                                 ),
                                 onClick = {
-                                    // 失效的合集/收藏夹点了没有反应
-                                    if (!folder.invalid) {
-                                        openedFolderKey = folder.itemKey()
-                                        currentIndex = 0
-                                        scope.launch { contentGridState.scrollToItem(0) }
-                                        viewModel.openFolder(folder)
+                                    when {
+                                        // 只有合集能取消订阅，收藏夹没有对应接口
+                                        deleteMode && folder.type == CollectedFavoriteType.Season ->
+                                            pendingDeleteSeason = folder
+
+                                        deleteMode || folder.invalid -> Unit
+
+                                        else -> {
+                                            openedFolderKey = folder.itemKey()
+                                            currentIndex = 0
+                                            scope.launch { contentGridState.scrollToItem(0) }
+                                            viewModel.openFolder(folder)
+                                        }
+                                    }
+                                },
+                                onLongClick = {
+                                    if (deleteMode) {
+                                        if (folder.type == CollectedFavoriteType.Season) {
+                                            deleteSeason(folder)
+                                        }
+                                    } else {
+                                        openFolderMenu(folder)
                                     }
                                 },
                                 onFocus = {
@@ -376,6 +503,193 @@ fun OtherFavoriteScreen(
             }
         }
     }
+
+    menuArticle?.let { article ->
+        val actionState = viewModel.articleActionState(article.id)
+        // 图文收藏列表没有点赞状态，也没有作者 mid，打开菜单时从图文详情补一次
+        LaunchedEffect(article.id) { viewModel.refreshArticleActionState(article) }
+        ArticleActionMenu(
+            actionState = actionState,
+            onDismiss = { menuArticle = null },
+            onUpInfo = {
+                scope.launch {
+                    val mid = viewModel.articleUpId(article)
+                    if (mid > 0) {
+                        UpInfoActivity.actionStart(
+                            context = context,
+                            mid = mid,
+                            name = article.upName,
+                            face = ""
+                        )
+                    }
+                }
+            },
+            onDetail = { ArticleActivity.actionStart(context, article.id) },
+            onToggleLike = {
+                scope.launch {
+                    runCatching { viewModel.setArticleLiked(article, liked = !actionState.liked) }
+                        .onFailure { (it.message ?: "点赞失败").toast(context) }
+                }
+            },
+            onToggleFavorite = {
+                scope.launch {
+                    runCatching { viewModel.setArticleFavorited(article, favorited = !actionState.favorited) }
+                        .onFailure { (it.message ?: "收藏失败").toast(context) }
+                }
+            },
+            onBatchDelete = { deleteMode = true }
+        )
+    }
+
+    menuFolder?.let { folder ->
+        val subscribed = viewModel.isSeasonSubscribed(folder.id)
+        FolderActionMenu(
+            folder = folder,
+            subscribed = subscribed,
+            onDismiss = { menuFolder = null },
+            onUpInfo = {
+                UpInfoActivity.actionStart(
+                    context = context,
+                    mid = folder.ownerMid,
+                    name = folder.upperName,
+                    face = ""
+                )
+            },
+            onToggleSubscribe = {
+                scope.launch {
+                    runCatching { viewModel.setSeasonSubscribed(folder.id, !subscribed) }
+                        .onFailure { (it.message ?: "订阅操作失败").toast(context) }
+                }
+            },
+            onBatchDelete = { deleteMode = true }
+        )
+    }
+
+    pendingDeleteArticle?.let { article ->
+        RemoveConfirmDialog(
+            title = stringResource(R.string.favorite_delete_confirm_dialog_title),
+            // 图文的 title 就是整段正文，不往确认框里塞
+            message = "确认取消收藏这篇图文吗？",
+            onConfirm = {
+                pendingDeleteArticle = null
+                deleteArticle(article)
+            },
+            onDismiss = { pendingDeleteArticle = null }
+        )
+    }
+
+    pendingDeleteSeason?.let { folder ->
+        RemoveConfirmDialog(
+            title = "取消订阅",
+            message = "确认取消订阅「${folder.title}」吗？",
+            onConfirm = {
+                pendingDeleteSeason = null
+                deleteSeason(folder)
+            },
+            onDismiss = { pendingDeleteSeason = null }
+        )
+    }
+}
+
+/**
+ * 图文卡片的长按/菜单键菜单
+ *
+ * 点赞与收藏状态来自 [dev.aaa1115910.bv.viewmodel.home.ArticleActionState]，切换后菜单项文案与颜色跟着变。
+ */
+@Composable
+private fun ArticleActionMenu(
+    actionState: ArticleActionState,
+    onDismiss: () -> Unit,
+    onUpInfo: () -> Unit,
+    onDetail: () -> Unit,
+    onToggleLike: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onBatchDelete: () -> Unit
+) {
+    CardActionMenu(
+        show = true,
+        onDismiss = onDismiss,
+        items = listOf(
+            CardActionMenuItem(icon = Icons.Rounded.Person, text = "UP 主页") { onUpInfo() },
+            CardActionMenuItem(icon = Icons.Rounded.Info, text = "详情") { onDetail() },
+            CardActionMenuItem(
+                icon = if (actionState.liked) Icons.Rounded.ThumbUp else Icons.Outlined.ThumbUp,
+                text = if (actionState.liked) "已点赞" else "点赞",
+                tint = if (actionState.liked) AccentColor else null
+            ) { onToggleLike() },
+            CardActionMenuItem(
+                icon = if (actionState.favorited) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                text = if (actionState.favorited) "已收藏" else "收藏",
+                tint = if (actionState.favorited) AccentColor else null
+            ) { onToggleFavorite() },
+            CardActionMenuItem(icon = Icons.Rounded.DeleteSweep, text = "批量删除") { onBatchDelete() }
+        )
+    )
+}
+
+/** 合集/收藏夹卡片的长按/菜单键菜单：收藏夹没有订阅与取消收藏接口，只剩 UP 主页 */
+@Composable
+private fun FolderActionMenu(
+    folder: CollectedFavorite,
+    subscribed: Boolean,
+    onDismiss: () -> Unit,
+    onUpInfo: () -> Unit,
+    onToggleSubscribe: () -> Unit,
+    onBatchDelete: () -> Unit
+) {
+    CardActionMenu(
+        show = true,
+        onDismiss = onDismiss,
+        items = buildList {
+            if (folder.ownerMid > 0) {
+                add(CardActionMenuItem(icon = Icons.Rounded.Person, text = "UP 主页") { onUpInfo() })
+            }
+            if (folder.type == CollectedFavoriteType.Season) {
+                add(
+                    CardActionMenuItem(
+                        icon = if (subscribed) Icons.Rounded.Done else Icons.Rounded.Add,
+                        text = if (subscribed) "已订阅" else "订阅",
+                        tint = if (subscribed) AccentColor else null
+                    ) { onToggleSubscribe() }
+                )
+                add(CardActionMenuItem(icon = Icons.Rounded.DeleteSweep, text = "批量删除") { onBatchDelete() })
+            }
+        }
+    )
+}
+
+/** 删除模式下的确认框；默认焦点在「取消」上，长按后的那次抬起不会误删 */
+@Composable
+private fun RemoveConfirmDialog(
+    title: String,
+    message: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val focusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        focusRequester.requestFocus()
+    }
+
+    TvAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = title) },
+        text = { Text(text = message) },
+        confirmButton = {
+            Button(onClick = onConfirm) {
+                Text(text = stringResource(R.string.favorite_delete_confirm_dialog_confirm))
+            }
+        },
+        dismissButton = {
+            OutlinedButton(
+                modifier = Modifier.focusRequester(focusRequester),
+                onClick = onDismiss
+            ) {
+                Text(text = stringResource(R.string.favorite_delete_confirm_dialog_dismiss))
+            }
+        }
+    )
 }
 
 private const val GridColumns = 4

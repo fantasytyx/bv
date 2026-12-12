@@ -23,7 +23,9 @@ data class SpaceArticle(
     val id: Long,
     val title: String,
     val cover: String,
-    val likeCount: Long
+    val likeCount: Long,
+    val upName: String,
+    val pubTime: String
 )
 
 private fun SpaceArticleItem.toSpaceArticle(): SpaceArticle? {
@@ -33,7 +35,9 @@ private fun SpaceArticleItem.toSpaceArticle(): SpaceArticle? {
         id = articleId,
         title = content.orEmpty(),
         cover = cover?.url.orEmpty(),
-        likeCount = stat?.like.asLongOrZero()
+        likeCount = stat?.like.asLongOrZero(),
+        upName = author?.name.orEmpty(),
+        pubTime = pubTime.orEmpty()
     )
 }
 

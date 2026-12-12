@@ -23,6 +23,7 @@ import dev.aaa1115910.bv.tv.activities.user.ArticleActivity
 import dev.aaa1115910.bv.tv.activities.user.FollowActivity
 import dev.aaa1115910.bv.tv.activities.video.UpInfoActivity
 import dev.aaa1115910.bv.tv.manager.DynamicUserActionManager
+import dev.aaa1115910.bv.tv.screens.user.opusId
 import dev.aaa1115910.bv.util.Prefs
 import dev.aaa1115910.bv.util.toast
 import kotlinx.coroutines.CoroutineScope
@@ -85,7 +86,7 @@ fun DynamicActionMenu(
     }
 
     val dynamicId = dynamic.id
-    // 图文动态进图文详情、菜单里有收藏；其余卡片进动态详情
+    // 图文/文章（opus）动态进图文详情、菜单里有收藏；其余卡片进动态详情
     val isOpus = DynamicUserActionManager.isOpus(dynamic)
     // 菜单打开时对登录态取快照，不响应运行时登出
     val isLogin = remember { Prefs.isLogin }
@@ -94,8 +95,9 @@ fun DynamicActionMenu(
     LaunchedEffect(dynamicId) { DynamicUserActionManager.refresh(dynamic) }
 
     val detail: () -> Unit = {
-        if (isOpus) {
-            dynamicId?.toLongOrNull()?.let { ArticleActivity.actionStart(context, it) }
+        val opusId = dynamic.opusId()
+        if (opusId != null) {
+            ArticleActivity.actionStart(context, opusId)
         } else {
             dynamicId?.let { DynamicDetailActivity.actionStart(context, it) }
         }

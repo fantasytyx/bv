@@ -226,8 +226,8 @@ fun PlayerSetting(
             }
             item {
                 SettingSwitchListItem(
-                    title = "屏幕刷新率自动匹配视频帧率",
-                    supportText = "开启：视频画面更平滑，但弹幕变卡；关闭：视频画面平滑度轻微下降，但滚动弹幕会更平滑",
+                    title = "按视频帧率调整屏幕刷新率",
+                    supportText = "视频画面掉帧时试下开启；低帧率视频的弹幕卡顿时试下关闭",
                     checked = enableScreenRefreshRateMatching,
                     onCheckedChange = {
                         enableScreenRefreshRateMatching = it

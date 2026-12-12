@@ -114,15 +114,27 @@ private fun DynamicItem.contentBody(): DynamicCardBody = when {
 }
 
 /**
- * 决定动态卡片的点击目标：图文（DRAW）进图文详情、视频进视频详情，其余进动态详情。
+ * 卡片内容所在的图文（opus）id，null 表示没有可展示的 opus 内容。
  *
- * 被屏蔽（充电专属）的动态即使外层类型是 DRAW 也没有图文内容，仍走动态详情。
- * 文章动态的主体是文章预览，即使附带视频也进动态详情（详情页提供「打开专栏」）。
+ * 图文动态与新版「投稿了文章」动态本身就是一条 opus：`id_str` 就是 opus id
+ * （`jump_url` 指向 `/opus/{id_str}`）。旧版专栏动态只有 `major.article`，`jump_url`
+ * 是 `/read/cv…`，opus 详情接口对它返回 `data.item = null`，正文只能由动态详情展示。
+ * 被屏蔽（充电专属）的动态没有正文，同样没有 opus 内容。
+ */
+fun DynamicItem.opusId(): Long? = when {
+    blocked != null -> null
+    type == DynamicType.Draw || (type == DynamicType.Article && draw != null) -> id?.toLongOrNull()
+    else -> null
+}
+
+/**
+ * 决定动态卡片的点击目标：图文/文章（opus）进图文详情、视频进视频详情，其余进动态详情。
+ *
+ * 文章动态的主体就是文章，即使附带视频也进图文详情；没有 opus 内容的旧版专栏动态留在
+ * 动态详情页（那里提供「打开专栏」）。
  */
 fun DynamicItem.cardAction(): DynamicCardAction = when {
-    type == DynamicType.Draw && blocked == null && id?.toLongOrNull() != null ->
-        DynamicCardAction.Article
-
+    opusId() != null -> DynamicCardAction.Article
     type == DynamicType.Article -> DynamicCardAction.Detail
     video != null -> DynamicCardAction.Video
     else -> DynamicCardAction.Detail
@@ -143,6 +155,15 @@ fun DynamicItem.upSpaceTypeLabel(): String = when {
     liveRcmd != null -> "直播"
     else -> "动态"
 }
+
+/**
+ * 类型角标是否画在封面/图片的右上角。
+ * 这类卡片头部右侧不再重复展示同一个角标。
+ */
+fun DynamicItem.badgeOnCover(): Boolean =
+    video != null || liveRcmd != null ||
+        !draw?.images.isNullOrEmpty() || !article?.covers.isNullOrEmpty() ||
+        !pgc?.cover.isNullOrBlank()
 
 /** 头部副标题：发布时间在前、发布动作在后（两者都是接口原值） */
 fun DynamicItem.headerSubtitle(): String =
@@ -310,10 +331,8 @@ fun SpaceDynamicCard(
     val video = dynamic.video
     val blocked = dynamic.blocked
     val article = dynamic.article
-    // 视频/直播/多图/文章封面的类型角标画在媒体上，头部右侧只留给没有媒体的卡片
-    val badgeOnMedia = video != null || live != null ||
-        !draw?.images.isNullOrEmpty() || !article?.covers.isNullOrEmpty()
-    val headerBadge = dynamic.upSpaceTypeLabel().takeIf { it.isNotBlank() && !badgeOnMedia }
+    val headerBadge = dynamic.upSpaceTypeLabel()
+        .takeIf { it.isNotBlank() && !dynamic.badgeOnCover() }
 
     Surface(
         modifier = modifier
@@ -344,34 +363,45 @@ fun SpaceDynamicCard(
             )
         )
     ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            DynamicHeader(dynamic.author, dynamic.headerSubtitle(), headerBadge)
-            when (dynamic.cardBody()) {
-                DynamicCardBody.Blocked -> blocked?.let { DynamicBlockedBody(it) }
-                DynamicCardBody.Forward -> DynamicForwardBody(dynamic)
-                DynamicCardBody.Draw -> draw?.let {
-                    DynamicDrawBody(
-                        draw = it,
-                        video = video
-                    )
+        Box {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                DynamicHeader(dynamic.author, dynamic.headerSubtitle(), headerBadge)
+                when (dynamic.cardBody()) {
+                    DynamicCardBody.Blocked -> blocked?.let { DynamicBlockedBody(it) }
+                    DynamicCardBody.Forward -> DynamicForwardBody(dynamic)
+                    DynamicCardBody.Draw -> draw?.let {
+                        DynamicDrawBody(
+                            draw = it,
+                            video = video
+                        )
+                    }
+
+                    DynamicCardBody.Article -> dynamic.articleAsDraw()?.let {
+                        DynamicDrawBody(
+                            draw = it,
+                            video = video,
+                            badgeText = "文章"
+                        )
+                    } ?: DynamicFallbackBody(dynamic)
+
+                    DynamicCardBody.Video -> video?.let { DynamicVideoBody(dynamic, it) }
+                    DynamicCardBody.Live -> live?.let { DynamicLiveBody(it) }
+                    DynamicCardBody.Fallback -> DynamicFallbackBody(dynamic)
                 }
-
-                DynamicCardBody.Article -> dynamic.articleAsDraw()?.let {
-                    DynamicDrawBody(
-                        draw = it,
-                        video = video,
-                        badgeText = "文章"
-                    )
-                } ?: DynamicFallbackBody(dynamic)
-
-                DynamicCardBody.Video -> video?.let { DynamicVideoBody(dynamic, it) }
-                DynamicCardBody.Live -> live?.let { DynamicLiveBody(it) }
-                DynamicCardBody.Fallback -> DynamicFallbackBody(dynamic)
+                DynamicStatBar(dynamic.footer)
             }
-            DynamicStatBar(dynamic.footer)
+            // 模块标签压在卡片右上角，不吃布局、允许盖住内容
+            dynamic.tagText.takeIf { it.isNotBlank() }?.let {
+                DynamicModuleTag(
+                    text = it,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp)
+                )
+            }
         }
     }
 }
@@ -405,20 +435,51 @@ private fun DynamicHeader(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            if (subtitle.isNotBlank()) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+            // 类型角标跟时间同一行：卡片右上角留给模块标签（置顶等），两个角标不能叠在一起
+            if (subtitle.isNotBlank() || badge != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (subtitle.isNotBlank()) {
+                        Text(
+                            modifier = Modifier.weight(1f),
+                            text = subtitle,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    } else {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                    if (badge != null) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        DynamicBadge(text = badge)
+                    }
+                }
             }
         }
-        if (badge != null) {
-            Spacer(modifier = Modifier.width(8.dp))
-            DynamicBadge(text = badge)
-        }
+    }
+}
+
+@Composable
+private fun DynamicModuleTag(text: String, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .background(
+                color = Color(0xccfb7299),
+                shape = RoundedCornerShape(4.dp)
+            )
+            .padding(horizontal = 4.dp, vertical = 0.dp)
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            fontSize = 11.sp,
+            color = Color.White,
+            maxLines = 1
+        )
     }
 }
 
@@ -927,15 +988,28 @@ private fun DynamicFallbackBody(dynamic: DynamicItem) {
             )
         }
         if (!cover.isNullOrBlank()) {
-            AsyncImage(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(16f / 10f)
-                    .clip(RoundedCornerShape(8.dp)),
-                model = cover.resizedImageUrl(ImageSize.SmallVideoCardCover),
-                contentDescription = null,
-                contentScale = ContentScale.Crop
-            )
+            Box {
+                AsyncImage(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(16f / 10f)
+                        .clip(RoundedCornerShape(8.dp)),
+                    model = cover.resizedImageUrl(ImageSize.SmallVideoCardCover),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop
+                )
+                // 番剧等类型角标压在封面右上角，与视频卡封面上的角标位置一致
+                dynamic.upSpaceTypeLabel()
+                    .takeIf { it.isNotBlank() && dynamic.badgeOnCover() }
+                    ?.let { badge ->
+                        DynamicBadge(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(4.dp),
+                            text = badge
+                        )
+                    }
+            }
         }
     }
 }

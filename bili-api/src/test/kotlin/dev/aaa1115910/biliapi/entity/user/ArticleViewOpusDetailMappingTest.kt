@@ -57,6 +57,7 @@ class ArticleViewOpusDetailMappingTest {
 
         assertEquals("1266038303121997840", article.id)
         assertEquals("咝小喵MAO", article.authorName)
+        assertEquals(2009929L, article.authorMid)
         assertEquals("2026年11月02日 17:15", article.publishTime)
         assertEquals(414180378L, article.commentId)
         assertEquals(11L, article.commentType)

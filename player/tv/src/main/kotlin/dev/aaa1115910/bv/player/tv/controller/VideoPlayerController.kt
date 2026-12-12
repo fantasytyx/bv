@@ -82,6 +82,7 @@ fun VideoPlayerController(
     onToggleRelatedRooms: (Boolean) -> Unit = {},
     onSwitchNextRoom: () -> Unit = {},
     registerShowInfoProvider: ((() -> Boolean) -> Unit) = {},
+    registerShowVideoListProvider: ((() -> Boolean) -> Unit) = {},
     onViewerCountTipCanShowChanged: (Boolean) -> Unit = {},
     viewerCountText: String = "",
 
@@ -234,8 +235,11 @@ fun VideoPlayerController(
         }
     }
 
-    // 对外暴露 showInfo
-    LaunchedEffect(Unit) { registerShowInfoProvider { showInfo } }
+    // 对外暴露 showInfo / showVideoList
+    LaunchedEffect(Unit) {
+        registerShowInfoProvider { showInfo }
+        registerShowVideoListProvider { showListController }
+    }
     LaunchedEffect(openPlayListRequestToken) {
         if (openPlayListRequestToken != 0L) {
             showInfo = false

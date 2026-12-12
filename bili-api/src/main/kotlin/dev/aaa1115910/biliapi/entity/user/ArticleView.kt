@@ -5,6 +5,7 @@ import dev.aaa1115910.biliapi.http.entity.user.OpusDetailData
 import dev.aaa1115910.biliapi.http.entity.user.OpusDetailText
 import dev.aaa1115910.biliapi.http.entity.user.OpusDetailUgc
 import dev.aaa1115910.biliapi.util.extractArchiveId
+import dev.aaa1115910.biliapi.util.toHttpsUrl
 
 /**
  * 图文/动态详情页的展示模型。
@@ -21,6 +22,7 @@ data class ArticleViewData(
     val title: String,
     val paragraphs: List<ArticleParagraph>,
     val authorName: String = "",
+    val authorMid: Long = 0,
     val publishTime: String = "",
     val likeCount: Int = 0,
     val commentCount: Int = 0,
@@ -37,7 +39,7 @@ data class ArticleViewData(
     val blocked: DynamicItem.DynamicBlockedModule? = null
 ) {
     val displayJumpUrl: String
-        get() = jumpUrl.normalizeUrl().ifBlank {
+        get() = jumpUrl.toHttpsUrl().ifBlank {
             if (id.isNotBlank()) "https://www.bilibili.com/opus/$id" else ""
         }
 
@@ -87,6 +89,7 @@ data class ArticleViewData(
                     .orEmpty(),
                 paragraphs = paragraphs,
                 authorName = dynamic.author.author,
+                authorMid = dynamic.author.mid,
                 publishTime = dynamic.author.pubTime,
                 likeCount = dynamic.footer?.like ?: 0,
                 commentCount = dynamic.footer?.comment ?: 0,
@@ -166,6 +169,7 @@ data class ArticleViewData(
                 title = (moduleTitle ?: item.basic.title).toOpusTitle(),
                 paragraphs = paragraphs,
                 authorName = author?.name.orEmpty(),
+                authorMid = author?.mid ?: 0,
                 publishTime = author?.pubTime.orEmpty(),
                 likeCount = stat?.like?.count ?: 0,
                 commentCount = stat?.comment?.count ?: 0,
@@ -270,10 +274,3 @@ private fun String.isAutoOpusTitle(): Boolean {
  */
 private fun String.toOpusTitle(): String =
     removeSuffix(" - 哔哩哔哩").trim().takeUnless { it.isAutoOpusTitle() }.orEmpty()
-
-private fun String.normalizeUrl(): String = when {
-    startsWith("//") -> "https:$this"
-    startsWith("http://") || startsWith("https://") -> this
-    isBlank() -> this
-    else -> "https://$this"
-}

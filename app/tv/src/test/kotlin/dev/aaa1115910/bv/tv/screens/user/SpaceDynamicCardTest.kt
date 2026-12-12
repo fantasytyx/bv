@@ -6,8 +6,10 @@ import dev.aaa1115910.biliapi.entity.user.DynamicType
 import dev.aaa1115910.biliapi.entity.user.toArticleVideo
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class SpaceDynamicCardTest {
     private fun video(
@@ -70,11 +72,13 @@ class SpaceDynamicCardTest {
 
         assertEquals(DynamicCardBody.Article, item.cardBody())
         assertEquals("文章", item.upSpaceTypeLabel())
+        // 旧版专栏动态没有 opus 内容，只能进动态详情页
+        assertNull(item.opusId())
         assertEquals(DynamicCardAction.Detail, item.cardAction())
     }
 
     @Test
-    fun `opus article reuses the draw content and still opens the dynamic detail`() {
+    fun `opus article reuses the draw content and opens the article detail`() {
         val item = dynamic(
             type = DynamicType.Article,
             majorType = DynamicMajorType.Opus,
@@ -89,7 +93,9 @@ class SpaceDynamicCardTest {
 
         assertEquals(DynamicCardBody.Article, item.cardBody())
         assertEquals("文章", item.upSpaceTypeLabel())
-        assertEquals(DynamicCardAction.Detail, item.cardAction())
+        // 新版文章动态就是一条 opus，动态 id 即 opus id
+        assertEquals(126188518503022600L, item.opusId())
+        assertEquals(DynamicCardAction.Article, item.cardAction())
         val draw = assertNotNull(item.articleAsDraw())
         assertEquals("美团/淘宝APP闪购嗖：233233", draw.title)
         assertEquals("B站这个密令靠谱", draw.text)
@@ -545,6 +551,35 @@ class SpaceDynamicCardTest {
         val item = dynamic(type = DynamicType.Forward).apply { orig = quoted }
 
         assertEquals(1, assertNotNull(item.quotedContent()).imageUrls.size)
+    }
+
+    @Test
+    fun `pgc cover takes the type badge off the card header`() {
+        val item = dynamic(type = DynamicType.Pgc).apply {
+            pgc = DynamicItem.DynamicPgcModule(
+                title = "凡人修仙传：慕兰之战第29集 预告",
+                epid = 1,
+                seasonId = 2,
+                cover = "https://i0.hdslb.com/pgc.jpg",
+                aid = 0,
+                cid = 0
+            )
+        }
+
+        assertEquals(DynamicCardBody.Fallback, item.cardBody())
+        assertEquals("番剧", item.upSpaceTypeLabel())
+        // 番剧角标画在封面右上角，不再挤在卡片头部
+        assertTrue(item.badgeOnCover())
+    }
+
+    @Test
+    fun `text only card keeps the type badge in the header`() {
+        val item = dynamic(
+            type = DynamicType.Word,
+            word = DynamicItem.DynamicWordModule(text = "纯文本")
+        )
+
+        assertFalse(item.badgeOnCover())
     }
 
     private fun pictures(count: Int) = List(count) {

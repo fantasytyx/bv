@@ -25,3 +25,15 @@ object UrlUtil {
 
     fun parseBvidFromUrl(url: String) = parseAidFromUrl(url).toBv()
 }
+
+/**
+ * 接口常下发 `//www.bilibili.com/...` 这种协议相对地址，或者干脆没有协议。
+ *
+ * 这类地址直接打开、生成二维码或分享时都不是合法 URL，统一补成 https 绝对地址。
+ */
+fun String.toHttpsUrl(): String = when {
+    isBlank() -> this
+    startsWith("//") -> "https:$this"
+    startsWith("http://") || startsWith("https://") -> this
+    else -> "https://$this"
+}
