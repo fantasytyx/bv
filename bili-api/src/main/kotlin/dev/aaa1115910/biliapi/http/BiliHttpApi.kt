@@ -23,6 +23,7 @@ import dev.aaa1115910.biliapi.http.entity.region.RegionDynamic
 import dev.aaa1115910.biliapi.http.entity.region.RegionDynamicList
 import dev.aaa1115910.biliapi.http.entity.region.RegionFeedRcmd
 import dev.aaa1115910.biliapi.http.entity.region.RegionLocs
+import dev.aaa1115910.biliapi.http.entity.reply.CommentAddData
 import dev.aaa1115910.biliapi.http.entity.reply.CommentData
 import dev.aaa1115910.biliapi.http.entity.reply.CommentReplyData
 import dev.aaa1115910.biliapi.http.entity.search.AppSearchSquareData
@@ -2827,6 +2828,108 @@ object BiliHttpApi {
         }
         // println(response.bodyAsText())
         return response.body()
+    }
+
+    /**
+     * 点赞或取消点赞评论
+     *
+     * @param type 评论区类型，视频为 1
+     * @param oid 评论区 id（视频为 aid）
+     * @param rpid 目标评论 rpid
+     * @param like true 点赞，false 取消点赞
+     * @param csrf bili_jct
+     */
+    suspend fun sendCommentLike(
+        oid: Long,
+        type: Long,
+        rpid: Long,
+        like: Boolean,
+        csrf: String,
+        sessData: String? = null
+    ): Pair<Boolean, String> {
+        val response = client.post("/x/v2/reply/action") {
+            setBody(
+                FormDataContent(
+                    Parameters.build {
+                        append("oid", "$oid")
+                        append("type", "$type")
+                        append("rpid", "$rpid")
+                        append("action", if (like) "1" else "0")
+                        append("csrf", csrf)
+                    }
+                )
+            )
+            appendWebCookie(sessData = sessData, biliJct = csrf)
+        }.body<BiliResponseWithoutData>()
+        return Pair(response.code == 0, response.message)
+    }
+
+    /**
+     * 删除评论，只能删除自己的评论（或以 UP 主身份删除自己评论区的评论）
+     *
+     * @param type 评论区类型，视频为 1
+     * @param oid 评论区 id（视频为 aid）
+     * @param rpid 目标评论 rpid
+     * @param csrf bili_jct
+     */
+    suspend fun delComment(
+        oid: Long,
+        type: Long,
+        rpid: Long,
+        csrf: String,
+        sessData: String? = null
+    ): Pair<Boolean, String> {
+        val response = client.post("/x/v2/reply/del") {
+            setBody(
+                FormDataContent(
+                    Parameters.build {
+                        append("oid", "$oid")
+                        append("type", "$type")
+                        append("rpid", "$rpid")
+                        append("csrf", csrf)
+                    }
+                )
+            )
+            appendWebCookie(sessData = sessData, biliJct = csrf)
+        }.body<BiliResponseWithoutData>()
+        return Pair(response.code == 0, response.message)
+    }
+
+    /**
+     * 发表评论或回复
+     *
+     * @param type 评论区类型，视频为 1
+     * @param oid 评论区 id（视频为 aid）
+     * @param message 评论内容，最多 1000 字符
+     * @param root 根评论 rpid，回复时使用；回复一级评论时与被回复评论的 rpid 相同
+     * @param parent 父评论 rpid，回复时使用；回复一级评论时与被回复评论的 rpid 相同
+     * @param csrf bili_jct
+     */
+    suspend fun addComment(
+        oid: Long,
+        type: Long,
+        message: String,
+        csrf: String,
+        root: Long = 0,
+        parent: Long = 0,
+        sessData: String? = null
+    ): BiliResponse<CommentAddData> {
+        return client.post("/x/v2/reply/add") {
+            setBody(
+                FormDataContent(
+                    Parameters.build {
+                        append("oid", "$oid")
+                        append("type", "$type")
+                        append("message", message)
+                        append("plat", "1")
+                        if (root > 0) append("root", "$root")
+                        if (parent > 0) append("parent", "$parent")
+                        append("csrf", csrf)
+                    }
+                )
+            )
+            appendWebCookie(sessData = sessData, biliJct = csrf)
+        }.body()
     }
 
     suspend fun getSeasonIdByAvid(

@@ -54,12 +54,16 @@ import org.koin.compose.getKoin
  * @param oid 视频 ID
  * @param rootId 根评论 ID
  * @param rootComment 根评论数据
+ * @param onRootCommentDeleted 根评论被删除后的回调，调用方需要关掉子评论并把它从列表里移除
+ * @param onRootCommentReplyDelta 根评论的回复数变化回调（发表回复 +1、删除回复 -1）
  */
 @Composable
 fun SubCommentPanelContent(
     oid: Long,
     rootId: Long,
-    rootComment: Comment
+    rootComment: Comment,
+    onRootCommentDeleted: () -> Unit,
+    onRootCommentReplyDelta: (Int) -> Unit
 ) {
     val commentRepository: CommentRepository = getKoin().get()
     val scope = rememberCoroutineScope()
@@ -71,6 +75,7 @@ fun SubCommentPanelContent(
 
     val replies = remember { mutableStateListOf<Comment>() }
     var focusedCommentIndex by remember { mutableStateOf(0) }
+    var focusedReplyRpid by remember { mutableStateOf<Long?>(null) }
     var loading by remember { mutableStateOf(false) }
     // 首次加载是否已结束：没结束前显示加载态，避免首帧闪一下"暂无回复"
     var hasLoadedOnce by remember { mutableStateOf(false) }
@@ -85,10 +90,26 @@ fun SubCommentPanelContent(
     var imageViewerPictures by remember { mutableStateOf<List<dev.aaa1115910.biliapi.entity.Picture>>(emptyList()) }
     var imageViewerBitmaps by remember { mutableStateOf<Map<Int, androidx.compose.ui.graphics.ImageBitmap>>(emptyMap()) }
 
+    // 评论项操作菜单 / 回复
+    var menuComment by remember { mutableStateOf<Comment?>(null) }
+    var replyTarget by remember { mutableStateOf<Comment?>(null) }
+    var addedReply by remember { mutableStateOf<Comment?>(null) }
+    var showReplyInput by remember { mutableStateOf(false) }
+    // 删除回复后要聚焦的那一项
+    var selectedReplyIndex by remember { mutableStateOf(-1) }
+    val selectedReplyFocusRequester = remember { FocusRequester() }
+    // 本地直接插入的新回复，一旦重新请求列表数据就移除，交给服务端数据渲染
+    val localReplyRpids = remember { mutableSetOf<Long>() }
+
     // 加载子评论
     val loadReplies: (Boolean) -> Unit = { reset ->
         scope.launch {
             if (loading) return@launch
+            val focusedOnLocalReply = focusedReplyRpid in localReplyRpids
+            if (localReplyRpids.isNotEmpty()) {
+                replies.removeAll { it.rpid in localReplyRpids }
+                localReplyRpids.clear()
+            }
             loading = true
             error = null
 
@@ -96,21 +117,35 @@ fun SubCommentPanelContent(
                 val page = if (reset) CommentReplyPage() else currentPage
                 val data = commentRepository.getCommentReplies(
                     rpid = rootId,
-                    type = 1L,
+                    type = rootComment.type,
                     commentId = oid,
                     page = page,
                     preferApiType = Prefs.apiType
                 )
 
-                if (reset) {
+                val firstNewIndex = if (reset) {
                     replies.clear()
                     replies.addAll(data.replies)
+                    0
                 } else {
+                    val startIndex = replies.size
                     replies.addAll(data.replies)
+                    startIndex
                 }
 
                 currentPage = data.nextPage
                 hasNext = data.hasNext
+
+                if (focusedOnLocalReply) {
+                    val targetIndex = firstNewIndex.coerceAtMost(replies.lastIndex)
+                    if (targetIndex >= 0) {
+                        selectedReplyIndex = targetIndex
+                        withFrameNanos { }
+                        runCatching { selectedReplyFocusRequester.requestFocus(scope) }
+                    } else {
+                        runCatching { rootFocusRequester.requestFocus(scope) }
+                    }
+                }
             } catch (e: Exception) {
                 error = e.message ?: "加载失败"
             } finally {
@@ -165,12 +200,10 @@ fun SubCommentPanelContent(
             comment = rootComment,
             focusRequester = rootFocusRequester,
             onLongClick = {
-                val result = getDisplayPictures(context, rootComment)
-                if (result.pictures.isNotEmpty()) {
-                    imageViewerPictures = result.pictures
-                    imageViewerBitmaps = result.bitmapOverrides
-                    showImageViewer = true
-                }
+                menuComment = rootComment
+            },
+            onMenu = {
+                menuComment = rootComment
             }
         )
 
@@ -265,18 +298,24 @@ fun SubCommentPanelContent(
                         comment = reply,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .then(
+                                if (index == selectedReplyIndex) {
+                                    Modifier.focusRequester(selectedReplyFocusRequester)
+                                } else Modifier
+                            )
                             .onFocusChanged { focusState ->
                                 if (focusState.hasFocus) {
                                     focusedCommentIndex = index
+                                    focusedReplyRpid = reply.rpid
+                                } else if (focusedReplyRpid == reply.rpid) {
+                                    focusedReplyRpid = null
                                 }
                             },
                         onLongClick = {
-                            val result = getDisplayPictures(context, reply)
-                            if (result.pictures.isNotEmpty()) {
-                                imageViewerPictures = result.pictures
-                                imageViewerBitmaps = result.bitmapOverrides
-                                showImageViewer = true
-                            }
+                            menuComment = reply
+                        },
+                        onMenu = {
+                            menuComment = reply
                         }
                     )
                 }
@@ -307,6 +346,92 @@ fun SubCommentPanelContent(
 
         // 底部提示
         Spacer(modifier = Modifier.padding(bottom = 8.dp))
+    }
+
+    // 评论项操作菜单
+    CommentActionMenu(
+        show = menuComment != null,
+        comment = menuComment,
+        liked = menuComment?.liked == true,
+        onDismiss = { menuComment = null },
+        onLikedChanged = { comment, liked ->
+            replies.applyCommentLike(comment.rpid, liked)
+        },
+        onReply = { comment ->
+            replyTarget = comment
+            showReplyInput = true
+        },
+        onViewPictures = { comment ->
+            val result = getDisplayPictures(context, comment)
+            if (result.pictures.isNotEmpty()) {
+                imageViewerPictures = result.pictures
+                imageViewerBitmaps = result.bitmapOverrides
+                showImageViewer = true
+            }
+        },
+        onDeleted = { comment ->
+            if (comment.rpid == rootId) {
+                // 根评论被删掉后子评论面板没有存在的意义，交回主面板处理
+                onRootCommentDeleted()
+            } else {
+                val index = replies.indexOfFirst { it.rpid == comment.rpid }
+                if (index >= 0) {
+                    replies.removeAt(index)
+                    // 主列表里的根评论也要跟着减，删到 0 条时点不进去是正确状态
+                    onRootCommentReplyDelta(-1)
+                    // 焦点落到删除位置的下一项，删的是最后一项时落到新的最后一项
+                    val targetIndex = index.coerceAtMost(replies.lastIndex)
+                    selectedReplyIndex = targetIndex
+                    scope.launch {
+                        delay(100)
+                        if (targetIndex >= 0) {
+                            selectedReplyFocusRequester.requestFocus(scope)
+                        } else {
+                            // 回复删空了，焦点交还给常驻的根评论
+                            rootFocusRequester.requestFocus(scope)
+                        }
+                    }
+                }
+            }
+        }
+    )
+
+    // 回复根评论或二级评论
+    val target = replyTarget
+    if (showReplyInput && target != null) {
+        CommentInputDialog(
+            title = "回复 @${target.member.name}",
+            onSubmit = { message ->
+                addedReply = commentRepository.addComment(
+                    oid = oid,
+                    type = rootComment.type,
+                    message = message,
+                    root = rootId,
+                    parent = target.rpid
+                )
+            },
+            onSuccess = {
+                onRootCommentReplyDelta(1)
+                val newReply = addedReply
+                addedReply = null
+                if (newReply != null) {
+                    // 新回复的真实位置在列表末尾；重新拉取数据时会先移除本地插入的数据
+                    replies.add(newReply)
+                    localReplyRpids.add(newReply.rpid)
+                } else {
+                    loadReplies(true)
+                }
+                // 刷新后回复列表整体后移会重建列表项，焦点可能丢失，交还给常驻的根评论
+                scope.launch {
+                    delay(300)
+                    rootFocusRequester.requestFocus(scope)
+                }
+            },
+            onDismiss = {
+                showReplyInput = false
+                replyTarget = null
+            }
+        )
     }
 
     // 全屏图片查看器

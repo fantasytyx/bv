@@ -37,6 +37,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import dev.aaa1115910.biliapi.entity.reply.Comment
+import dev.aaa1115910.bv.tv.util.onMenuKeyDown
 import dev.aaa1115910.bv.util.focusedBorder
 import dev.aaa1115910.bv.util.isDpadDown
 import dev.aaa1115910.bv.util.isKeyDown
@@ -50,19 +51,22 @@ import kotlinx.coroutines.launch
  *
  * @param comment 评论数据
  * @param modifier 修饰符
- * @param onLongClick 长按回调
+ * @param onLongClick 长按确认键回调
+ * @param onMenu 按下菜单键回调
  */
 @Composable
 fun SubCommentItem(
     comment: Comment,
     modifier: Modifier = Modifier,
-    onLongClick: () -> Unit = {}
+    onLongClick: () -> Unit = {},
+    onMenu: () -> Unit = {}
 ) {
     // 子评论有焦点边框，但不响应点击
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .focusedBorder(MaterialTheme.shapes.small),
+            .focusedBorder(MaterialTheme.shapes.small)
+            .onMenuKeyDown(onMenu),
         onClick = { /* 空回调，不执行任何操作 */ },
         onLongClick = onLongClick,
         colors = ClickableSurfaceDefaults.colors(
@@ -141,7 +145,8 @@ fun SubCommentItem(
  * 子评论根评论显示组件（只读，右键展开/收起，展开后下键滚动）
  *
  * @param comment 评论数据
- * @param onLongClick 长按回调
+ * @param onLongClick 长按确认键回调
+ * @param onMenu 按下菜单键回调
  * @param modifier 外部修饰符
  * @param focusRequester 外部焦点请求器（进入子评论时立即聚焦到这里）
  */
@@ -149,6 +154,7 @@ fun SubCommentItem(
 fun SubCommentRootItem(
     comment: Comment,
     onLongClick: () -> Unit = {},
+    onMenu: () -> Unit = {},
     modifier: Modifier = Modifier,
     focusRequester: FocusRequester = remember { FocusRequester() }
 ) {
@@ -164,6 +170,7 @@ fun SubCommentRootItem(
         modifier = modifier
             .fillMaxWidth()
             .focusRequester(focusRequester)
+            .onMenuKeyDown(onMenu)
             .onPreviewKeyEvent { event ->
                 when {
                     // 右键展开/收起（仅内容超出高度限制时）

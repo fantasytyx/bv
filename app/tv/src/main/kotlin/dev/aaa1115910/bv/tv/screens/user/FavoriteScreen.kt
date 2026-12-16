@@ -266,6 +266,10 @@ fun FavoriteScreen(
                     if (favoriteViewModel.currentFavoriteFolderMetadata != folderMetadata) {
                         updateCurrentFavoriteFolder(folderMetadata)
                     }
+                },
+                // 再次确认当前二级 Tab：清空并重新拉取该收藏夹，与一级 Tab 的刷新一致
+                onClick = { selectedItem ->
+                    updateCurrentFavoriteFolder((selectedItem as FavoriteFolderTopNavItem).folderMetadata)
                 }
             )
 

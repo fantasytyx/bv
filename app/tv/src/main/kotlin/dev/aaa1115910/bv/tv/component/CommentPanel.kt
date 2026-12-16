@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -78,6 +79,7 @@ import dev.aaa1115910.bv.util.isKeyDown
 import dev.aaa1115910.bv.util.onBackPressed
 import dev.aaa1115910.bv.util.requestFocus
 import dev.aaa1115910.bv.util.resizedImageUrl
+import dev.aaa1115910.bv.util.toast
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.compose.getKoin
@@ -141,6 +143,11 @@ fun CommentPanel(
     var showImageViewer by remember { mutableStateOf(false) }
     var imageViewerPictures by remember { mutableStateOf<List<dev.aaa1115910.biliapi.entity.Picture>>(emptyList()) }
     var imageViewerBitmaps by remember { mutableStateOf<Map<Int, androidx.compose.ui.graphics.ImageBitmap>>(emptyMap()) }
+
+    // 评论项操作菜单 / 发表评论
+    var menuComment by remember { mutableStateOf<Comment?>(null) }
+    var showCommentInput by remember { mutableStateOf(false) }
+    var replyTarget by remember { mutableStateOf<Comment?>(null) }
 
     // 选集相关状态
     var currentEpisode by remember { mutableStateOf<Episode?>(null) }
@@ -273,6 +280,9 @@ fun CommentPanel(
             focusOnSidebar = false
             sidebarFocusRequestToken = 0
             pendingFocusToComments = false
+            menuComment = null
+            showCommentInput = false
+            replyTarget = null
 
             // 等面板收起动画结束再清空子评论状态，避免收起过程中内容闪切
             delay(350)
@@ -397,7 +407,16 @@ fun CommentPanel(
                         SubCommentPanelContent(
                             oid = currentOid,
                             rootId = rootComment.rpid,
-                            rootComment = rootComment
+                            rootComment = rootComment,
+                            onRootCommentDeleted = {
+                                comments.removeAll { it.rpid == rootComment.rpid }
+                                // 被删的评论项不会再出现，回到列表时不要按旧索引找焦点
+                                selectedCommentIndex = -1
+                                showSubCommentPanel = false
+                            },
+                            onRootCommentReplyDelta = { delta ->
+                                comments.applyCommentReplyDelta(rootComment.rpid, delta)
+                            }
                         )
                     } else {
                         Row(
@@ -449,46 +468,55 @@ fun CommentPanel(
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 // 标题栏
-                                Row(
+                                Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(bottom = 8.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Column(
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
                                             text = if (commentSort == CommentSort.Hot) "热门评论" else "最新评论",
                                             style = MaterialTheme.typography.titleLarge,
                                             color = Color.White
                                         )
-                                        // 操作提示
-                                        Text(
-                                            text = if (showSidebar) "左键返回顶部,返回键切换剧集" else "左键返回顶部",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = Color.White.copy(alpha = 0.5f)
-                                        )
-                                        // 显示当前剧集
-                                        if (currentEpisode != null && showSidebar) {
-                                            Text(
-                                                text = generateEpisodeTitle(currentEpisode, ""),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = Color.White.copy(alpha = 0.7f)
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                        ) {
+                                            CommentPublishButton(
+                                                onClick = {
+                                                    if (!Prefs.isLogin) {
+                                                        "请先登录".toast(context)
+                                                    } else {
+                                                        replyTarget = null
+                                                        showCommentInput = true
+                                                    }
+                                                }
+                                            )
+                                            CommentSortToggle(
+                                                sort = commentSort,
+                                                onToggle = { toggleCommentSort() }
                                             )
                                         }
                                     }
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                    ) {
-                                        CommentSortToggle(
-                                            sort = commentSort,
-                                            onToggle = { toggleCommentSort() }
-                                        )
+                                    // 操作提示
+                                    Text(
+                                        text = buildString {
+                                            append(if (showSidebar) "左键返回顶部,返回键切换剧集" else "左键返回顶部")
+                                            if (comments.isNotEmpty()) append(" · ${comments.size} 条")
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color.White.copy(alpha = 0.5f)
+                                    )
+                                    // 显示当前剧集
+                                    if (currentEpisode != null && showSidebar) {
                                         Text(
-                                            text = if (comments.isNotEmpty()) "${comments.size} 条" else "",
+                                            text = generateEpisodeTitle(currentEpisode, ""),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = Color.White.copy(alpha = 0.7f)
                                         )
@@ -618,15 +646,10 @@ fun CommentPanel(
                                                 }
                                             },
                                             onLongClick = {
-                                                // 如果发现评论带链接（可能有多个链接）
-                                                // 把链接转成二维码图片（二维码图片底部显示二维码内容、也就是链接文本）
-                                                // 拼接comment.pictures和二维码图片,comment.pictures在前面
-                                                val result = getDisplayPictures(context, comment)
-                                                if (result.pictures.isNotEmpty()) {
-                                                    imageViewerPictures = result.pictures
-                                                    imageViewerBitmaps = result.bitmapOverrides
-                                                    showImageViewer = true
-                                                }
+                                                menuComment = comment
+                                            },
+                                            onMenu = {
+                                                menuComment = comment
                                             }
                                         )
                                     }
@@ -669,6 +692,82 @@ fun CommentPanel(
                 }
             }
         }
+    }
+
+    // 评论项操作菜单
+    CommentActionMenu(
+        show = show && menuComment != null,
+        comment = menuComment,
+        liked = menuComment?.liked == true,
+        onDismiss = { menuComment = null },
+        onLikedChanged = { comment, liked ->
+            comments.applyCommentLike(comment.rpid, liked)
+        },
+        onReply = { comment ->
+            replyTarget = comment
+            showCommentInput = true
+        },
+        onViewPictures = { comment ->
+            // 评论可能带链接：链接转成二维码图片一起看（二维码底部显示链接文本）
+            val result = getDisplayPictures(context, comment)
+            if (result.pictures.isNotEmpty()) {
+                imageViewerPictures = result.pictures
+                imageViewerBitmaps = result.bitmapOverrides
+                showImageViewer = true
+            }
+        },
+        onDeleted = { comment ->
+            val index = comments.indexOfFirst { it.rpid == comment.rpid }
+            if (index >= 0) {
+                comments.removeAt(index)
+                // 焦点落到删除位置的下一项，删的是最后一项时落到新的最后一项
+                val targetIndex = index.coerceAtMost(comments.lastIndex)
+                selectedCommentIndex = targetIndex
+                scope.launch {
+                    delay(100)
+                    if (targetIndex >= 0) {
+                        selectedCommentFocusRequester.requestFocus(scope)
+                    } else {
+                        // 评论删空了，焦点交给列表/空状态节点，别让面板丢掉焦点
+                        focusRequester.requestFocus(scope)
+                    }
+                }
+            }
+        }
+    )
+
+    // 发表评论 / 回复
+    if (show && showCommentInput) {
+        CommentInputDialog(
+            title = replyTarget?.let { "回复 @${it.member.name}" } ?: "发评论",
+            onSubmit = { message ->
+                commentRepository.addComment(
+                    oid = currentOid,
+                    type = commentType,
+                    message = message,
+                    root = replyTarget?.rpid ?: 0L,
+                    parent = replyTarget?.rpid ?: 0L
+                )
+            },
+            onSuccess = {
+                val target = replyTarget
+                if (target == null) {
+                    // 新评论要刷新列表才能看到
+                    loadComments(true)
+                    scope.launch {
+                        delay(200)
+                        focusRequester.requestFocus(scope)
+                    }
+                } else {
+                    // 回复不改变列表内容，但回复数要 +1，否则回复数为 0 的评论点不进子评论
+                    comments.applyCommentReplyDelta(target.rpid, 1)
+                }
+            },
+            onDismiss = {
+                showCommentInput = false
+                replyTarget = null
+            }
+        )
     }
 
     // 全屏图片查看器
@@ -725,6 +824,48 @@ private fun CommentSortToggle(
                 text = if (isHot) "按热度" else "按时间",
                 style = MaterialTheme.typography.bodySmall,
                 color = if (isHot) Color.White else Color.White.copy(alpha = 0.8f)
+            )
+        }
+    }
+}
+
+/**
+ * 发表评论入口按钮
+ */
+@Composable
+private fun CommentPublishButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.focusedBorder(MaterialTheme.shapes.small),
+        onClick = onClick,
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = Color.White.copy(alpha = 0.1f),
+            focusedContainerColor = Color.White.copy(alpha = 0.16f),
+            pressedContainerColor = Color.White.copy(alpha = 0.22f)
+        ),
+        scale = ClickableSurfaceDefaults.scale(
+            focusedScale = 1f,
+            pressedScale = 1f
+        ),
+        shape = ClickableSurfaceDefaults.shape(shape = MaterialTheme.shapes.small)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                modifier = Modifier.size(16.dp),
+                imageVector = Icons.Rounded.Edit,
+                contentDescription = null,
+                tint = Color.White
+            )
+            Text(
+                text = "发评论",
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White
             )
         }
     }

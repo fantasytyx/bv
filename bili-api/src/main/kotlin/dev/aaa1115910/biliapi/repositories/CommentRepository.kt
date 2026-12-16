@@ -6,6 +6,7 @@ import bilibili.main.community.reply.v1.detailListReq
 import bilibili.main.community.reply.v1.mainListReq
 import bilibili.pagination.feedPagination
 import dev.aaa1115910.biliapi.entity.ApiType
+import dev.aaa1115910.biliapi.entity.reply.Comment
 import dev.aaa1115910.biliapi.entity.reply.CommentPage
 import dev.aaa1115910.biliapi.entity.reply.CommentRepliesData
 import dev.aaa1115910.biliapi.entity.reply.CommentReplyPage
@@ -113,4 +114,78 @@ class CommentRepository(
             }
         }
     }
+
+    /**
+     * 点赞或取消点赞评论
+     *
+     * @param oid 评论区 id（视频为 aid）
+     * @param type 评论区类型，视频为 1
+     * @param rpid 目标评论 rpid
+     * @param like true 点赞，false 取消点赞
+     */
+    suspend fun likeComment(
+        oid: Long,
+        type: Long,
+        rpid: Long,
+        like: Boolean
+    ) {
+        val (success, message) = BiliHttpApi.sendCommentLike(
+            oid = oid,
+            type = type,
+            rpid = rpid,
+            like = like,
+            csrf = requireCsrf(),
+            sessData = authRepository.sessionData
+        )
+        if (!success) throw IllegalStateException(message)
+    }
+
+    /**
+     * 删除自己的评论（或以 UP 主身份删除自己评论区的评论）
+     */
+    suspend fun deleteComment(
+        oid: Long,
+        type: Long,
+        rpid: Long
+    ) {
+        val (success, message) = BiliHttpApi.delComment(
+            oid = oid,
+            type = type,
+            rpid = rpid,
+            csrf = requireCsrf(),
+            sessData = authRepository.sessionData
+        )
+        if (!success) throw IllegalStateException(message)
+    }
+
+    /**
+     * 发表评论或回复
+     *
+     * @param root 根评论 rpid，回复一级评论时与被回复评论相同
+     * @param parent 被回复评论的 rpid；回复一级评论时与 root 相同
+     */
+    suspend fun addComment(
+        oid: Long,
+        type: Long,
+        message: String,
+        root: Long = 0,
+        parent: Long = 0
+    ): Comment? {
+        val response = BiliHttpApi.addComment(
+            oid = oid,
+            type = type,
+            message = message,
+            root = root,
+            parent = parent,
+            csrf = requireCsrf(),
+            sessData = authRepository.sessionData
+        )
+        if (response.code != 0) throw IllegalStateException(response.message)
+        val data = response.data ?: return null
+        return data.reply?.let { Comment.fromAddedReply(it, data.rpid) }
+    }
+
+    private fun requireCsrf(): String =
+        authRepository.biliJct?.takeIf { it.isNotBlank() }
+            ?: error("登录信息缺少 csrf，请重新登录")
 }

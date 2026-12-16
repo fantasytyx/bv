@@ -41,6 +41,7 @@ import dev.aaa1115910.biliapi.entity.Picture
 import dev.aaa1115910.biliapi.entity.reply.Comment
 import dev.aaa1115910.biliapi.entity.reply.EmoteSize
 import dev.aaa1115910.bv.ui.theme.BVTheme
+import dev.aaa1115910.bv.tv.util.onMenuKeyDown
 import dev.aaa1115910.bv.util.focusedBorder
 
 /**
@@ -49,19 +50,22 @@ import dev.aaa1115910.bv.util.focusedBorder
  * @param comment 评论数据
  * @param modifier 修饰符
  * @param onClick 点击回调
- * @param onLongClick 长按回调
+ * @param onLongClick 长按确认键回调
+ * @param onMenu 按下菜单键回调
  */
 @Composable
 fun CommentItem(
     comment: Comment,
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {},
-    onLongClick: () -> Unit = {}
+    onLongClick: () -> Unit = {},
+    onMenu: () -> Unit = {}
 ) {
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .focusedBorder(MaterialTheme.shapes.small),
+            .focusedBorder(MaterialTheme.shapes.small)
+            .onMenuKeyDown(onMenu),
         onClick = onClick,
         onLongClick = onLongClick,
         colors = ClickableSurfaceDefaults.colors(
@@ -178,7 +182,7 @@ private fun CommentMainContent(
                         modifier = Modifier.size(14.dp),
                         imageVector = androidx.compose.material.icons.Icons.Rounded.ThumbUp,
                         contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.5f)
+                        tint = if (comment.liked) Color(0xfffb7299) else Color.White.copy(alpha = 0.5f)
                     )
                     Text(
                         text = formatLikeCount(comment.like),

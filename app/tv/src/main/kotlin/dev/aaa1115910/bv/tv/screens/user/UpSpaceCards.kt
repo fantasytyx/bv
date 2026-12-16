@@ -102,12 +102,12 @@ fun SpaceArticleCard(
                             modifier = Modifier.size(14.dp),
                             imageVector = Icons.Outlined.ThumbUp,
                             contentDescription = null,
-                            tint = LocalContentColor.current.copy(alpha = 0.65f)
+                            tint = LocalContentColor.current.copy(alpha = 0.9f)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             likeText,
-                            color = LocalContentColor.current.copy(alpha = 0.65f),
+                            color = LocalContentColor.current.copy(alpha = 0.9f),
                             fontSize = 13.sp
                         )
                     }
@@ -201,7 +201,7 @@ fun SpaceCollectionCard(
                 if (updateText != null) {
                     Text(
                         text = "$updateText 更新",
-                        color = LocalContentColor.current.copy(alpha = 0.6f),
+                        color = LocalContentColor.current.copy(alpha = 0.9f),
                         fontSize = 13.sp
                     )
                 }

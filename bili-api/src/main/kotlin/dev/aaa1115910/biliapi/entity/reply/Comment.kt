@@ -59,6 +59,7 @@ data class Comment(
     val topReplies: List<Comment> = emptyList(),
     val repliesCount: Int,
     val like: Long = 0,
+    val liked: Boolean = false,
     val isPinned: Boolean = false,
 ) {
     companion object {
@@ -84,7 +85,34 @@ data class Comment(
                 replies = reply.replies.map { fromReply(it) },
                 repliesCount = reply.rcount,
                 like = reply.like.toLong(),
+                liked = reply.action == 1,
                 isPinned = isPinned
+            )
+        }
+
+        fun fromAddedReply(
+            reply: dev.aaa1115910.biliapi.http.entity.reply.CommentAddData.Reply,
+            fallbackRpid: Long
+        ): Comment {
+            return Comment(
+                rpid = reply.rpid.takeIf { it > 0 } ?: fallbackRpid,
+                mid = reply.mid,
+                oid = reply.oid,
+                type = reply.type,
+                parent = reply.parent,
+                content = reply.content.message.splitWithEmotes(*reply.content.emote.keys.toTypedArray()),
+                member = Member(
+                    mid = reply.mid,
+                    avatar = reply.member.avatar,
+                    name = reply.member.uname
+                ),
+                timeDesc = reply.ctime.toSmartDateTime() ?: "",
+                emotes = reply.content.emote.values.map { Emote.fromEmote(it) },
+                pictures = reply.content.pictures.map { Picture.fromPicture(it) },
+                replies = emptyList(),
+                repliesCount = reply.rcount,
+                like = reply.like,
+                liked = reply.action == 1
             )
         }
 

@@ -208,6 +208,8 @@ fun DynamicsScreen(
                 navSwitchMode = navSwitchMode,
                 tabFocusRequester = tabFocusRequester,
                 onSelectedChanged = { selectedTab = it as DynamicsTopNavItem },
+                // 再次确认当前二级 Tab：丢掉当前数据源，重新拉第一页，与一级 Tab 的刷新一致
+                onClick = { dynamicViewModel.refresh() },
                 // 面板在左侧时，二级 Tab 第一项按 ← 进面板的「全部」，和内容区最左列按 ← 的落点一致
                 onLeftKeyEvent = {
                     if (showPanel) panelFocusRequester.requestFocus()

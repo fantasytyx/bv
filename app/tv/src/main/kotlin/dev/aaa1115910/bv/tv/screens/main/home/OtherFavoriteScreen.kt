@@ -233,7 +233,9 @@ fun OtherFavoriteScreen(
                         }
                     }
                 }
-            }
+            },
+            // 再次确认当前二级 Tab：清空并重新拉取该分类，与一级 Tab 的刷新一致
+            onClick = { viewModel.refresh() }
         )
 
         if (deleteMode) {

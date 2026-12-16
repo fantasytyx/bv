@@ -95,7 +95,7 @@ fun SmallVideoCard(
             focusedBorder = Border(
                 border = BorderStroke(
                     width = 2.dp,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.65f)
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
                 ),
                 shape = MaterialTheme.shapes.medium
             )
