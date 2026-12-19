@@ -1,8 +1,10 @@
 package dev.aaa1115910.bv.tv.component.live
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,23 +31,23 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Border
-import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Surface
-import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import dev.aaa1115910.biliapi.entity.live.LiveRoomItem
 import dev.aaa1115910.bv.R
+import dev.aaa1115910.bv.tv.util.rememberCachedVectorBitmapPainter
 import dev.aaa1115910.bv.util.ImageSize
-import dev.aaa1115910.bv.util.ifElse
 import dev.aaa1115910.bv.util.resizedImageUrl
 
+private val LiveCardBottomGradient = Brush.verticalGradient(
+    colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f))
+)
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LiveRoomCard(
     modifier: Modifier = Modifier,
@@ -53,46 +56,36 @@ fun LiveRoomCard(
     onLongClick: () -> Unit = {},
     onFocus: () -> Unit = {}
 ) {
-    var hasFocus by remember { mutableStateOf(false) }
+    var isFocused by remember { mutableStateOf(false) }
+    val cardShape = MaterialTheme.shapes.medium
+    val onBackground = MaterialTheme.colorScheme.onBackground
+    val interactionSource = remember { MutableInteractionSource() }
 
-    Surface(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .onFocusChanged {
-                hasFocus = it.isFocused
-                if (hasFocus) onFocus()
-            },
-        onClick = onClick,
-        onLongClick = onLongClick,
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color.Transparent,
-            focusedContainerColor = if (hasFocus) MaterialTheme.colorScheme.onBackground.copy(alpha = 0.2f) else Color.Transparent,
-            pressedContainerColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.2f)
-        ),
-        shape = ClickableSurfaceDefaults.shape(shape = MaterialTheme.shapes.medium),
-        scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1f),
-        border = ClickableSurfaceDefaults.border(
-            border = Border(
-                border = BorderStroke(
-                    width = 2.dp,
-                    color = Color.Transparent
-                ),
-                shape = MaterialTheme.shapes.medium
-            ),
-            focusedBorder = Border(
-                border = BorderStroke(
-                    width = 2.dp,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.65f)
-                ),
-                shape = MaterialTheme.shapes.medium
+            .then(
+                if (isFocused) {
+                    Modifier
+                        .background(onBackground.copy(alpha = 0.2f), cardShape)
+                        .border(2.dp, onBackground.copy(alpha = 0.65f), cardShape)
+                } else {
+                    Modifier
+                }
             )
-        )
+            .onFocusChanged {
+                val focused = it.isFocused
+                if (isFocused != focused) isFocused = focused
+                if (focused) onFocus()
+            }
+            .combinedClickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
+            .padding(3.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(3.dp)
-        ) {
             // 封面
             Box(
                 modifier = Modifier
@@ -101,7 +94,7 @@ fun LiveRoomCard(
                     .clip(MaterialTheme.shapes.medium)
             ) {
                 AsyncImage(
-                    model = data.cover.resizedImageUrl(ImageSize.LargeCover),
+                    model = data.cover.resizedImageUrl(ImageSize.SmallVideoCardCover),
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop
@@ -113,11 +106,7 @@ fun LiveRoomCard(
                         .fillMaxWidth()
                         .height(60.dp)
                         .align(Alignment.BottomCenter)
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f))
-                            )
-                        )
+                        .background(LiveCardBottomGradient)
                 )
 
                 // 直播中标识（仅开播时显示）
@@ -150,11 +139,13 @@ fun LiveRoomCard(
                     ) {
                         Icon(
                             modifier = Modifier.size(16.dp),
-                            painter = painterResource(id = if (watchedShow.switch) {
-                                R.drawable.ic_play_count
-                            } else {
-                                R.drawable.ic_group
-                            }),
+                            painter = rememberCachedVectorBitmapPainter(
+                                if (watchedShow.switch) {
+                                    R.drawable.ic_play_count
+                                } else {
+                                    R.drawable.ic_group
+                                }
+                            ),
                             contentDescription = null,
                             tint = Color.White
                         )
@@ -208,6 +199,5 @@ fun LiveRoomCard(
             }
 
             Spacer(modifier = Modifier.height(4.dp))
-        }
     }
 }

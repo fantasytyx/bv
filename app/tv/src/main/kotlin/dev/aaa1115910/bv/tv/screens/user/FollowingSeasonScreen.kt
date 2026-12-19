@@ -85,14 +85,22 @@ fun FollowingSeasonScreen(
     var currentIndex by remember { mutableIntStateOf(0) }
     val lazyGridState = rememberLazyGridState()
     val showLargeTitle by remember { derivedStateOf { currentIndex < 6 } }
-    val titleFontSize by animateFloatAsState(
-        targetValue = if (showLargeTitle) 48f else 24f,
-        label = "title font size"
-    )
-    val subtitleFontSize by animateFloatAsState(
-        targetValue = if (showLargeTitle) 36f else 24f,
-        label = "subtitle font size"
-    )
+    val titleFontSize = if (showPageTitle) {
+        animateFloatAsState(
+            targetValue = if (showLargeTitle) 48f else 24f,
+            label = "title font size"
+        ).value
+    } else {
+        24f
+    }
+    val subtitleFontSize = if (showPageTitle) {
+        animateFloatAsState(
+            targetValue = if (showLargeTitle) 36f else 24f,
+            label = "subtitle font size"
+        ).value
+    } else {
+        24f
+    }
 
     var showFilter by remember { mutableStateOf(false) }
     var showActionMenu by remember { mutableStateOf(false) }

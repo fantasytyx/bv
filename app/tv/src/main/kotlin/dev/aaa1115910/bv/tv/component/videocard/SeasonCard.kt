@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -13,18 +14,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalDensity
+import dev.aaa1115910.bv.util.ImageSize
+import dev.aaa1115910.bv.util.resizedImageUrl
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -33,14 +30,18 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.Text
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
-import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import dev.aaa1115910.bv.entity.carddata.SeasonCardData
 import dev.aaa1115910.bv.ui.theme.BVTheme
+
+private val SeasonCardBottomGradient = Brush.verticalGradient(
+    colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.8f))
+)
 
 @Composable
 fun SeasonCard(
@@ -51,9 +52,6 @@ fun SeasonCard(
     onLongClick: () -> Unit = {},
     onFocus: () -> Unit = {}
 ) {
-    val localDensity = LocalDensity.current
-    var coverRealWidth by remember { mutableStateOf(0.dp) }
-
     Surface(
         modifier = modifier
             .onFocusChanged {
@@ -92,15 +90,12 @@ fun SeasonCard(
             }
 
             Box(
+                modifier = coverModifier.aspectRatio(0.765f),
                 contentAlignment = Alignment.BottomCenter
             ) {
                 AsyncImage(
-                    modifier = coverModifier
-                        .aspectRatio(0.765f)
-                        .onGloballyPositioned { coordinates ->
-                            coverRealWidth = with(localDensity) { coordinates.size.width.toDp() }
-                        },
-                    model = data.cover,
+                    modifier = Modifier.fillMaxSize(),
+                    model = data.cover.resizedImageUrl(ImageSize.SeasonCoverThumbnail),
                     contentDescription = null,
                     contentScale = ContentScale.FillBounds
                 )
@@ -109,16 +104,8 @@ fun SeasonCard(
                     Box(
                         modifier = Modifier
                             .height(48.dp)
-                            // 无法使用 fillMaxWidth 来确定宽度
-                            .width(coverRealWidth)
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(
-                                        Color.Transparent,
-                                        Color.Black.copy(alpha = 0.8f)
-                                    )
-                                )
-                            )
+                            .fillMaxWidth()
+                            .background(SeasonCardBottomGradient)
                     )
                     Text(
                         modifier = Modifier

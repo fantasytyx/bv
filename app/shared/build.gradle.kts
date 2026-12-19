@@ -91,6 +91,12 @@ java {
     }
 }
 
+composeCompiler {
+    stabilityConfigurationFiles.add(
+        rootProject.layout.projectDirectory.file("app/compose_compiler_config.conf")
+    )
+}
+
 dependencies {
     annotationProcessor(androidx.room.compiler)
     ksp(androidx.room.compiler)

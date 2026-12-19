@@ -34,11 +34,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
+import androidx.compose.material3.Text
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Tab
 import androidx.tv.material3.TabRow
 import androidx.tv.material3.TabRowScope
-import androidx.tv.material3.Text
 import dev.aaa1115910.biliapi.entity.pgc.PgcType
 import dev.aaa1115910.biliapi.entity.ugc.UgcTypeV2
 import dev.aaa1115910.bv.BVApp
@@ -139,11 +139,9 @@ fun TopNav(
 
     LaunchedEffect(selectedNav) {
         val nav = selectedNav.takeIf { it in items } ?: return@LaunchedEffect
-        delay(200)
+        delay(80)
         lastNotifiedNav = nav
         onSelectedChanged(nav)
-        // 别急着向下移动焦点，动画还没结束
-        delay(400)
         tabMoved = true
     }
 

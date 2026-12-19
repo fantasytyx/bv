@@ -54,6 +54,12 @@ java {
     }
 }
 
+composeCompiler {
+    stabilityConfigurationFiles.add(
+        rootProject.layout.projectDirectory.file("app/compose_compiler_config.conf")
+    )
+}
+
 dependencies {
     api(project(":utils"))
     api(project(":bili-api"))

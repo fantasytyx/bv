@@ -6,12 +6,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import dev.aaa1115910.bv.R
+import dev.aaa1115910.bv.tv.util.rememberCachedVectorBitmapPainter
 import dev.aaa1115910.bv.ui.theme.BVTheme
 
 @Composable
@@ -21,7 +21,7 @@ fun UpIcon(
 ) {
     Icon(
         modifier = modifier,
-        painter = painterResource(id = R.drawable.ic_up),
+        painter = rememberCachedVectorBitmapPainter(R.drawable.ic_up),
         contentDescription = null,
         tint = color
     )

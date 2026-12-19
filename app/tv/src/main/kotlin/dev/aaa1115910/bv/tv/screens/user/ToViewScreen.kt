@@ -80,10 +80,14 @@ fun ToViewScreen(
     val lazyGridState = rememberLazyGridState()
     var currentIndex by remember { mutableIntStateOf(0) }
     val showLargeTitle by remember { derivedStateOf { currentIndex < 4 } }
-    val titleFontSize by animateFloatAsState(
-        targetValue = if (showLargeTitle) 48f else 24f,
-        label = "title font size"
-    )
+    val titleFontSize = if (showPageTitle) {
+        animateFloatAsState(
+            targetValue = if (showLargeTitle) 48f else 24f,
+            label = "title font size"
+        ).value
+    } else {
+        24f
+    }
 
     var deleteMode by remember { mutableStateOf(false) }
     var showDeleteConfirmDialog by remember { mutableStateOf(false) }

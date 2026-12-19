@@ -126,7 +126,8 @@ fun PopularScreen(
         ) {
             itemsIndexed(
                 items = popularViewModel.popularVideoList,
-                key = { index, item -> "$index-av-${item.aid}" }
+                key = { index, item -> "$index-av-${item.aid}" },
+                contentType = { _, _ -> "video_card" }
             ) { index, item ->
                 SmallVideoCard(
                     data = remember(item.aid) {
@@ -149,7 +150,7 @@ fun PopularScreen(
             }
 
             if (popularViewModel.loading) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
+                item(span = { GridItemSpan(maxLineSpan) }, contentType = "loading") {
                     Box(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center

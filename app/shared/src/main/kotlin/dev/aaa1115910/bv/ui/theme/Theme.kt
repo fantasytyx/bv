@@ -29,6 +29,12 @@ import dev.aaa1115910.bv.entity.ThemeType
 import dev.aaa1115910.bv.util.Prefs
 import dev.aaa1115910.bv.util.collectAsStateLazily
 
+private val TvLightColorScheme = lightColorScheme()
+private val TvDarkColorScheme = darkColorScheme(border = Color.White)
+private val MobileLightColorScheme = androidx.compose.material3.lightColorScheme()
+private val MobileDarkColorScheme = androidx.compose.material3.darkColorScheme()
+private val DefaultMobileTypography = androidx.compose.material3.Typography()
+
 @Composable
 fun BVTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -42,29 +48,20 @@ fun BVTheme(
     val themeType = if (view.isInEditMode) ThemeType.Auto
     else Prefs.themeTypeFlow.collectAsStateLazily { Prefs.themeType }.value
 
-    val tvLightColorScheme = lightColorScheme()
-    val tvDarkColorScheme = darkColorScheme(
-        border = Color.White
-    )
-    val mobileLightColorScheme = androidx.compose.material3.lightColorScheme()
-    val mobileDarkColorScheme = androidx.compose.material3.darkColorScheme()
-
-    val colorSchemeTv = if (forceDark) tvDarkColorScheme else when (themeType) {
-        ThemeType.Auto -> if (darkTheme) tvDarkColorScheme else tvLightColorScheme
-        ThemeType.Dark -> tvDarkColorScheme
-        ThemeType.Light -> tvLightColorScheme
+    val colorSchemeTv = if (forceDark) TvDarkColorScheme else when (themeType) {
+        ThemeType.Auto -> if (darkTheme) TvDarkColorScheme else TvLightColorScheme
+        ThemeType.Dark -> TvDarkColorScheme
+        ThemeType.Light -> TvLightColorScheme
     }
-    val colorSchemeCommon = if (forceDark) mobileDarkColorScheme else when (themeType) {
-        ThemeType.Auto -> if (darkTheme) mobileDarkColorScheme else mobileLightColorScheme
-        ThemeType.Dark -> mobileDarkColorScheme
-        ThemeType.Light -> mobileLightColorScheme
+    val colorSchemeCommon = if (forceDark) MobileDarkColorScheme else when (themeType) {
+        ThemeType.Auto -> if (darkTheme) MobileDarkColorScheme else MobileLightColorScheme
+        ThemeType.Dark -> MobileDarkColorScheme
+        ThemeType.Light -> MobileLightColorScheme
     }
     val typographyTv =
         if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.M) android6AndBelowTypographyTv else tvTypography
     val typographyCommon =
-        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.M) android6AndBelowTypographyCommon else androidx.compose.material3.Typography()
-
-
+        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.M) android6AndBelowTypographyCommon else DefaultMobileTypography
 
     if (!view.isInEditMode) {
         SideEffect {
@@ -77,7 +74,7 @@ fun BVTheme(
     val density = if (view.isInEditMode)
         LocalDensity.current.density
     else
-        Prefs.densityFlow.collectAsState(context.resources.displayMetrics.widthPixels / 960f).value
+        Prefs.densityFlow.collectAsStateLazily { Prefs.density }.value
 
     val showFps by remember { mutableStateOf(if (!view.isInEditMode) Prefs.showFps else false) }
 

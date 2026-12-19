@@ -1,11 +1,13 @@
 package dev.aaa1115910.bv.tv.component.videocard
 
 import android.content.res.Configuration
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,36 +23,37 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Border
-import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.compose.material3.Text
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
-import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import coil.size.Precision
 import dev.aaa1115910.bv.R
 import dev.aaa1115910.bv.entity.carddata.VideoCardData
 import dev.aaa1115910.bv.tv.component.UpIcon
+import dev.aaa1115910.bv.tv.util.rememberCachedVectorBitmapPainter
 import dev.aaa1115910.bv.ui.theme.BVTheme
 import dev.aaa1115910.bv.util.ImageSize
 import dev.aaa1115910.bv.util.resizedImageUrl
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SmallVideoCard(
     modifier: Modifier = Modifier,
@@ -62,70 +65,64 @@ fun SmallVideoCard(
     initialFocus: Boolean = false,
     unfocusedBorderColor: Color? = null
 ) {
-    val focusedBackground = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.2f)
+    var isFocused by remember { mutableStateOf(false) }
+    val showFocused = isFocused || initialFocus
+    val cardShape = MaterialTheme.shapes.medium
+    val onBackground = MaterialTheme.colorScheme.onBackground
+    val interactionSource = remember { MutableInteractionSource() }
 
-    Surface(
+    // Lightweight focus container replacing tv.material3.Surface: avoids per-card
+    // nested rounded-rect RenderNode clips, transparent border strokes, and focus
+    // indication animations on unfocused grid items.
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .then(
-                if (initialFocus) {
-                    Modifier.background(focusedBackground, MaterialTheme.shapes.medium)
-                } else {
-                    Modifier
+                when {
+                    showFocused -> Modifier
+                        .background(onBackground.copy(alpha = 0.2f), cardShape)
+                        .border(2.dp, onBackground.copy(alpha = 0.7f), cardShape)
+                    unfocusedBorderColor != null -> Modifier
+                        .border(2.dp, unfocusedBorderColor, cardShape)
+                    else -> Modifier
                 }
             )
-            .onFocusChanged { if (it.isFocused) onFocus() },
-        onClick = onClick,
-        onLongClick = onLongClick,
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color.Transparent,
-            focusedContainerColor = focusedBackground,
-            pressedContainerColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.2f)
-        ),
-        shape = ClickableSurfaceDefaults.shape(shape = MaterialTheme.shapes.medium),
-        scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1f),
-        border = ClickableSurfaceDefaults.border(
-            border = Border(
-                border = BorderStroke(
-                    width = 2.dp,
-                    color = unfocusedBorderColor ?: Color.Transparent
-                ),
-                shape = MaterialTheme.shapes.medium
-            ),
-            focusedBorder = Border(
-                border = BorderStroke(
-                    width = 2.dp,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
-                ),
-                shape = MaterialTheme.shapes.medium
+            .onFocusChanged {
+                val focused = it.isFocused
+                if (isFocused != focused) isFocused = focused
+                if (focused) onFocus()
+            }
+            .combinedClickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+                onLongClick = onLongClick
             )
-        )
+            .padding(top = 3.dp, start = 3.dp, end = 3.dp),
     ) {
-        Column(
+        CardCover(
+            modifier = Modifier
+                .graphicsLayer {
+                    shape = cardShape
+                    clip = true
+                }
+                .background(CardCoverPlaceholderColor),
+            cover = data.cover,
+            play = data.playString,
+            danmaku = data.danmakuString,
+            time = data.timeString,
+            badges = data.coverBadges
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        CardInfo(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 3.dp, start = 3.dp, end = 3.dp),
-        ) {
-            CardCover(
-                modifier = Modifier
-                    .clip(MaterialTheme.shapes.medium),
-                cover = data.cover,
-                play = data.playString,
-                danmaku = data.danmakuString,
-                time = data.timeString,
-                badges = data.coverBadges
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            CardInfo(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(79.dp)
-                    .padding(horizontal = 1.dp),
-                title = data.title,
-                upName = data.upName,
-                pubTime = data.pubTime
-            )
-        }
+                .height(79.dp)
+                .padding(horizontal = 1.dp),
+            title = data.title,
+            upName = data.upName,
+            pubTime = data.pubTime
+        )
     }
 }
 
@@ -144,7 +141,7 @@ private fun CoverBottomInfo(
     ) {
         if (play.isNotBlank()) {
             Icon(
-                painter = painterResource(id = R.drawable.ic_play_count),
+                painter = rememberCachedVectorBitmapPainter(R.drawable.ic_play_count),
                 contentDescription = null,
                 tint = Color.White
             )
@@ -159,7 +156,7 @@ private fun CoverBottomInfo(
         if (danmaku.isNotBlank()) {
             if (play.isNotBlank()) Spacer(Modifier.width(8.dp))
             Icon(
-                painter = painterResource(id = R.drawable.ic_danmaku_count),
+                painter = rememberCachedVectorBitmapPainter(R.drawable.ic_danmaku_count),
                 contentDescription = null,
                 tint = Color.White
             )
@@ -181,6 +178,9 @@ private fun CoverBottomInfo(
     }
 }
 
+private val CardCoverBottomScrim = Color.Black.copy(alpha = 0.56f)
+private val CardCoverPlaceholderColor = Color(0xFF1F1F1F)
+
 @Composable
 fun CardCover(
     modifier: Modifier = Modifier,
@@ -188,24 +188,23 @@ fun CardCover(
     play: String,
     danmaku: String,
     time: String,
-    badges: List<String> = emptyList()
+    badges: List<String> = emptyList(),
+    showInfo: Boolean = true
 ) {
     val context = LocalContext.current
     val imageModel = remember(cover) {
         ImageRequest.Builder(context)
             .data(cover.resizedImageUrl(ImageSize.SmallVideoCardCover))
-            // AsyncImage 使用测量后的卡片尺寸作为解码尺寸。
+            // Use the card's measured bounds for downsampling without exact scaling overhead.
             .precision(Precision.INEXACT)
             .crossfade(false)
             .build()
     }
 
-    BoxWithConstraints(
+    Box(
         modifier = modifier,
         contentAlignment = Alignment.BottomCenter
     ) {
-        val showInfo = maxWidth > 160.dp
-
         AsyncImage(
             modifier = Modifier
                 .fillMaxWidth()
@@ -263,23 +262,12 @@ fun CardCover(
                 }
             }
         }
-        // 只有需要显示时才创建阴影和信息组件
         if (showInfo) {
-            Box(
+            CoverBottomInfo(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                Color.Black.copy(alpha = 0.8f)
-                            )
-                        )
-                    )
-            )
-
-            CoverBottomInfo(
+                    .height(34.dp)
+                    .background(CardCoverBottomScrim),
                 play = play,
                 danmaku = danmaku,
                 time = time
@@ -295,11 +283,13 @@ private fun CardInfo(
     upName: String,
     pubTime: String?
 ) {
+    val baseTitleStyle = MaterialTheme.typography.titleMedium
+    val titleStyle = remember(baseTitleStyle) { baseTitleStyle.copy(fontSize = 15.sp) }
     Column(modifier = modifier) {
         Text(
             modifier = Modifier,
             text = title,
-            style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp),
+            style = titleStyle,
             maxLines = 2,
             minLines = 2,
             overflow = TextOverflow.Ellipsis,

@@ -29,8 +29,11 @@ fun BottomSubtitle(
     modifier: Modifier = Modifier
 ) {
     val videoPlayerConfigData = LocalVideoPlayerConfigData.current
-    val videoPlayerSeekState = LocalVideoPlayerSeekState.current
     val subtitleData = videoPlayerConfigData.currentSubtitleData
+    // Skip subscribing to 5 Hz seek position updates when no subtitles are loaded.
+    if (subtitleData.isEmpty()) return
+
+    val videoPlayerSeekState = LocalVideoPlayerSeekState.current
     val time = videoPlayerSeekState.position
 
     var currentText by remember { mutableStateOf("") }

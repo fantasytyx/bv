@@ -67,15 +67,6 @@ import org.koin.androidx.compose.koinViewModel
 fun HomeContent(
     modifier: Modifier = Modifier,
     navFocusRequester: FocusRequester,
-    recommendViewModel: RecommendViewModel = koinViewModel(),
-    popularViewModel: PopularViewModel = koinViewModel(),
-    dynamicViewModel: DynamicViewModel = koinViewModel(),
-    favouriteViewModel: FavoriteViewModel = koinViewModel(),
-    followingSeasonViewModel: FollowingSeasonViewModel = koinViewModel(),
-    followingDramaViewModel: FollowingDramaViewModel = koinViewModel(),
-    historyViewModel: HistoryViewModel = koinViewModel(),
-    toViewViewModel: ToViewViewModel = koinViewModel(),
-    otherFavoriteViewModel: OtherFavoriteViewModel = koinViewModel(),
     userViewModel: UserViewModel = koinViewModel()
 ) {
     val scope = rememberCoroutineScope()
@@ -86,35 +77,26 @@ fun HomeContent(
     val popularState = rememberLazyGridState()
     val dynamicState = rememberLazyGridState()
     val dynamicAllState = rememberLazyStaggeredGridState()
-    val favoriteState = rememberLazyGridState()
-    val followingSeasonState = rememberLazyGridState()
-    val followingDramaState = rememberLazyGridState()
-    val historyState = rememberLazyGridState()
-    val toViewState = rememberLazyGridState()
-    // 「其它收藏」页内的三个网格：图文 / 合集收藏夹 / 展开后的内容
+    // Three grids inside OtherFavorite: articles / folders / expanded folder items
     val otherFavoriteArticleState = rememberLazyGridState()
     val otherFavoriteFolderState = rememberLazyGridState()
     val otherFavoriteContentState = rememberLazyGridState()
-    
+
     var focusOnContent by remember { mutableStateOf(false) }
     var topNavHasFocus by remember { mutableStateOf(false) }
-    
-    // 用于管理延迟加载的Job
+
     var loadJob by remember { mutableStateOf<Job?>(null) }
 
-    // 根据设置获取过滤和排序后的导航项列表
     val homeNavItems by homeNavItemsFlow.collectAsState(
         initial = remember { parseHomeNavItemsOrder(Prefs.homeNavItemsOrder) }
     )
 
-    // 处理空列表情况：如果所有导航项都被隐藏，强制显示推荐
     val effectiveNavItems = if (homeNavItems.isEmpty()) {
         listOf(HomeTopNavItem.Recommend)
     } else {
         homeNavItems
     }
 
-    // 从全局状态获取上次选择的标签位置，如果没有则默认为Recommend
     var selectedTab by remember {
         mutableStateOf(
             currentSelectedTabs[DrawerItem.Home]
@@ -123,96 +105,57 @@ fun HomeContent(
         )
     }
 
-    fun initData () {
-        scope.launch {
+    // Resolve only the active tab's ViewModel instead of eagerly creating all 10 on cold start.
+    val recommendViewModel: RecommendViewModel? =
+        if (selectedTab == HomeTopNavItem.Recommend) koinViewModel() else null
+    val popularViewModel: PopularViewModel? =
+        if (selectedTab == HomeTopNavItem.Popular) koinViewModel() else null
+    val dynamicViewModel: DynamicViewModel? =
+        if (selectedTab == HomeTopNavItem.Dynamics) koinViewModel() else null
+    val favouriteViewModel: FavoriteViewModel? =
+        if (selectedTab == HomeTopNavItem.Favorite) koinViewModel() else null
+    val followingSeasonViewModel: FollowingSeasonViewModel? =
+        if (selectedTab == HomeTopNavItem.FollowingSeason) koinViewModel() else null
+    val followingDramaViewModel: FollowingDramaViewModel? =
+        if (selectedTab == HomeTopNavItem.FollowingDrama) koinViewModel() else null
+    val historyViewModel: HistoryViewModel? =
+        if (selectedTab == HomeTopNavItem.History) koinViewModel() else null
+    val toViewViewModel: ToViewViewModel? =
+        if (selectedTab == HomeTopNavItem.ToView) koinViewModel() else null
+    val otherFavoriteViewModel: OtherFavoriteViewModel? =
+        if (selectedTab == HomeTopNavItem.OtherFavorite) koinViewModel() else null
+
+    fun initData() {
+        scope.launch(Dispatchers.IO) {
             when (selectedTab) {
                 HomeTopNavItem.Recommend -> {
-                    if (recommendViewModel.recommendVideoList.isEmpty()) {
-                        recommendViewModel.loadMore()
-                    }
+                    val vm = recommendViewModel ?: return@launch
+                    if (vm.recommendVideoList.isEmpty()) vm.loadMore()
                 }
-
                 HomeTopNavItem.Popular -> {
-                    if (popularViewModel.popularVideoList.isEmpty()) {
-                        popularViewModel.loadMore()
-                    }
+                    val vm = popularViewModel ?: return@launch
+                    if (vm.popularVideoList.isEmpty()) vm.loadMore()
                 }
-
                 HomeTopNavItem.Dynamics -> {
-                    if (dynamicViewModel.feed.videos.isEmpty()) {
-                        dynamicViewModel.loadMoreVideos()
-                    }
+                    val vm = dynamicViewModel ?: return@launch
+                    if (vm.feed.videos.isEmpty()) vm.loadMoreVideos()
                 }
-
-                HomeTopNavItem.Favorite -> {
-//                    if (favouriteViewModel.favorites.isEmpty() && userViewModel.isLogin) {
-//                        favouriteViewModel.updateFoldersInfo()
-//                    }
-                }
-
-                HomeTopNavItem.FollowingSeason -> {
-//                    if (followingSeasonViewModel.followingSeasons.isEmpty() && userViewModel.isLogin) {
-//                        followingSeasonViewModel.loadMore()
-//                    }
-                }
-
-                HomeTopNavItem.FollowingDrama -> {
-//                    if (followingDramaViewModel.followingSeasons.isEmpty() && userViewModel.isLogin) {
-//                        followingDramaViewModel.loadMore()
-//                    }
-                }
-
-                HomeTopNavItem.History -> {
-//                    if (historyViewModel.histories.isEmpty() && userViewModel.isLogin) {
-//                        historyViewModel.update()
-//                    }
-                }
-
-                HomeTopNavItem.ToView -> {
-//                    if (toViewViewModel.histories.isEmpty() && userViewModel.isLogin) {
-//                        toViewViewModel.update()
-//                    }
-                }
-
                 HomeTopNavItem.OtherFavorite -> {
                     if (userViewModel.isLogin) {
-                        otherFavoriteViewModel.loadIfEmpty()
+                        otherFavoriteViewModel?.loadIfEmpty()
                     }
                 }
+                else -> {}
             }
         }
     }
 
-    // 当选中标签变化时，保存到全局状态并处理延迟加载
     LaunchedEffect(selectedTab) {
         currentSelectedTabs[DrawerItem.Home] = selectedTab.ordinal
-        
-        // 取消之前的延迟加载
         loadJob?.cancel()
-        
-        // 开始新的延迟加载
         loadJob = scope.launch(Dispatchers.IO) {
-            delay(300L)
+            delay(150L)
             initData()
-        }
-    }
-    val currentListOnTop by remember {
-        derivedStateOf {
-            with(
-                when (selectedTab) {
-                    HomeTopNavItem.Recommend -> recommendState
-                    HomeTopNavItem.Popular -> popularState
-                    HomeTopNavItem.Dynamics -> dynamicState
-                    HomeTopNavItem.Favorite -> favoriteState
-                    HomeTopNavItem.FollowingSeason -> followingSeasonState
-                    HomeTopNavItem.FollowingDrama -> followingDramaState
-                    HomeTopNavItem.History -> historyState
-                    HomeTopNavItem.ToView -> toViewState
-                    HomeTopNavItem.OtherFavorite -> otherFavoriteArticleState
-                }
-            ) {
-                firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset == 0
-            }
         }
     }
 
@@ -258,62 +201,64 @@ fun HomeContent(
                     
                     when (nav) {
                         HomeTopNavItem.Recommend -> {
+                            val vm = recommendViewModel ?: return@TopNav
                             logger.fInfo { "clear recommend data" }
-                            recommendViewModel.clearData()
+                            vm.clearData()
                             logger.fInfo { "reload recommend data" }
-                            scope.launch(Dispatchers.IO) { recommendViewModel.loadMore() }
+                            scope.launch(Dispatchers.IO) { vm.loadMore() }
                         }
 
                         HomeTopNavItem.Popular -> {
+                            val vm = popularViewModel ?: return@TopNav
                             logger.fInfo { "clear popular data" }
-                            popularViewModel.clearData()
+                            vm.clearData()
                             logger.fInfo { "reload popular data" }
-                            scope.launch(Dispatchers.IO) { popularViewModel.loadMore() }
+                            scope.launch(Dispatchers.IO) { vm.loadMore() }
                         }
 
                         HomeTopNavItem.Dynamics -> {
                             logger.fInfo { "refresh dynamic data" }
-                            dynamicViewModel.refresh()
+                            dynamicViewModel?.refresh()
                         }
 
                         HomeTopNavItem.Favorite -> {
                             if (userViewModel.isLogin) {
-                                favouriteViewModel.clearData()
-                                favouriteViewModel.updateFoldersInfo()
+                                favouriteViewModel?.clearData()
+                                favouriteViewModel?.updateFoldersInfo()
                             }
                         }
 
                         HomeTopNavItem.FollowingSeason -> {
                             if (userViewModel.isLogin) {
-                                followingSeasonViewModel.clearData()
-                                followingSeasonViewModel.loadMore()
+                                followingSeasonViewModel?.clearData()
+                                followingSeasonViewModel?.loadMore()
                             }
                         }
 
                         HomeTopNavItem.FollowingDrama -> {
                             if (userViewModel.isLogin) {
-                                followingDramaViewModel.clearData()
-                                followingDramaViewModel.loadMore()
+                                followingDramaViewModel?.clearData()
+                                followingDramaViewModel?.loadMore()
                             }
                         }
 
                         HomeTopNavItem.History -> {
                             if (userViewModel.isLogin) {
-                                historyViewModel.clearData()
-                                historyViewModel.update()
+                                historyViewModel?.clearData()
+                                historyViewModel?.update()
                             }
                         }
 
                         HomeTopNavItem.ToView -> {
                             if (userViewModel.isLogin) {
-                                toViewViewModel.clearData()
-                                toViewViewModel.update()
+                                toViewViewModel?.clearData()
+                                toViewViewModel?.update()
                             }
                         }
 
                         HomeTopNavItem.OtherFavorite -> {
                             if (userViewModel.isLogin) {
-                                otherFavoriteViewModel.refresh()
+                                otherFavoriteViewModel?.refresh()
                             }
                         }
                     }
@@ -331,91 +276,72 @@ fun HomeContent(
                 .fillMaxSize()
                 .onFocusChanged { focusOnContent = it.hasFocus }
         ) {
-            AnimatedContent(
-                targetState = selectedTab,
-                label = "home animated content",
-                transitionSpec = {
-                    val coefficient = 10
-                    val initialIndex = effectiveNavItems.indexOf(initialState)
-                        .takeIf { it >= 0 } ?: initialState.ordinal
-                    val targetIndex = effectiveNavItems.indexOf(targetState)
-                        .takeIf { it >= 0 } ?: targetState.ordinal
-                    if (targetIndex < initialIndex) {
-                        fadeIn() + slideInHorizontally { -it / coefficient } togetherWith
-                                fadeOut() + slideOutHorizontally { it / coefficient }
+            when (selectedTab) {
+                HomeTopNavItem.Recommend -> RecommendScreen(lazyGridState = recommendState)
+                HomeTopNavItem.Popular -> PopularScreen(lazyGridState = popularState)
+                HomeTopNavItem.Dynamics -> {
+                    if (userViewModel.isLogin) {
+                        DynamicsScreen(lazyGridState = dynamicState, allState = dynamicAllState)
                     } else {
-                        fadeIn() + slideInHorizontally { it / coefficient } togetherWith
-                                fadeOut() + slideOutHorizontally { -it / coefficient }
+                        LoginRequiredScreen()
                     }
                 }
-            ) { screen ->
-                when (screen) {
-                    HomeTopNavItem.Recommend -> RecommendScreen(lazyGridState = recommendState)
-                    HomeTopNavItem.Popular -> PopularScreen(lazyGridState = popularState)
-                    HomeTopNavItem.Dynamics -> {
-                        if (userViewModel.isLogin) {
-                            DynamicsScreen(lazyGridState = dynamicState, allState = dynamicAllState)
-                        } else {
-                            LoginRequiredScreen()
-                        }
+                HomeTopNavItem.Favorite -> {
+                    if (userViewModel.isLogin) {
+                        FavoriteScreen(showPageTitle = false)
+                    } else {
+                        LoginRequiredScreen()
                     }
-                    HomeTopNavItem.Favorite -> {
-                        if (userViewModel.isLogin) {
-                            FavoriteScreen(showPageTitle = false)
-                        } else {
-                            LoginRequiredScreen()
-                        }
+                }
+                HomeTopNavItem.FollowingSeason -> {
+                    if (userViewModel.isLogin) {
+                        FollowingSeasonScreen(
+                            showPageTitle = false,
+                            topTabFocusRequester = navFocusRequester
+                        )
+                    } else {
+                        LoginRequiredScreen()
                     }
-                    HomeTopNavItem.FollowingSeason -> {
-                        if (userViewModel.isLogin) {
-                            FollowingSeasonScreen(
-                                showPageTitle = false,
-                                topTabFocusRequester = navFocusRequester
-                            )
-                        } else {
-                            LoginRequiredScreen()
-                        }
+                }
+                HomeTopNavItem.FollowingDrama -> {
+                    if (userViewModel.isLogin) {
+                        FollowingDramaScreen(
+                            showPageTitle = false,
+                            topTabFocusRequester = navFocusRequester
+                        )
+                    } else {
+                        LoginRequiredScreen()
                     }
-                    HomeTopNavItem.FollowingDrama -> {
-                        if (userViewModel.isLogin) {
-                            FollowingDramaScreen(
-                                showPageTitle = false,
-                                topTabFocusRequester = navFocusRequester
-                            )
-                        } else {
-                            LoginRequiredScreen()
-                        }
+                }
+                HomeTopNavItem.History -> {
+                    if (userViewModel.isLogin) {
+                        HistoryScreen(
+                            showPageTitle = false,
+                            topTabFocusRequester = navFocusRequester
+                        )
+                    } else {
+                        LoginRequiredScreen()
                     }
-                    HomeTopNavItem.History -> {
-                        if (userViewModel.isLogin) {
-                            HistoryScreen(
-                                showPageTitle = false,
-                                topTabFocusRequester = navFocusRequester
-                            )
-                        } else {
-                            LoginRequiredScreen()
-                        }
+                }
+                HomeTopNavItem.ToView -> {
+                    if (userViewModel.isLogin) {
+                        ToViewScreen(
+                            showPageTitle = false,
+                            topTabFocusRequester = navFocusRequester
+                        )
+                    } else {
+                        LoginRequiredScreen()
                     }
-                    HomeTopNavItem.ToView -> {
-                        if (userViewModel.isLogin) {
-                            ToViewScreen(
-                                showPageTitle = false,
-                                topTabFocusRequester = navFocusRequester
-                            )
-                        } else {
-                            LoginRequiredScreen()
-                        }
-                    }
-                    HomeTopNavItem.OtherFavorite -> {
-                        if (userViewModel.isLogin) {
-                            OtherFavoriteScreen(
-                                articleGridState = otherFavoriteArticleState,
-                                folderGridState = otherFavoriteFolderState,
-                                contentGridState = otherFavoriteContentState
-                            )
-                        } else {
-                            LoginRequiredScreen()
-                        }
+                }
+                HomeTopNavItem.OtherFavorite -> {
+                    if (userViewModel.isLogin) {
+                        OtherFavoriteScreen(
+                            articleGridState = otherFavoriteArticleState,
+                            folderGridState = otherFavoriteFolderState,
+                            contentGridState = otherFavoriteContentState
+                        )
+                    } else {
+                        LoginRequiredScreen()
                     }
                 }
             }

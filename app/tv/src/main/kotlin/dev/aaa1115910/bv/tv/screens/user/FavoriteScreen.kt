@@ -95,10 +95,14 @@ fun FavoriteScreen(
     val navSwitchMode by Prefs.navSwitchModeFlow.collectAsStateLazily { Prefs.navSwitchMode }
     var currentIndex by remember { mutableIntStateOf(0) }
     val showLargeTitle by remember { derivedStateOf { currentIndex < 4 } }
-    val titleFontSize by animateFloatAsState(
-        targetValue = if (showLargeTitle) 48f else 24f,
-        label = "title font size"
-    )
+    val titleFontSize = if (showPageTitle) {
+        animateFloatAsState(
+            targetValue = if (showLargeTitle) 48f else 24f,
+            label = "title font size"
+        ).value
+    } else {
+        24f
+    }
     val focusRequester = remember { FocusRequester() }
     val defaultFocusRequester = remember { FocusRequester() }
     var focusOnTabs by remember { mutableStateOf(true) }

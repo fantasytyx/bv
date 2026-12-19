@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.lifecycle.ViewModel
 import dev.aaa1115910.biliapi.entity.home.RecommendPage
 import dev.aaa1115910.biliapi.entity.ugc.UgcItem
@@ -54,23 +55,33 @@ class RecommendViewModel(
     private suspend fun loadData(
         beforeAppendData: () -> Unit
     ) {
-        loading = true
+        withContext(Dispatchers.Main) { loading = true }
         logger.fInfo { "Load more recommend videos" }
         runCatching {
-            val recommendData = recommendVideoRepository.getRecommendVideos(
-                page = nextPage,
-                preferApiType = Prefs.apiType
-            )
+            val recommendData = withContext(Dispatchers.IO) {
+                recommendVideoRepository.getRecommendVideos(
+                    page = nextPage,
+                    preferApiType = Prefs.apiType
+                )
+            }
             beforeAppendData()
             nextPage = recommendData.nextPage
-            recommendVideoList.addAllWithMainContext(recommendData.items)
+            withContext(Dispatchers.Main) {
+                Snapshot.withMutableSnapshot {
+                    if (recommendData.items.isNotEmpty()) {
+                        recommendVideoList.addAll(recommendData.items)
+                    }
+                    loading = false
+                }
+            }
+            return
         }.onFailure {
             logger.fError { "Load recommend video list failed: ${it.stackTraceToString()}" }
             withContext(Dispatchers.Main) {
+                loading = false
                 "加载推荐视频失败: ${it.localizedMessage}".toast(BVApp.context)
             }
         }
-        loading = false
     }
 
     fun clearData() {
