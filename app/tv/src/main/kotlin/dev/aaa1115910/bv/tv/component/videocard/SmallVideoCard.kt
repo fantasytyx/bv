@@ -1,11 +1,18 @@
 package dev.aaa1115910.bv.tv.component.videocard
 
 import android.content.res.Configuration
-import androidx.compose.foundation.BorderStroke
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.text.TextUtils
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,37 +27,52 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Border
-import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
-import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import coil.size.Precision
 import dev.aaa1115910.bv.R
 import dev.aaa1115910.bv.entity.carddata.VideoCardData
-import dev.aaa1115910.bv.tv.component.UpIcon
+import dev.aaa1115910.bv.tv.util.getRoundedCornerMaskBitmaps
+import dev.aaa1115910.bv.tv.util.rememberCachedTintedVectorBitmap
 import dev.aaa1115910.bv.ui.theme.BVTheme
 import dev.aaa1115910.bv.util.ImageSize
 import dev.aaa1115910.bv.util.resizedImageUrl
+import kotlin.math.roundToInt
 
+private val CardCoverBottomScrim = Color.Black.copy(alpha = 0.56f)
+private val CardCoverPlaceholderColor = Color(0xFF1F1F1F)
+private val CardCoverCornerRadius = 10.dp
+private val CardCoverShape = RoundedCornerShape(CardCoverCornerRadius)
+private val MediumTypeface: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SmallVideoCard(
     modifier: Modifier = Modifier,
@@ -62,121 +84,67 @@ fun SmallVideoCard(
     initialFocus: Boolean = false,
     unfocusedBorderColor: Color? = null
 ) {
-    val focusedBackground = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.2f)
+    var isFocused by remember { mutableStateOf(false) }
+    val showFocused = isFocused || initialFocus
+    val cardShape = MaterialTheme.shapes.medium
+    val onBackground = MaterialTheme.colorScheme.onBackground
+    // Match Scaffold's opaque background so unfocused card covers round cleanly with zero GPU clipRRect.
+    val unfocusedMaskColor = androidx.compose.material3.MaterialTheme.colorScheme.background
+    val interactionSource = remember { MutableInteractionSource() }
 
-    Surface(
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .then(
-                if (initialFocus) {
-                    Modifier.background(focusedBackground, MaterialTheme.shapes.medium)
-                } else {
-                    Modifier
+                when {
+                    showFocused -> Modifier
+                        .background(onBackground.copy(alpha = 0.2f), cardShape)
+                        .border(2.dp, onBackground.copy(alpha = 0.7f), cardShape)
+                    unfocusedBorderColor != null -> Modifier
+                        .border(2.dp, unfocusedBorderColor, cardShape)
+                    else -> Modifier
                 }
             )
-            .onFocusChanged { if (it.isFocused) onFocus() },
-        onClick = onClick,
-        onLongClick = onLongClick,
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color.Transparent,
-            focusedContainerColor = focusedBackground,
-            pressedContainerColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.2f)
-        ),
-        shape = ClickableSurfaceDefaults.shape(shape = MaterialTheme.shapes.medium),
-        scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1f),
-        border = ClickableSurfaceDefaults.border(
-            border = Border(
-                border = BorderStroke(
-                    width = 2.dp,
-                    color = unfocusedBorderColor ?: Color.Transparent
-                ),
-                shape = MaterialTheme.shapes.medium
-            ),
-            focusedBorder = Border(
-                border = BorderStroke(
-                    width = 2.dp,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
-                ),
-                shape = MaterialTheme.shapes.medium
+            .onFocusChanged {
+                val focused = it.isFocused
+                if (isFocused != focused) isFocused = focused
+                if (focused) onFocus()
+            }
+            .combinedClickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+                onLongClick = onLongClick
             )
-        )
+            .padding(top = 3.dp, start = 3.dp, end = 3.dp),
     ) {
-        Column(
+        CardCover(
+            modifier = if (showFocused) {
+                Modifier
+                    .graphicsLayer {
+                        shape = CardCoverShape
+                        clip = true
+                    }
+                    .background(CardCoverPlaceholderColor)
+            } else {
+                Modifier.background(CardCoverPlaceholderColor)
+            },
+            cover = data.cover,
+            play = data.playString,
+            danmaku = data.danmakuString,
+            time = data.timeString,
+            badges = data.coverBadges,
+            cornerMaskColor = if (showFocused) null else unfocusedMaskColor
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        CardInfo(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 3.dp, start = 3.dp, end = 3.dp),
-        ) {
-            CardCover(
-                modifier = Modifier
-                    .clip(MaterialTheme.shapes.medium),
-                cover = data.cover,
-                play = data.playString,
-                danmaku = data.danmakuString,
-                time = data.timeString,
-                badges = data.coverBadges
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            CardInfo(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(79.dp)
-                    .padding(horizontal = 1.dp),
-                title = data.title,
-                upName = data.upName,
-                pubTime = data.pubTime
-            )
-        }
-    }
-}
-
-@Composable
-private fun CoverBottomInfo(
-    modifier: Modifier = Modifier,
-    play: String,
-    danmaku: String,
-    time: String
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(10.dp, 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (play.isNotBlank()) {
-            Icon(
-                painter = painterResource(id = R.drawable.ic_play_count),
-                contentDescription = null,
-                tint = Color.White
-            )
-            Spacer(Modifier.width(2.dp))
-            Text(
-                text = play,
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White
-            )
-        }
-
-        if (danmaku.isNotBlank()) {
-            if (play.isNotBlank()) Spacer(Modifier.width(8.dp))
-            Icon(
-                painter = painterResource(id = R.drawable.ic_danmaku_count),
-                contentDescription = null,
-                tint = Color.White
-            )
-            Spacer(Modifier.width(2.dp))
-            Text(
-                text = danmaku,
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White
-            )
-        }
-
-        Spacer(Modifier.weight(1f))
-        Text(
-            text = time,
-            style = MaterialTheme.typography.bodySmall,
-            color = Color.White,
-            maxLines = 1
+                .height(79.dp)
+                .padding(horizontal = 1.dp),
+            title = data.title,
+            upName = data.upName,
+            pubTime = data.pubTime
         )
     }
 }
@@ -188,33 +156,118 @@ fun CardCover(
     play: String,
     danmaku: String,
     time: String,
-    badges: List<String> = emptyList()
+    badges: List<String> = emptyList(),
+    showInfo: Boolean = true,
+    cornerMaskColor: Color? = null
 ) {
     val context = LocalContext.current
+    val density = LocalDensity.current
     val imageModel = remember(cover) {
         ImageRequest.Builder(context)
             .data(cover.resizedImageUrl(ImageSize.SmallVideoCardCover))
-            // AsyncImage 使用测量后的卡片尺寸作为解码尺寸。
+            // Keep zero-copy HardwareBitmap (no software RoundedCornersTransformation).
             .precision(Precision.INEXACT)
             .crossfade(false)
             .build()
     }
 
-    BoxWithConstraints(
-        modifier = modifier,
-        contentAlignment = Alignment.BottomCenter
-    ) {
-        val showInfo = maxWidth > 160.dp
+    val playIcon = if (showInfo && play.isNotBlank()) {
+        rememberCachedTintedVectorBitmap(R.drawable.ic_play_count, android.graphics.Color.WHITE)
+    } else null
+    val danmakuIcon = if (showInfo && danmaku.isNotBlank()) {
+        rememberCachedTintedVectorBitmap(R.drawable.ic_danmaku_count, android.graphics.Color.WHITE)
+    } else null
 
+    val coverTextPaint = remember(density) {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            textSize = with(density) { 12.sp.toPx() }
+            typeface = Typeface.DEFAULT
+        }
+    }
+    val cornerRadiusPx = remember(density) { with(density) { CardCoverCornerRadius.toPx().roundToInt() } }
+    val cornerMasks = remember(cornerRadiusPx, cornerMaskColor) {
+        cornerMaskColor?.let { getRoundedCornerMaskBitmaps(cornerRadiusPx, it.toArgb()) }
+    }
+
+    val coverDrawModifier = Modifier.drawWithContent {
+        drawContent()
+        if (showInfo) {
+            val scrimHeight = 34.dp.toPx()
+            val scrimTop = size.height - scrimHeight
+            drawRect(
+                color = CardCoverBottomScrim,
+                topLeft = Offset(0f, scrimTop),
+                size = Size(size.width, scrimHeight)
+            )
+            val hPad = 10.dp.toPx()
+            val iconGap = 2.dp.toPx()
+            val groupGap = 8.dp.toPx()
+            val centerY = scrimTop + scrimHeight * 0.5f
+            val fm = coverTextPaint.fontMetrics
+            val baselineY = centerY - (fm.ascent + fm.descent) * 0.5f
+
+            drawIntoCanvas { canvas ->
+                val nc = canvas.nativeCanvas
+                var x = hPad
+                if (play.isNotBlank()) {
+                    playIcon?.let { bmp ->
+                        nc.drawBitmap(bmp, x, centerY - bmp.height * 0.5f, null)
+                        x += bmp.width + iconGap
+                    }
+                    nc.drawText(play, x, baselineY, coverTextPaint)
+                    x += coverTextPaint.measureText(play)
+                }
+                if (danmaku.isNotBlank()) {
+                    if (play.isNotBlank()) x += groupGap
+                    danmakuIcon?.let { bmp ->
+                        nc.drawBitmap(bmp, x, centerY - bmp.height * 0.5f, null)
+                        x += bmp.width + iconGap
+                    }
+                    nc.drawText(danmaku, x, baselineY, coverTextPaint)
+                }
+                if (time.isNotBlank()) {
+                    val timeWidth = coverTextPaint.measureText(time)
+                    nc.drawText(time, size.width - hPad - timeWidth, baselineY, coverTextPaint)
+                }
+            }
+        }
+        if (cornerMasks != null) {
+            val r = cornerMasks[0].width.toFloat()
+            drawIntoCanvas { canvas ->
+                val nc = canvas.nativeCanvas
+                nc.drawBitmap(cornerMasks[0], 0f, 0f, null)
+                nc.drawBitmap(cornerMasks[1], size.width - r, 0f, null)
+                nc.drawBitmap(cornerMasks[2], 0f, size.height - r, null)
+                nc.drawBitmap(cornerMasks[3], size.width - r, size.height - r, null)
+            }
+        }
+    }
+
+    if (badges.isEmpty()) {
         AsyncImage(
-            modifier = Modifier
+            modifier = modifier
                 .fillMaxWidth()
-                .aspectRatio(1.6f),
+                .aspectRatio(1.6f)
+                .then(coverDrawModifier),
             model = imageModel,
             contentDescription = null,
             contentScale = ContentScale.Crop
         )
-        if (badges.isNotEmpty()) {
+    } else {
+        Box(
+            modifier = modifier,
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            AsyncImage(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1.6f)
+                    .then(coverDrawModifier),
+                model = imageModel,
+                contentDescription = null,
+                contentScale = ContentScale.Crop
+            )
             Column(
                 modifier = Modifier
                     .padding(5.dp)
@@ -263,29 +316,18 @@ fun CardCover(
                 }
             }
         }
-        // 只有需要显示时才创建阴影和信息组件
-        if (showInfo) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                Color.Black.copy(alpha = 0.8f)
-                            )
-                        )
-                    )
-            )
-
-            CoverBottomInfo(
-                play = play,
-                danmaku = danmaku,
-                time = time
-            )
-        }
     }
+}
+
+private class CardInfoDrawCache {
+    var widthPx: Int = -1
+    var title: String = ""
+    var upName: String = ""
+    var pubTime: String? = null
+    var colorArgb: Int = 0
+    var titleLayout: StaticLayout? = null
+    var ellipsizedUpName: CharSequence = ""
+    var pubTimeWidth: Float = 0f
 }
 
 @Composable
@@ -295,45 +337,98 @@ private fun CardInfo(
     upName: String,
     pubTime: String?
 ) {
-    Column(modifier = modifier) {
-        Text(
-            modifier = Modifier,
-            text = title,
-            style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp),
-            maxLines = 2,
-            minLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(24.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            if (upName.isNotEmpty()) {
-                UpIcon()
-                Text(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 2.dp),
-                    text = upName,
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            pubTime?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.labelSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Visible
-                )
-            }
+    val density = LocalDensity.current
+    val textColorArgb = MaterialTheme.colorScheme.onSurface.toArgb()
+    val upIcon = if (upName.isNotEmpty()) {
+        rememberCachedTintedVectorBitmap(R.drawable.ic_up, textColorArgb)
+    } else null
+
+    val titlePaint = remember(density, textColorArgb) {
+        TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = textColorArgb
+            textSize = with(density) { 15.sp.toPx() }
+            typeface = MediumTypeface
         }
     }
+    val upNamePaint = remember(density, textColorArgb) {
+        TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = textColorArgb
+            textSize = with(density) { 12.sp.toPx() }
+            typeface = MediumTypeface
+        }
+    }
+    val pubTimePaint = remember(density, textColorArgb) {
+        TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = textColorArgb
+            textSize = with(density) { 11.sp.toPx() }
+            typeface = MediumTypeface
+        }
+    }
+    val cache = remember { CardInfoDrawCache() }
+
+    Spacer(
+        modifier = modifier.drawBehind {
+            val widthInt = size.width.roundToInt().coerceAtLeast(1)
+            val gapPx = 4.dp.toPx()
+            val endPadPx = 2.dp.toPx()
+            val lineSpacingPx = 3.dp.toPx()
+
+            if (cache.widthPx != widthInt ||
+                cache.title != title ||
+                cache.upName != upName ||
+                cache.pubTime != pubTime ||
+                cache.colorArgb != textColorArgb
+            ) {
+                cache.widthPx = widthInt
+                cache.title = title
+                cache.upName = upName
+                cache.pubTime = pubTime
+                cache.colorArgb = textColorArgb
+                cache.titleLayout = StaticLayout.Builder
+                    .obtain(title, 0, title.length, titlePaint, widthInt)
+                    .setMaxLines(2)
+                    .setEllipsize(TextUtils.TruncateAt.END)
+                    .setIncludePad(false)
+                    .setLineSpacing(lineSpacingPx, 1f)
+                    .build()
+                cache.pubTimeWidth = if (pubTime.isNullOrEmpty()) 0f else pubTimePaint.measureText(pubTime)
+                val iconWidth = upIcon?.width?.toFloat() ?: 0f
+                val reservedRight = if (cache.pubTimeWidth > 0f) cache.pubTimeWidth + gapPx else 0f
+                val maxUpWidth = (size.width - iconWidth - gapPx - endPadPx - reservedRight).coerceAtLeast(0f)
+                cache.ellipsizedUpName = if (upName.isNotEmpty() && maxUpWidth > 0f) {
+                    TextUtils.ellipsize(upName, upNamePaint, maxUpWidth, TextUtils.TruncateAt.END)
+                } else {
+                    ""
+                }
+            }
+
+            drawIntoCanvas { canvas ->
+                val nc = canvas.nativeCanvas
+                cache.titleLayout?.draw(nc)
+
+                val metaRowHeight = 24.dp.toPx()
+                val metaCenterY = size.height - metaRowHeight * 0.5f
+                if (upName.isNotEmpty()) {
+                    var x = 0f
+                    upIcon?.let { bmp ->
+                        nc.drawBitmap(bmp, x, metaCenterY - bmp.height * 0.5f, null)
+                        x += bmp.width + gapPx
+                    }
+                    val upText = cache.ellipsizedUpName
+                    if (upText.isNotEmpty()) {
+                        val fm = upNamePaint.fontMetrics
+                        val baseY = metaCenterY - (fm.ascent + fm.descent) * 0.5f
+                        nc.drawText(upText, 0, upText.length, x, baseY, upNamePaint)
+                    }
+                }
+                if (!pubTime.isNullOrEmpty()) {
+                    val fm = pubTimePaint.fontMetrics
+                    val baseY = metaCenterY - (fm.ascent + fm.descent) * 0.5f
+                    nc.drawText(pubTime, size.width - cache.pubTimeWidth, baseY, pubTimePaint)
+                }
+            }
+        }
+    )
 }
 
 @Preview
