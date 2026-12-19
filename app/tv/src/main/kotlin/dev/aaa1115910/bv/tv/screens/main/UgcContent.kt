@@ -28,6 +28,7 @@ import dev.aaa1115910.bv.tv.component.TopNav
 import dev.aaa1115910.bv.tv.component.UgcTopNavItem
 import dev.aaa1115910.bv.tv.screens.main.ugc.UgcRegionScaffold
 import dev.aaa1115910.bv.tv.util.parseUgcTopNavItemsOrder
+import dev.aaa1115910.bv.tv.util.KeepAliveTabHost
 import dev.aaa1115910.bv.tv.util.ugcNavItemsFlow
 import dev.aaa1115910.bv.util.Prefs
 import dev.aaa1115910.bv.util.collectAsStateLazily
@@ -239,23 +240,10 @@ fun UgcContent(
                 .fillMaxSize()
                 .onFocusChanged { focusOnContent = it.hasFocus }
         ) {
-            AnimatedContent(
-                targetState = selectedTab,
-                label = "ugc animated content",
-                transitionSpec = {
-                    val coefficient = 10
-                    val initialIndex = effectiveNavItems.indexOf(initialState)
-                        .takeIf { it >= 0 } ?: initialState.ordinal
-                    val targetIndex = effectiveNavItems.indexOf(targetState)
-                        .takeIf { it >= 0 } ?: targetState.ordinal
-                    if (targetIndex < initialIndex) {
-                        fadeIn() + slideInHorizontally { -it / coefficient } togetherWith
-                                fadeOut() + slideOutHorizontally { it / coefficient }
-                    } else {
-                        fadeIn() + slideInHorizontally { it / coefficient } togetherWith
-                                fadeOut() + slideOutHorizontally { -it / coefficient }
-                    }
-                }
+            KeepAliveTabHost(
+                currentTab = selectedTab,
+                modifier = Modifier.fillMaxSize(),
+                maxCachedTabs = 3
             ) { screen ->
                 UgcRegionScaffold(
                     lazyGridState = currentLazyGridState,

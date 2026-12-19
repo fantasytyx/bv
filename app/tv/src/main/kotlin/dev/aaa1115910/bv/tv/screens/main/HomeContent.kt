@@ -40,7 +40,9 @@ import dev.aaa1115910.bv.tv.screens.user.FollowingDramaScreen
 import dev.aaa1115910.bv.tv.screens.user.FollowingSeasonScreen
 import dev.aaa1115910.bv.tv.screens.user.HistoryScreen
 import dev.aaa1115910.bv.tv.screens.user.ToViewScreen
+import dev.aaa1115910.bv.tv.util.KeepAliveTabHost
 import dev.aaa1115910.bv.tv.util.homeNavItemsFlow
+import dev.aaa1115910.bv.tv.util.rememberTvLazyGridState
 import dev.aaa1115910.bv.tv.util.parseHomeNavItemsOrder
 import dev.aaa1115910.bv.util.Prefs
 import dev.aaa1115910.bv.util.collectAsStateLazily
@@ -82,19 +84,19 @@ fun HomeContent(
     val logger = KotlinLogging.logger("HomeContent")
     val navSwitchMode by Prefs.navSwitchModeFlow.collectAsStateLazily { Prefs.navSwitchMode }
 
-    val recommendState = rememberLazyGridState()
-    val popularState = rememberLazyGridState()
-    val dynamicState = rememberLazyGridState()
+    val recommendState = rememberTvLazyGridState()
+    val popularState = rememberTvLazyGridState()
+    val dynamicState = rememberTvLazyGridState()
     val dynamicAllState = rememberLazyStaggeredGridState()
-    val favoriteState = rememberLazyGridState()
-    val followingSeasonState = rememberLazyGridState()
-    val followingDramaState = rememberLazyGridState()
-    val historyState = rememberLazyGridState()
-    val toViewState = rememberLazyGridState()
+    val favoriteState = rememberTvLazyGridState()
+    val followingSeasonState = rememberTvLazyGridState()
+    val followingDramaState = rememberTvLazyGridState()
+    val historyState = rememberTvLazyGridState()
+    val toViewState = rememberTvLazyGridState()
     // 「其它收藏」页内的三个网格：图文 / 合集收藏夹 / 展开后的内容
-    val otherFavoriteArticleState = rememberLazyGridState()
-    val otherFavoriteFolderState = rememberLazyGridState()
-    val otherFavoriteContentState = rememberLazyGridState()
+    val otherFavoriteArticleState = rememberTvLazyGridState()
+    val otherFavoriteFolderState = rememberTvLazyGridState()
+    val otherFavoriteContentState = rememberTvLazyGridState()
     
     var focusOnContent by remember { mutableStateOf(false) }
     var topNavHasFocus by remember { mutableStateOf(false) }
@@ -331,23 +333,10 @@ fun HomeContent(
                 .fillMaxSize()
                 .onFocusChanged { focusOnContent = it.hasFocus }
         ) {
-            AnimatedContent(
-                targetState = selectedTab,
-                label = "home animated content",
-                transitionSpec = {
-                    val coefficient = 10
-                    val initialIndex = effectiveNavItems.indexOf(initialState)
-                        .takeIf { it >= 0 } ?: initialState.ordinal
-                    val targetIndex = effectiveNavItems.indexOf(targetState)
-                        .takeIf { it >= 0 } ?: targetState.ordinal
-                    if (targetIndex < initialIndex) {
-                        fadeIn() + slideInHorizontally { -it / coefficient } togetherWith
-                                fadeOut() + slideOutHorizontally { it / coefficient }
-                    } else {
-                        fadeIn() + slideInHorizontally { it / coefficient } togetherWith
-                                fadeOut() + slideOutHorizontally { -it / coefficient }
-                    }
-                }
+            KeepAliveTabHost(
+                currentTab = selectedTab,
+                modifier = Modifier.fillMaxSize(),
+                maxCachedTabs = 4
             ) { screen ->
                 when (screen) {
                     HomeTopNavItem.Recommend -> RecommendScreen(lazyGridState = recommendState)
