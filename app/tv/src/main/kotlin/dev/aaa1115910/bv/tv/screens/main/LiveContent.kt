@@ -13,7 +13,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -50,6 +49,7 @@ import dev.aaa1115910.bv.tv.util.isLiveRecommendItem
 import dev.aaa1115910.bv.tv.util.liveNavItemsOrderFlow
 import dev.aaa1115910.bv.tv.util.onMenuKeyDown
 import dev.aaa1115910.bv.tv.util.parseLiveNavItemsOrder
+import dev.aaa1115910.bv.tv.util.rememberTvLazyGridState
 import dev.aaa1115910.bv.util.Prefs
 import dev.aaa1115910.bv.util.collectAsStateLazily
 import dev.aaa1115910.bv.util.requestFocus
@@ -80,7 +80,7 @@ fun LiveContent(
     val navSwitchMode by Prefs.navSwitchModeFlow.collectAsStateLazily { Prefs.navSwitchMode }
     val videoInfoRepository: VideoInfoRepository = koinInject()
 
-    val gridState = rememberLazyGridState()
+    val gridState = rememberTvLazyGridState()
     // 使用 MainScreen 传入的 FocusRequester 作为默认入口焦点（从侧边栏按右进入内容区）
     val parentNavFocusRequester = navFocusRequester
     val subNavFocusRequester = remember { FocusRequester() }

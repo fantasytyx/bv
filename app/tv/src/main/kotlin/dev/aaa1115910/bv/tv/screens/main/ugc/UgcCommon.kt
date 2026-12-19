@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import dev.aaa1115910.bv.tv.util.rememberTvLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -67,7 +68,7 @@ import org.koin.compose.koinInject
 @Composable
 fun UgcRegionScaffold(
     modifier: Modifier = Modifier,
-    lazyGridState: LazyGridState = rememberLazyGridState(),
+    lazyGridState: LazyGridState = rememberTvLazyGridState(),
     ugcViewModel: UgcViewModel
 ) {
     val context = LocalContext.current

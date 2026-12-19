@@ -10,7 +10,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,6 +27,8 @@ import dev.aaa1115910.bv.tv.component.TopNav
 import dev.aaa1115910.bv.tv.component.UgcTopNavItem
 import dev.aaa1115910.bv.tv.screens.main.ugc.UgcRegionScaffold
 import dev.aaa1115910.bv.tv.util.parseUgcTopNavItemsOrder
+import dev.aaa1115910.bv.tv.util.rememberTvLazyGridState
+import dev.aaa1115910.bv.tv.util.KeepAliveTabHost
 import dev.aaa1115910.bv.tv.util.ugcNavItemsFlow
 import dev.aaa1115910.bv.util.Prefs
 import dev.aaa1115910.bv.util.collectAsStateLazily
@@ -112,7 +113,7 @@ fun UgcContent(
     val logger = KotlinLogging.logger("UgcContent")
     val navSwitchMode by Prefs.navSwitchModeFlow.collectAsStateLazily { Prefs.navSwitchMode }
 
-    val currentLazyGridState = rememberLazyGridState()
+    val currentLazyGridState = rememberTvLazyGridState()
     var focusOnContent by remember { mutableStateOf(false) }
     var topNavHasFocus by remember { mutableStateOf(false) }
 
@@ -199,10 +200,16 @@ fun UgcContent(
                 .fillMaxSize()
                 .onFocusChanged { focusOnContent = it.hasFocus }
         ) {
-            UgcRegionScaffold(
-                lazyGridState = currentLazyGridState,
-                ugcViewModel = activeViewModel
-            )
+            KeepAliveTabHost(
+                currentTab = selectedTab,
+                modifier = Modifier.fillMaxSize(),
+                maxCachedTabs = 3
+            ) { screen ->
+                UgcRegionScaffold(
+                    lazyGridState = currentLazyGridState,
+                    ugcViewModel = ugcViewModelFor(screen)
+                )
+            }
         }
     }
 }
