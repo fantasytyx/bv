@@ -141,7 +141,7 @@ fun UgcRegionScaffold(
         ) {
             // 轮播图组件
             if (ugcViewModel.showCarousel && ugcViewModel.carouselItems.isNotEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
+                item(span = { GridItemSpan(maxLineSpan) }, contentType = "carousel") {
                     UgcCarousel(
                         modifier = Modifier.fillMaxWidth(),
                         data = ugcViewModel.carouselItems,
@@ -158,7 +158,8 @@ fun UgcRegionScaffold(
 
             itemsIndexed(
                 items = ugcViewModel.ugcItems,
-                key = { index, item -> "$index-av-${item.aid}" }
+                key = { index, item -> "$index-av-${item.aid}" },
+                contentType = { _, _ -> "video_card" }
             ) { index, item ->
                 SmallVideoCard(
                     data = remember(item.aid) {
@@ -199,7 +200,7 @@ fun UgcRegionScaffold(
             }
 
             if (ugcViewModel.updating) {
-                item(span = { GridItemSpan(maxLineSpan) }) {    // 网格里占整行
+                item(span = { GridItemSpan(maxLineSpan) }, contentType = "loading") {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()

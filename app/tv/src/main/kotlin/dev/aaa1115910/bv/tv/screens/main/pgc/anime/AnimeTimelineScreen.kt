@@ -42,12 +42,10 @@ import dev.aaa1115910.bv.R
 import dev.aaa1115910.bv.tv.component.videocard.SeasonCard
 import dev.aaa1115910.bv.entity.carddata.SeasonCardData
 import dev.aaa1115910.bv.tv.activities.video.SeasonInfoActivity
-import dev.aaa1115910.bv.util.ImageSize
 import dev.aaa1115910.bv.util.Prefs
 import dev.aaa1115910.bv.util.addAllWithMainContext
 import dev.aaa1115910.bv.util.fInfo
 import dev.aaa1115910.bv.util.requestFocus
-import dev.aaa1115910.bv.util.resizedImageUrl
 import dev.aaa1115910.bv.util.toast
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.Dispatchers
@@ -214,7 +212,7 @@ fun TimelinePerDay(
                             .padding(horizontal = 8.dp),
                         data = SeasonCardData(
                             title = episode.title,
-                            cover = episode.cover.resizedImageUrl(ImageSize.SeasonCoverThumbnail),
+                            cover = episode.cover,
                             seasonId = episode.seasonId,
                             rating = null
                         ),

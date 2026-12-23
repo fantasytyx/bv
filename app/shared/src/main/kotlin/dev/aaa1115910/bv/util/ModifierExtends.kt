@@ -31,21 +31,27 @@ fun Modifier.focusedBorder(
     shape: Shape = ShapeDefaults.Large,
     animate: Boolean = false
 ): Modifier = composed {
-    val infiniteTransition = rememberInfiniteTransition(label = "infinite border color transition")
     var hasFocus by remember { mutableStateOf(false) }
 
-    val animateColor by infiniteTransition.animateColor(
-        initialValue = MaterialTheme.colorScheme.border.copy(alpha = 1f),
-        targetValue = MaterialTheme.colorScheme.border.copy(alpha = 0.1f),
-        animationSpec = infiniteRepeatable(
-            animation = tween(1000, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "focused border animate color"
-    )
     val borderColor = if (hasFocus) {
-        if (animate) animateColor else MaterialTheme.colorScheme.border
-    } else Color.Transparent
+        if (animate) {
+            val infiniteTransition = rememberInfiniteTransition(label = "infinite border color transition")
+            val animatedColor by infiniteTransition.animateColor(
+                initialValue = MaterialTheme.colorScheme.border.copy(alpha = 1f),
+                targetValue = MaterialTheme.colorScheme.border.copy(alpha = 0.1f),
+                animationSpec = infiniteRepeatable(
+                    animation = tween(1000, easing = LinearEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "focused border animate color"
+            )
+            animatedColor
+        } else {
+            MaterialTheme.colorScheme.border
+        }
+    } else {
+        Color.Transparent
+    }
 
     onFocusChanged { hasFocus = it.hasFocus }
         .border(

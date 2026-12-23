@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.lifecycle.ViewModel
 import dev.aaa1115910.biliapi.entity.rank.PopularVideoPage
 import dev.aaa1115910.biliapi.entity.ugc.UgcItem
@@ -45,23 +46,33 @@ class PopularViewModel(
     private suspend fun loadData(
         beforeAppendData: () -> Unit
     ) {
-        loading = true
+        withContext(Dispatchers.Main) { loading = true }
         logger.fInfo { "Load more popular videos" }
         runCatching {
-            val popularVideoData = recommendVideoRepository.getPopularVideos(
-                page = nextPage,
-                preferApiType = Prefs.apiType
-            )
+            val popularVideoData = withContext(Dispatchers.IO) {
+                recommendVideoRepository.getPopularVideos(
+                    page = nextPage,
+                    preferApiType = Prefs.apiType
+                )
+            }
             beforeAppendData()
             nextPage = popularVideoData.nextPage
-            popularVideoList.addAllWithMainContext(popularVideoData.list)
+            withContext(Dispatchers.Main) {
+                Snapshot.withMutableSnapshot {
+                    if (popularVideoData.list.isNotEmpty()) {
+                        popularVideoList.addAll(popularVideoData.list)
+                    }
+                    loading = false
+                }
+            }
+            return
         }.onFailure {
             logger.fError { "Load popular video list failed: ${it.stackTraceToString()}" }
             withContext(Dispatchers.Main) {
+                loading = false
                 "加载热门视频失败: ${it.localizedMessage}".toast(BVApp.context)
             }
         }
-        loading = false
     }
 
     fun clearData() {

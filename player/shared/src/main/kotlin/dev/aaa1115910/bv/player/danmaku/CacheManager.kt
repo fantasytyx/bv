@@ -251,8 +251,10 @@ internal class CacheManager(
         private const val MSG_BUILD_CACHE = 2001
         private const val MSG_CLEAR = 2002
         private const val MSG_RELEASE = 2099
-        private const val CACHE_POOL_MAX_BYTES = 50L * 1024L * 1024L
-        private const val CACHE_POOL_MAX_COUNT = 72
+        // Scale pool to device heap so 32-bit TV boxes do not pin 50 MiB of bitmaps.
+        private val CACHE_POOL_MAX_BYTES =
+            (Runtime.getRuntime().maxMemory() / 12L).coerceIn(12L * 1024L * 1024L, 32L * 1024L * 1024L)
+        private const val CACHE_POOL_MAX_COUNT = 48
         private const val MAX_RELEASE_PER_DRAIN = 24
     }
 }

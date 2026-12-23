@@ -107,12 +107,21 @@ fun LiveContent(
         showLiveRoomActionMenu = true
     }
 
-    // 监听焦点位置，触发分页加载
-    val focusedIndex = liveViewModel.lastFocusedRoomIndex
-    val totalItems = liveViewModel.roomList.size
-    LaunchedEffect(focusedIndex, totalItems, liveViewModel.loading) {
-        if (totalItems > 0 && (totalItems < 10 || focusedIndex >= totalItems - 8) && liveViewModel.hasMore && !liveViewModel.loading) {
-            logger.info { "Trigger load more, focusedIndex: $focusedIndex, totalItems: $totalItems" }
+    // Observe focus position via derivedStateOf so moving focus between cards
+    // does not recompose the entire LiveContent screen.
+    val shouldLoadMore by remember {
+        derivedStateOf {
+            val totalItems = liveViewModel.roomList.size
+            val focusedIndex = liveViewModel.lastFocusedRoomIndex
+            totalItems > 0 &&
+                (totalItems < 10 || focusedIndex >= totalItems - 8) &&
+                liveViewModel.hasMore &&
+                !liveViewModel.loading
+        }
+    }
+    LaunchedEffect(shouldLoadMore) {
+        if (shouldLoadMore) {
+            logger.info { "Trigger load more, focusedIndex: ${liveViewModel.lastFocusedRoomIndex}, totalItems: ${liveViewModel.roomList.size}" }
             liveViewModel.loadMore()
         }
     }
@@ -302,12 +311,12 @@ fun LiveContent(
                             .focusRestorer()
                             .keepGridFocus(
                                 state = gridState,
-                                currentIndexProvider = { focusedIndex },
-                                itemCount = totalItems,
+                                currentIndexProvider = { liveViewModel.lastFocusedRoomIndex },
+                                itemCount = liveViewModel.roomList.size,
                                 columnCount = 4
                             )
                             .onMenuKeyDown {
-                                liveViewModel.roomList.getOrNull(focusedIndex)
+                                liveViewModel.roomList.getOrNull(liveViewModel.lastFocusedRoomIndex)
                                     ?.let(onLongClickLiveRoom)
                             },
                         state = gridState,
@@ -318,7 +327,8 @@ fun LiveContent(
                     ) {
                         itemsIndexed(
                             items = liveViewModel.roomList,
-                            key = { index, room -> "$index-room-${room.roomId}" }
+                            key = { index, room -> "$index-room-${room.roomId}" },
+                            contentType = { _, _ -> "live_room_card" }
                         ) { index, room ->
                             LiveRoomCard(
                                 data = room,
@@ -357,16 +367,14 @@ fun LiveContent(
                             )
                         }
 
-                        // 加载中提示
                         if (liveViewModel.loading) {
-                            item {
+                            item(contentType = "loading") {
                                 LoadingTip()
                             }
                         }
 
-                        // 没有更多了
                         if (!liveViewModel.hasMore) {
-                            item(span = { GridItemSpan(maxLineSpan) }) {
+                            item(span = { GridItemSpan(maxLineSpan) }, contentType = "footer") {
                                 Row(
                                     modifier = Modifier.offset(y = (-16).dp),
                                     horizontalArrangement = Arrangement.Center

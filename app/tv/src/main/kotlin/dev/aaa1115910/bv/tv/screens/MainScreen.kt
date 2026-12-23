@@ -104,21 +104,6 @@ fun MainScreen(
         if (!windowFocused) dpadPressTracker.reset()
     }
 
-    // 时间显示状态
-    var currentTime by remember {
-        val dateFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
-        mutableStateOf(dateFormat.format(Date()))
-    }
-
-    // 定时更新时间
-    LaunchedEffect(Unit) {
-        val dateFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
-        while (true) {
-            delay(60_000L - System.currentTimeMillis() % 60_000L)
-            currentTime = dateFormat.format(Date())
-        }
-    }
-
     val handleBack = {
         val currentTime = System.currentTimeMillis()
         if (currentTime - lastPressBack < 1500) {
@@ -211,25 +196,13 @@ fun MainScreen(
                 )
             }
 
-            // Right side - NavHost content
-            AnimatedContent(
+            // Right side - NavHost content (swap directly without dual-grid AnimatedContent)
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(start = 72.dp),
-                targetState = selectedDrawerItem,
-                label = "main animated content",
-                transitionSpec = {
-                    val coefficient = 20
-                    if (targetState.ordinal < initialState.ordinal) {
-                        slideInVertically { -it / coefficient } togetherWith
-                                fadeOut(animationSpec = tween(200)) + slideOutVertically { it / coefficient }
-                    } else {
-                        slideInVertically { it / coefficient } togetherWith
-                                fadeOut(animationSpec = tween(200)) + slideOutVertically { -it / coefficient }
-                    }
-                }
-            ) { screen ->
-                when (screen) {
+                    .padding(start = 72.dp)
+            ) {
+                when (selectedDrawerItem) {
                     DrawerItem.Home -> HomeContent(navFocusRequester = mainFocusRequester)
                     DrawerItem.UGC -> UgcContent(navFocusRequester = ugcFocusRequester)
                     DrawerItem.PGC -> PgcContent(navFocusRequester = pgcFocusRequester)
@@ -239,17 +212,11 @@ fun MainScreen(
                 }
             }
 
-            // 右上角时间显示
-            Text(
-                text = currentTime,
+            MainClockText(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(end = 8.dp, top = 0.dp)
-                    .offset(y=(-2).dp),
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontSize = 13.sp
-                ),
-                color = MaterialTheme.colorScheme.onSurface
+                    .offset(y = (-2).dp)
             )
         }
         AnimatedVisibility(
@@ -300,4 +267,27 @@ fun MainScreen(
             }
         }
     }
+}
+
+@Composable
+private fun MainClockText(modifier: Modifier = Modifier) {
+    var currentTime by remember {
+        val dateFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
+        mutableStateOf(dateFormat.format(Date()))
+    }
+
+    LaunchedEffect(Unit) {
+        val dateFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
+        while (true) {
+            delay(60_000L - System.currentTimeMillis() % 60_000L)
+            currentTime = dateFormat.format(Date())
+        }
+    }
+
+    Text(
+        text = currentTime,
+        modifier = modifier,
+        style = MaterialTheme.typography.titleMedium.copy(fontSize = 13.sp),
+        color = MaterialTheme.colorScheme.onSurface
+    )
 }

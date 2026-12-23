@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.aaa1115910.biliapi.entity.CarouselData
@@ -55,25 +56,33 @@ abstract class UgcViewModel(
 
     suspend fun loadUgcRegionData() {
         if (!hasMore && updating) return
-        updating = true
+        withContext(Dispatchers.Main) { updating = true }
         logger.fInfo { "load ugc $ugcType region data" }
         runCatching {
-            val carouselData = ugcRepository.getCarousel(ugcType)
-            val data = ugcRepository.getRegionFeedRcmd(ugcType, nextPage)
-            carouselItems.clear()
-            ugcItems.clear()
-            carouselItems.addAll(carouselData.items)
-            ugcItems.addAll(data.items)
-            nextPage = data.nextPage
-            showCarousel = carouselItems.isNotEmpty()
+            val (carouselData, data) = withContext(Dispatchers.IO) {
+                ugcRepository.getCarousel(ugcType) to ugcRepository.getRegionFeedRcmd(ugcType, nextPage)
+            }
+            withContext(Dispatchers.Main) {
+                Snapshot.withMutableSnapshot {
+                    carouselItems.clear()
+                    ugcItems.clear()
+                    carouselItems.addAll(carouselData.items)
+                    ugcItems.addAll(data.items)
+                    nextPage = data.nextPage
+                    showCarousel = carouselItems.isNotEmpty()
+                    hasMore = true
+                    updating = false
+                }
+            }
+            return
         }.onFailure {
             logger.fInfo { "load $ugcType data failed: ${it.stackTraceToString()}" }
             withContext(Dispatchers.Main) {
+                hasMore = true
+                updating = false
                 "加载 $ugcType 数据失败: ${it.message}".toast(BVApp.context)
             }
         }
-        hasMore = true
-        updating = false
     }
 
     fun reloadAll() {
@@ -112,19 +121,29 @@ abstract class UgcViewModel(
 
     suspend fun loadMore() {
         if (!hasMore && updating) return
-        updating = true
+        withContext(Dispatchers.Main) { updating = true }
         runCatching {
-            val data = ugcRepository.getRegionFeedRcmd(ugcType, nextPage)
-            ugcItems.addAll(data.items)
-            nextPage = data.nextPage
-            hasMore = data.items.isNotEmpty()
+            val data = withContext(Dispatchers.IO) {
+                ugcRepository.getRegionFeedRcmd(ugcType, nextPage)
+            }
+            withContext(Dispatchers.Main) {
+                Snapshot.withMutableSnapshot {
+                    if (data.items.isNotEmpty()) {
+                        ugcItems.addAll(data.items)
+                    }
+                    nextPage = data.nextPage
+                    hasMore = data.items.isNotEmpty()
+                    updating = false
+                }
+            }
+            return
         }.onFailure {
             logger.fInfo { "load more $ugcType data failed: ${it.stackTraceToString()}" }
             withContext(Dispatchers.Main) {
+                updating = false
                 "加载 $ugcType 更多推荐失败: ${it.message}".toast(BVApp.context)
             }
         }
-        updating = false
     }
 
 }

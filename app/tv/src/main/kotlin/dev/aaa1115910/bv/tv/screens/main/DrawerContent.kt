@@ -44,10 +44,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.Text
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
 import coil.compose.AsyncImage
+import dev.aaa1115910.bv.util.ImageSize
+import dev.aaa1115910.bv.util.resizedImageUrl
 import dev.aaa1115910.bv.entity.NavSwitchMode
 import dev.aaa1115910.bv.tv.util.drawerNavItemsFlow
 import dev.aaa1115910.bv.tv.util.parseDrawerNavItemsOrder
@@ -93,10 +95,8 @@ fun DrawerContent(
 
     LaunchedEffect(selectedItem) {
         tabMoved = false
-        delay(200)
+        delay(80)
         onDrawerItemChanged(selectedItem)
-        // 别急着向右移动焦点，动画还没结束
-        delay(200)
         tabMoved = true
     }
 
@@ -164,9 +164,9 @@ fun DrawerContent(
                                         shape = CircleShape
                                     )
                             )
-                            .padding(3.dp)  // 边框和图片之间的1dp透明区域
+                            .padding(3.dp)
                             .clip(CircleShape),
-                        model = avatar,
+                        model = avatar.resizedImageUrl(ImageSize.Icon),
                         contentDescription = null,
                         contentScale = ContentScale.FillBounds
                     )

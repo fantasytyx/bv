@@ -56,27 +56,29 @@ fun RecommendScreen(
     val videoInfoRepository: VideoInfoRepository = koinInject()
     var currentFocusedIndex by remember { mutableIntStateOf(0) }
     val shouldLoadMore by remember {
-        derivedStateOf { recommendViewModel.recommendVideoList.isNotEmpty() && currentFocusedIndex + 12 > recommendViewModel.recommendVideoList.size }
+        derivedStateOf { recommendViewModel.recommendVideoList.isNotEmpty() && currentFocusedIndex + 16 > recommendViewModel.recommendVideoList.size }
     }
 
-    val onClickVideo: (UgcItem) -> Unit = { ugcItem ->
-        videoInfoRepository.setPreloadedVideoList(
-            recommendViewModel.recommendVideoList.map { item ->
-                VideoCardData(
-                    avid = item.aid,
-                    title = item.title,
-                    cover = item.cover,
-                    upName = item.author,
-                    upId = item.authorId,
-                    play = if (item.play == -1L) null else item.play,
-                    danmaku = if (item.danmaku == -1) null else item.danmaku,
-                    time = item.duration * 1000L,
-                    pubTime = item.pubTime,
-                    isInteractive = item.isInteractive
-                )
-            }
-        )
-        VideoInfoActivity.actionStart(context, ugcItem.aid)
+    val onClickVideo: (UgcItem) -> Unit = remember(context, videoInfoRepository, recommendViewModel) {
+        { ugcItem ->
+            videoInfoRepository.setPreloadedVideoList(
+                recommendViewModel.recommendVideoList.map { item ->
+                    VideoCardData(
+                        avid = item.aid,
+                        title = item.title,
+                        cover = item.cover,
+                        upName = item.author,
+                        upId = item.authorId,
+                        play = if (item.play == -1L) null else item.play,
+                        danmaku = if (item.danmaku == -1) null else item.danmaku,
+                        time = item.duration * 1000L,
+                        pubTime = item.pubTime,
+                        isInteractive = item.isInteractive
+                    )
+                }
+            )
+            VideoInfoActivity.actionStart(context, ugcItem.aid)
+        }
     }
 
     // 长按菜单状态
@@ -86,12 +88,14 @@ fun RecommendScreen(
     var menuUpName by remember { mutableStateOf("") }
     var menuUpFace by remember { mutableStateOf("") }
 
-    val onLongClickVideo: (UgcItem) -> Unit = { ugcItem ->
-        menuAid = ugcItem.aid
-        menuUpId = ugcItem.authorId
-        menuUpName = ugcItem.author
-        menuUpFace = ugcItem.authorFace
-        showVideoActionMenu = true
+    val onLongClickVideo: (UgcItem) -> Unit = remember {
+        { ugcItem ->
+            menuAid = ugcItem.aid
+            menuUpId = ugcItem.authorId
+            menuUpName = ugcItem.author
+            menuUpFace = ugcItem.authorFace
+            showVideoActionMenu = true
+        }
     }
 
     //不能直接使用 LaunchedEffect(currentFocusedIndex)，会导致整个页面重组
@@ -127,7 +131,8 @@ fun RecommendScreen(
         ) {
             itemsIndexed(
                 items = recommendViewModel.recommendVideoList,
-                key = { index, item -> "$index-av-${item.aid}" }
+                key = { index, item -> "$index-av-${item.aid}" },
+                contentType = { _, _ -> "video_card" }
             ) { index, item ->
                 SmallVideoCard(
                     data = remember(item.aid) {
@@ -149,8 +154,8 @@ fun RecommendScreen(
                 )
             }
 
-            if (recommendViewModel.loading) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
+            if (recommendViewModel.loading && recommendViewModel.recommendVideoList.isEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }, contentType = "loading") {
                     Box(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center

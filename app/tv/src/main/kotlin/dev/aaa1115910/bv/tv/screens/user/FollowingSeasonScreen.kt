@@ -59,11 +59,9 @@ import dev.aaa1115910.bv.tv.activities.video.SeasonInfoActivity
 import dev.aaa1115910.bv.tv.util.keepGridFocus
 import dev.aaa1115910.bv.tv.util.onMenuKeyDown
 import dev.aaa1115910.bv.tv.util.ProvideListBringIntoViewSpec
-import dev.aaa1115910.bv.util.ImageSize
 import dev.aaa1115910.bv.util.fInfo
 import dev.aaa1115910.bv.util.getDisplayName
 import dev.aaa1115910.bv.util.requestFocus
-import dev.aaa1115910.bv.util.resizedImageUrl
 import dev.aaa1115910.bv.viewmodel.user.FollowingDramaViewModel
 import dev.aaa1115910.bv.viewmodel.user.FollowingSeasonViewModel
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -85,14 +83,22 @@ fun FollowingSeasonScreen(
     var currentIndex by remember { mutableIntStateOf(0) }
     val lazyGridState = rememberLazyGridState()
     val showLargeTitle by remember { derivedStateOf { currentIndex < 6 } }
-    val titleFontSize by animateFloatAsState(
-        targetValue = if (showLargeTitle) 48f else 24f,
-        label = "title font size"
-    )
-    val subtitleFontSize by animateFloatAsState(
-        targetValue = if (showLargeTitle) 36f else 24f,
-        label = "subtitle font size"
-    )
+    val titleFontSize = if (showPageTitle) {
+        animateFloatAsState(
+            targetValue = if (showLargeTitle) 48f else 24f,
+            label = "title font size"
+        ).value
+    } else {
+        24f
+    }
+    val subtitleFontSize = if (showPageTitle) {
+        animateFloatAsState(
+            targetValue = if (showLargeTitle) 36f else 24f,
+            label = "subtitle font size"
+        ).value
+    } else {
+        24f
+    }
 
     var showFilter by remember { mutableStateOf(false) }
     var showActionMenu by remember { mutableStateOf(false) }
@@ -269,7 +275,7 @@ fun FollowingSeasonScreen(
                         data = SeasonCardData(
                             seasonId = followingSeason.seasonId,
                             title = followingSeason.title,
-                            cover = followingSeason.cover.resizedImageUrl(ImageSize.SeasonCoverThumbnail),
+                            cover = followingSeason.cover,
                             rating = null
                         ),
                         onFocus = {

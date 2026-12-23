@@ -8,18 +8,25 @@ import dev.aaa1115910.bv.entity.InterfaceMode
 import dev.aaa1115910.bv.util.DeviceUtil
 import dev.aaa1115910.bv.util.Prefs
 import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /**
- * 启动器活动
- * 
- * 这个活动是应用的入口点，它会根据设备类型路由到合适的主活动
+ * Launcher entry activity that routes to the TV or mobile MainActivity.
  */
 class LauncherActivity : ComponentActivity() {
     private val logger = KotlinLogging.logger { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Prefs.currentPlaySpeed = Prefs.defaultPlaySpeed
+        // Reset playback speed asynchronously so DataStore disk I/O never blocks cold start.
+        CoroutineScope(Dispatchers.IO).launch {
+            val defaultSpeed = Prefs.defaultPlaySpeed
+            if (Prefs.currentPlaySpeed != defaultSpeed) {
+                Prefs.currentPlaySpeed = defaultSpeed
+            }
+        }
         routeToCorrectActivity()
     }
     

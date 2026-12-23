@@ -215,32 +215,13 @@ fun PgcContent(
                 .fillMaxSize()
                 .onFocusChanged { focusOnContent = it.hasFocus }
         ) {
-            AnimatedContent(
-                targetState = selectedTab,
-                label = "pgc animated content",
-                transitionSpec = {
-                    val coefficient = 10
-                    val initialIndex = effectiveNavItems.indexOf(initialState)
-                        .takeIf { it >= 0 } ?: initialState.ordinal
-                    val targetIndex = effectiveNavItems.indexOf(targetState)
-                        .takeIf { it >= 0 } ?: targetState.ordinal
-                    if (targetIndex < initialIndex) {
-                        fadeIn() + slideInHorizontally { -it / coefficient } togetherWith
-                                fadeOut() + slideOutHorizontally { it / coefficient }
-                    } else {
-                        fadeIn() + slideInHorizontally { it / coefficient } togetherWith
-                                fadeOut() + slideOutHorizontally { -it / coefficient }
-                    }
-                }
-            ) { screen ->
-                when (screen) {
-                    PgcTopNavItem.Anime -> AnimeContent(lazyListState = animeState)
-                    PgcTopNavItem.GuoChuang -> GuoChuangContent(lazyListState = guoChuangState)
-                    PgcTopNavItem.Movie -> MovieContent(lazyListState = movieState)
-                    PgcTopNavItem.Documentary -> DocumentaryContent(lazyListState = documentaryState)
-                    PgcTopNavItem.Tv -> TvContent(lazyListState = tvState)
-                    PgcTopNavItem.Variety -> VarietyContent(lazyListState = varietyState)
-                }
+            when (selectedTab) {
+                PgcTopNavItem.Anime -> AnimeContent(lazyListState = animeState)
+                PgcTopNavItem.GuoChuang -> GuoChuangContent(lazyListState = guoChuangState)
+                PgcTopNavItem.Movie -> MovieContent(lazyListState = movieState)
+                PgcTopNavItem.Documentary -> DocumentaryContent(lazyListState = documentaryState)
+                PgcTopNavItem.Tv -> TvContent(lazyListState = tvState)
+                PgcTopNavItem.Variety -> VarietyContent(lazyListState = varietyState)
             }
         }
     }

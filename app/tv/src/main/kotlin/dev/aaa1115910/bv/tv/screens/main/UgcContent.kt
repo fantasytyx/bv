@@ -63,68 +63,69 @@ import dev.aaa1115910.bv.viewmodel.ugc.UgcShortplayViewModel
 import dev.aaa1115910.bv.viewmodel.ugc.UgcSportsViewModel
 import dev.aaa1115910.bv.viewmodel.ugc.UgcTechViewModel
 import dev.aaa1115910.bv.viewmodel.ugc.UgcTravelViewModel
+import dev.aaa1115910.bv.viewmodel.ugc.UgcViewModel
 import dev.aaa1115910.bv.viewmodel.ugc.UgcVlogViewModel
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
+private fun ugcViewModelFor(tab: UgcTopNavItem): UgcViewModel = when (tab) {
+    UgcTopNavItem.Douga -> koinViewModel<UgcDougaViewModel>()
+    UgcTopNavItem.Game -> koinViewModel<UgcGameViewModel>()
+    UgcTopNavItem.Kichiku -> koinViewModel<UgcKichikuViewModel>()
+    UgcTopNavItem.Music -> koinViewModel<UgcMusicViewModel>()
+    UgcTopNavItem.Dance -> koinViewModel<UgcDanceViewModel>()
+    UgcTopNavItem.Cinephile -> koinViewModel<UgcCinephileViewModel>()
+    UgcTopNavItem.Ent -> koinViewModel<UgcEntViewModel>()
+    UgcTopNavItem.Knowledge -> koinViewModel<UgcKnowledgeViewModel>()
+    UgcTopNavItem.Tech -> koinViewModel<UgcTechViewModel>()
+    UgcTopNavItem.Information -> koinViewModel<UgcInformationViewModel>()
+    UgcTopNavItem.Food -> koinViewModel<UgcFoodViewModel>()
+    UgcTopNavItem.ShortPlay -> koinViewModel<UgcShortplayViewModel>()
+    UgcTopNavItem.Car -> koinViewModel<UgcCarViewModel>()
+    UgcTopNavItem.Fashion -> koinViewModel<UgcFashionViewModel>()
+    UgcTopNavItem.Sports -> koinViewModel<UgcSportsViewModel>()
+    UgcTopNavItem.Animal -> koinViewModel<UgcAnimalViewModel>()
+    UgcTopNavItem.Vlog -> koinViewModel<UgcVlogViewModel>()
+    UgcTopNavItem.Painting -> koinViewModel<UgcPaintingViewModel>()
+    UgcTopNavItem.Ai -> koinViewModel<UgcAiViewModel>()
+    UgcTopNavItem.Home -> koinViewModel<UgcHomeViewModel>()
+    UgcTopNavItem.Outdoors -> koinViewModel<UgcOutdoorsViewModel>()
+    UgcTopNavItem.Gym -> koinViewModel<UgcGymViewModel>()
+    UgcTopNavItem.Handmake -> koinViewModel<UgcHandmakeViewModel>()
+    UgcTopNavItem.Travel -> koinViewModel<UgcTravelViewModel>()
+    UgcTopNavItem.Rural -> koinViewModel<UgcRuralViewModel>()
+    UgcTopNavItem.Parenting -> koinViewModel<UgcParentingViewModel>()
+    UgcTopNavItem.Health -> koinViewModel<UgcHealthViewModel>()
+    UgcTopNavItem.Emotion -> koinViewModel<UgcEmotionViewModel>()
+    UgcTopNavItem.LifeJoy -> koinViewModel<UgcLifeJoyViewModel>()
+    UgcTopNavItem.LifeExperience -> koinViewModel<UgcLifeExperienceViewModel>()
+    UgcTopNavItem.Mysticism -> koinViewModel<UgcMysticismViewModel>()
+}
+
+@Composable
 fun UgcContent(
     modifier: Modifier = Modifier,
     navFocusRequester: FocusRequester,
-    ugcDougaViewModel: UgcDougaViewModel = koinViewModel(),
-    ugcGameViewModel: UgcGameViewModel = koinViewModel(),
-    ugcKichikuViewModel: UgcKichikuViewModel = koinViewModel(),
-    ugcMusicViewModel: UgcMusicViewModel = koinViewModel(),
-    ugcDanceViewModel: UgcDanceViewModel = koinViewModel(),
-    ugcCinephileViewModel: UgcCinephileViewModel = koinViewModel(),
-    ugcEntViewModel: UgcEntViewModel = koinViewModel(),
-    ugcKnowledgeViewModel: UgcKnowledgeViewModel = koinViewModel(),
-    ugcTechViewModel: UgcTechViewModel = koinViewModel(),
-    ugcInformationViewModel: UgcInformationViewModel = koinViewModel(),
-    ugcFoodViewModel: UgcFoodViewModel = koinViewModel(),
-    ugcShortplayViewModel: UgcShortplayViewModel = koinViewModel(),
-    ugcCarViewModel: UgcCarViewModel = koinViewModel(),
-    ugcFashionViewModel: UgcFashionViewModel = koinViewModel(),
-    ugcSportsViewModel: UgcSportsViewModel = koinViewModel(),
-    ugcAnimalViewModel: UgcAnimalViewModel = koinViewModel(),
-    ugcVlogViewModel: UgcVlogViewModel = koinViewModel(),
-    ugcPaintingViewModel: UgcPaintingViewModel = koinViewModel(),
-    ugcAiViewModel: UgcAiViewModel = koinViewModel(),
-    ugcHomeViewModel: UgcHomeViewModel = koinViewModel(),
-    ugcOutdoorsViewModel: UgcOutdoorsViewModel = koinViewModel(),
-    ugcGymViewModel: UgcGymViewModel = koinViewModel(),
-    ugcHandmakeViewModel: UgcHandmakeViewModel = koinViewModel(),
-    ugcTravelViewModel: UgcTravelViewModel = koinViewModel(),
-    ugcRuralViewModel: UgcRuralViewModel = koinViewModel(),
-    ugcParentingViewModel: UgcParentingViewModel = koinViewModel(),
-    ugcHealthViewModel: UgcHealthViewModel = koinViewModel(),
-    ugcEmotionViewModel: UgcEmotionViewModel = koinViewModel(),
-    ugcLifeJoyViewModel: UgcLifeJoyViewModel = koinViewModel(),
-    ugcLifeExperienceViewModel: UgcLifeExperienceViewModel = koinViewModel(),
-    ugcMysticismViewModel: UgcMysticismViewModel = koinViewModel(),
 ) {
     val scope = rememberCoroutineScope()
     val logger = KotlinLogging.logger("UgcContent")
     val navSwitchMode by Prefs.navSwitchModeFlow.collectAsStateLazily { Prefs.navSwitchMode }
 
-    // 为当前选中的tab创建LazyGridState
     val currentLazyGridState = rememberLazyGridState()
     var focusOnContent by remember { mutableStateOf(false) }
     var topNavHasFocus by remember { mutableStateOf(false) }
 
-    // 根据设置获取过滤和排序后的导航项列表
     val ugcNavItems by ugcNavItemsFlow.collectAsState(
         initial = remember { parseUgcTopNavItemsOrder(Prefs.ugcNavItemsOrder) }
     )
 
-    // 处理空列表情况：如果全部被隐藏，强制显示第一个
     val effectiveNavItems = if (ugcNavItems.isEmpty()) {
         listOf(UgcTopNavItem.entries.first())
     } else {
         ugcNavItems
     }
 
-    // 使用remember的key参数确保只有在DrawerItem.UGC的tab状态变化时才重新计算
     var selectedTab by remember {
         mutableStateOf(
             currentSelectedTabs[DrawerItem.UGC]
@@ -133,61 +134,23 @@ fun UgcContent(
         )
     }
 
-    // 如果当前选中项被隐藏，则自动切换到第一个可见项
     LaunchedEffect(effectiveNavItems) {
         if (selectedTab !in effectiveNavItems) {
             selectedTab = effectiveNavItems.first()
         }
     }
 
-    // 获取所有ViewModels的映射
-    val viewModelMap = remember {
-        mapOf(
-            UgcTopNavItem.Douga to ugcDougaViewModel,
-            UgcTopNavItem.Game to ugcGameViewModel,
-            UgcTopNavItem.Kichiku to ugcKichikuViewModel,
-            UgcTopNavItem.Music to ugcMusicViewModel,
-            UgcTopNavItem.Dance to ugcDanceViewModel,
-            UgcTopNavItem.Cinephile to ugcCinephileViewModel,
-            UgcTopNavItem.Ent to ugcEntViewModel,
-            UgcTopNavItem.Knowledge to ugcKnowledgeViewModel,
-            UgcTopNavItem.Tech to ugcTechViewModel,
-            UgcTopNavItem.Information to ugcInformationViewModel,
-            UgcTopNavItem.Food to ugcFoodViewModel,
-            UgcTopNavItem.ShortPlay to ugcShortplayViewModel,
-            UgcTopNavItem.Car to ugcCarViewModel,
-            UgcTopNavItem.Fashion to ugcFashionViewModel,
-            UgcTopNavItem.Sports to ugcSportsViewModel,
-            UgcTopNavItem.Animal to ugcAnimalViewModel,
-            UgcTopNavItem.Vlog to ugcVlogViewModel,
-            UgcTopNavItem.Painting to ugcPaintingViewModel,
-            UgcTopNavItem.Ai to ugcAiViewModel,
-            UgcTopNavItem.Home to ugcHomeViewModel,
-            UgcTopNavItem.Outdoors to ugcOutdoorsViewModel,
-            UgcTopNavItem.Gym to ugcGymViewModel,
-            UgcTopNavItem.Handmake to ugcHandmakeViewModel,
-            UgcTopNavItem.Travel to ugcTravelViewModel,
-            UgcTopNavItem.Rural to ugcRuralViewModel,
-            UgcTopNavItem.Parenting to ugcParentingViewModel,
-            UgcTopNavItem.Health to ugcHealthViewModel,
-            UgcTopNavItem.Emotion to ugcEmotionViewModel,
-            UgcTopNavItem.LifeJoy to ugcLifeJoyViewModel,
-            UgcTopNavItem.LifeExperience to ugcLifeExperienceViewModel,
-            UgcTopNavItem.Mysticism to ugcMysticismViewModel
-        )
-    }
+    // Resolve only the active channel's ViewModel instead of instantiating all 31 eagerly.
+    val activeViewModel = ugcViewModelFor(selectedTab)
+    val loadedViewModels = remember { mutableMapOf<UgcTopNavItem, UgcViewModel>() }
+    loadedViewModels[selectedTab] = activeViewModel
 
-    // 当选中标签变化时，保存到全局状态并处理懒加载
     LaunchedEffect(selectedTab) {
         currentSelectedTabs[DrawerItem.UGC] = selectedTab.ordinal
-
-        // 取消所有其他ViewModel的延迟加载
-        viewModelMap.values.forEach { viewModel ->
-            viewModel.cancelDelayedLoad()
+        loadedViewModels.forEach { (tab, vm) ->
+            if (tab != selectedTab) vm.cancelDelayedLoad()
         }
-
-        // 为当前选中的ViewModel开始延迟加载
-        viewModelMap[selectedTab]?.loadDataWithDelay(300L)
+        activeViewModel.loadDataWithDelay(300L)
     }
 
     BackHandler(focusOnContent || topNavHasFocus) {
@@ -197,10 +160,6 @@ fun UgcContent(
             return@BackHandler
         }
         navFocusRequester.requestFocus(scope)
-        // 滚动到顶部（如果需要的话）
-        // scope.launch(Dispatchers.Main) {
-        //     currentLazyGridState.animateScrollToItem(0)
-        // }
     }
 
     Scaffold(
@@ -214,20 +173,21 @@ fun UgcContent(
                 initialSelectedItem = selectedTab,
                 navSwitchMode = navSwitchMode,
                 onSelectedChanged = { nav ->
-                    selectedTab = nav as UgcTopNavItem
-                    // 取消非selectedTab的所有延迟加载
-                    viewModelMap
-                        .filterKeys { it != selectedTab }
-                        .values
-                        .forEach { it.cancelDelayedLoad() }
-
+                    val nextTab = nav as UgcTopNavItem
+                    selectedTab = nextTab
+                    loadedViewModels.forEach { (tab, vm) ->
+                        if (tab != nextTab) vm.cancelDelayedLoad()
+                    }
                 },
                 onClick = { nav ->
-                    // 点击时立即加载数据
-                    viewModelMap[nav as UgcTopNavItem]?.reloadAll()
+                    val target = nav as UgcTopNavItem
+                    if (target == selectedTab) {
+                        activeViewModel.reloadAll()
+                    } else {
+                        loadedViewModels[target]?.reloadAll()
+                    }
                 },
                 onLeftKeyEvent = {
-                    // 顶部栏最左侧按左键时，跳转到左侧导航栏
                     drawerItemFocusRequesters[DrawerItem.UGC]?.requestFocus()
                 }
             )
@@ -239,29 +199,10 @@ fun UgcContent(
                 .fillMaxSize()
                 .onFocusChanged { focusOnContent = it.hasFocus }
         ) {
-            AnimatedContent(
-                targetState = selectedTab,
-                label = "ugc animated content",
-                transitionSpec = {
-                    val coefficient = 10
-                    val initialIndex = effectiveNavItems.indexOf(initialState)
-                        .takeIf { it >= 0 } ?: initialState.ordinal
-                    val targetIndex = effectiveNavItems.indexOf(targetState)
-                        .takeIf { it >= 0 } ?: targetState.ordinal
-                    if (targetIndex < initialIndex) {
-                        fadeIn() + slideInHorizontally { -it / coefficient } togetherWith
-                                fadeOut() + slideOutHorizontally { it / coefficient }
-                    } else {
-                        fadeIn() + slideInHorizontally { it / coefficient } togetherWith
-                                fadeOut() + slideOutHorizontally { -it / coefficient }
-                    }
-                }
-            ) { screen ->
-                UgcRegionScaffold(
-                    lazyGridState = currentLazyGridState,
-                    ugcViewModel = viewModelMap[screen]!!
-                )
-            }
+            UgcRegionScaffold(
+                lazyGridState = currentLazyGridState,
+                ugcViewModel = activeViewModel
+            )
         }
     }
 }

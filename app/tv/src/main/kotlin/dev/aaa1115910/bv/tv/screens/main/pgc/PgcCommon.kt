@@ -64,8 +64,6 @@ import dev.aaa1115910.bv.tv.activities.video.SeasonInfoActivity
 import dev.aaa1115910.bv.tv.util.keepGridFocus
 import dev.aaa1115910.bv.tv.util.ProvideListBringIntoViewSpec
 import dev.aaa1115910.bv.ui.theme.BVTheme
-import dev.aaa1115910.bv.util.ImageSize
-import dev.aaa1115910.bv.util.resizedImageUrl
 import dev.aaa1115910.bv.util.toast
 import dev.aaa1115910.bv.viewmodel.pgc.FeedListType
 import dev.aaa1115910.bv.viewmodel.pgc.PgcViewModel
@@ -204,7 +202,7 @@ fun PgcFeedVideoRow(
                     seasonId = feedItem.seasonId,
                     title = feedItem.title,
                     subTitle = feedItem.subTitle,
-                    cover = feedItem.cover.resizedImageUrl(ImageSize.SeasonCoverThumbnail),
+                    cover = feedItem.cover,
                     rating = feedItem.rating
                 ),
                 onClick = {
@@ -321,7 +319,7 @@ fun PgcFeedRankRow(
                             seasonId = feedItem.seasonId,
                             title = feedItem.title,
                             subTitle = feedItem.subTitle,
-                            cover = feedItem.cover.resizedImageUrl(ImageSize.SeasonCoverThumbnail),
+                            cover = feedItem.cover,
                             rating = feedItem.rating
                         ),
                         onClick = {

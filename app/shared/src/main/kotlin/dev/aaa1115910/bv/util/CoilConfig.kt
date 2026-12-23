@@ -18,8 +18,10 @@ import java.io.File
  */
 object CoilConfig {
 
-    private const val MEMORY_CACHE_PERCENT = 0.25 // 使用可用内存的 25%
-    private const val DISK_CACHE_SIZE = 512L * 1024 * 1024 // 512MB 磁盘缓存
+    private const val MEMORY_CACHE_PERCENT = 0.25
+    private const val TV_MEMORY_CACHE_PERCENT = 0.18
+    private const val DISK_CACHE_SIZE = 512L * 1024 * 1024 // 512MB
+    private const val TV_DISK_CACHE_SIZE = 256L * 1024 * 1024 // 256MB on TV
     private const val DISK_CACHE_DIRECTORY = "image_cache"
 
     // 抓取保持并发：缓存未命中时不必让每个可见卡片的 DNS/HTTP/磁盘读取串行化。
@@ -44,51 +46,44 @@ object CoilConfig {
      * 5. 开启网络请求优化
      */
     fun createImageLoader(context: Context): ImageLoader {
+        val isTv = DeviceUtil.isTvDevice(context)
         val builder = ImageLoader.Builder(context)
-        if (DeviceUtil.isTvDevice(context)) {
+        if (isTv) {
             builder
                 .fetcherDispatcher(tvImageFetchDispatcher)
                 .decoderDispatcher(tvImageDecodeDispatcher)
         } else {
-            // 使用 IO 调度器进行多线程并发加载
             builder.dispatcher(Dispatchers.IO)
         }
 
         return builder
-            // 配置内存缓存
             .memoryCache {
                 MemoryCache.Builder(context)
-                    .maxSizePercent(MEMORY_CACHE_PERCENT)
+                    .maxSizePercent(if (isTv) TV_MEMORY_CACHE_PERCENT else MEMORY_CACHE_PERCENT)
                     .build()
             }
-            // 配置磁盘缓存
             .diskCache {
                 DiskCache.Builder()
                     .directory(File(context.cacheDir, DISK_CACHE_DIRECTORY))
-                    .maxSizeBytes(DISK_CACHE_SIZE)
+                    .maxSizeBytes(if (isTv) TV_DISK_CACHE_SIZE else DISK_CACHE_SIZE)
                     .build()
             }
-            // 配置缓存策略
             .memoryCachePolicy(CachePolicy.ENABLED)
             .diskCachePolicy(CachePolicy.ENABLED)
             .networkCachePolicy(CachePolicy.ENABLED)
-            // 配置图片解码器
             .components {
-                // GIF 解码器
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                     add(ImageDecoderDecoder.Factory())
                 } else {
                     add(GifDecoder.Factory())
                 }
-                // SVG 解码器
                 add(SvgDecoder.Factory())
             }
-            // 启用 crossfade 动画
-            .crossfade(true)
-            .crossfade(200)
-            // 允许使用硬件位图以提高性能
+            // Disable global crossfade on TV to avoid extra alpha-blend frames while scrolling.
+            .crossfade(if (isTv) 0 else 200)
+            // Use RGB_565 for opaque covers to halve decode memory and texture upload cost.
+            .allowRgb565(true)
             .allowHardware(true)
-            // 尊重请求中的 CacheControl 头
             .respectCacheHeaders(true)
             .build()
     }

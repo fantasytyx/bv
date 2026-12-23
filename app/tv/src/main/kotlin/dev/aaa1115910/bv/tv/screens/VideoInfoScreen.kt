@@ -660,18 +660,24 @@ fun VideoInfoScreen(
             Box(
                 Modifier.padding(innerPadding)
             ) {
-                // 图片加载成功后，动画 alpha，从 0 -> 0.6f
                 val bgLoaded = remember { mutableStateOf(false) }
                 val animatedAlpha by animateFloatAsState(
                     targetValue = if (bgLoaded.value) 0.6f else 0f,
-                    animationSpec = tween(durationMillis = 500)
+                    animationSpec = tween(durationMillis = 300)
                 )
+                val coverUrl = videoDetailViewModel.videoDetail?.cover
+                val context = LocalContext.current
+                val bgImageRequest = remember(coverUrl) {
+                    coverUrl?.let { url ->
+                        ImageRequest.Builder(context)
+                            .data(url.resizedImageUrl(ImageSize.SmallVideoCardCover))
+                            .transformations(BlurTransformation(context, 16f, 4f))
+                            .build()
+                    }
+                }
                 AsyncImage(
                     modifier = Modifier.fillMaxSize(),
-                    model = ImageRequest.Builder(LocalContext.current)
-                        .data(videoDetailViewModel.videoDetail?.cover)
-                        .transformations(BlurTransformation(LocalContext.current, 20f, 5f))
-                        .build(),
+                    model = bgImageRequest,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     alpha = animatedAlpha,

@@ -76,11 +76,16 @@ internal class DanmakuPlayer(private val view: DanmakuView) {
         view.postInvalidateOnAnimation()
     }
 
+    @Volatile
+    private var lastFrameHadContent = true
+
     fun stop() {
         if (!started) return
         started = false
         releaseSemaphoreIfNeeded()
-        Choreographer.getInstance().removeFrameCallback(frameCallback)
+        actionHandler.post {
+            Choreographer.getInstance().removeFrameCallback(frameCallback)
+        }
     }
 
     fun release() {
@@ -140,7 +145,7 @@ internal class DanmakuPlayer(private val view: DanmakuView) {
         }
         lastEnabled = true
         if (isPlaying) startIfNeeded()
-        else if (started) { started = false; releaseSemaphoreIfNeeded(); Choreographer.getInstance().removeFrameCallback(frameCallback) }
+        else if (started) stop()
 
         val frameId = uiFrameId.incrementAndGet()
         engine.drainReleasedBitmaps(frameId)
@@ -244,7 +249,13 @@ internal class DanmakuPlayer(private val view: DanmakuView) {
                         drawSemaphore.acquire()
                         if (released || !started) return
                         engine.act()
-                        view.postInvalidateOnAnimation()
+                        val hasContent = engine.renderSnapshot().count > 0
+                        if (hasContent || lastFrameHadContent) {
+                            lastFrameHadContent = hasContent
+                            view.postInvalidateOnAnimation()
+                        } else {
+                            releaseSemaphoreIfNeeded()
+                        }
                     } catch (_: InterruptedException) {}
                 }
                 MSG_OP_SET -> {

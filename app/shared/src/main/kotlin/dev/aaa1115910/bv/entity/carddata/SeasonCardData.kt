@@ -1,8 +1,6 @@
 package dev.aaa1115910.bv.entity.carddata
 
 import dev.aaa1115910.biliapi.http.entity.search.SearchMediaResult
-import dev.aaa1115910.bv.util.ImageSize
-import dev.aaa1115910.bv.util.resizedImageUrl
 
 data class SeasonCardData(
     val seasonId: Int,
@@ -18,7 +16,7 @@ data class SeasonCardData(
                 seasonId = pgcItem.seasonId,
                 title = pgcItem.title,
                 subTitle = pgcItem.subTitle,
-                cover = pgcItem.cover.resizedImageUrl(ImageSize.SeasonCoverThumbnail),
+                cover = pgcItem.cover,
                 rating = pgcItem.rating,
                 badge = null
             )
