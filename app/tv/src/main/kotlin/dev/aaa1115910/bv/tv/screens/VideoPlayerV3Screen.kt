@@ -27,9 +27,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -111,6 +113,7 @@ import dev.aaa1115910.bv.player.entity.DefaultStartPosition
 import dev.aaa1115910.bv.player.entity.NextVideoStrategy
 import dev.aaa1115910.bv.tv.component.videocard.TabbedVideosPanel
 import dev.aaa1115910.bv.tv.component.live.LiveRoomListPanel
+import dev.aaa1115910.bv.tv.util.BvMediaSessionManager
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -371,6 +374,159 @@ fun VideoPlayerV3Screen(
         (context as Activity).finish()
     }
 
+    var mediaSessionDurationMs by remember { mutableLongStateOf(0L) }
+    val currentPrefsSnapshot by rememberUpdatedState(prefsSnapshot)
+
+    fun findAdjacentEpisode(delta: Int): VideoListItemData? {
+        val list = playerViewModel.availableVideoList
+        val currentIndex = list.indexOfFirst {
+            it is VideoListItemData && it.cid == playerViewModel.currentCid
+        }
+        if (currentIndex < 0) return null
+        return if (delta > 0) {
+            list.drop(currentIndex + 1).firstOrNull { it is VideoListItemData } as? VideoListItemData
+        } else {
+            list.take(currentIndex).lastOrNull { it is VideoListItemData } as? VideoListItemData
+        }
+    }
+
+    fun switchToEpisode(item: VideoListItemData) {
+        PlayedAidsCache.markPlayed(item.aid)
+        playerViewModel.title = item.title
+        playerViewModel.partTitle = item.partTitle
+        if (item.seasonId == null && playerViewModel.currentAid != item.aid) {
+            VideoInfoActivity.actionStart(
+                context = context,
+                aid = item.aid,
+                cid = item.cid,
+                fromPlayer = true
+            )
+        } else if (item.cid != null) {
+            playerViewModel.loadPlayUrl(
+                avid = item.aid,
+                cid = item.cid!!,
+                epid = item.epid,
+                seasonId = item.seasonId,
+                continuePlayNext = true
+            )
+        }
+    }
+
+    lateinit var mediaSessionManager: BvMediaSessionManager
+
+    fun pushMediaSessionState(
+        isPlaying: Boolean,
+        isBuffering: Boolean,
+        positionMs: Long,
+        durationMs: Long,
+        bufferedPositionMs: Long,
+    ) {
+        if (!playerViewModel.isLive && durationMs > 0L && mediaSessionDurationMs != durationMs) {
+            mediaSessionDurationMs = durationMs
+        }
+        mediaSessionManager.updatePlaybackState(
+            isPlaying = isPlaying,
+            isBuffering = isBuffering,
+            positionMs = positionMs,
+            bufferedPositionMs = bufferedPositionMs,
+            speed = playerViewModel.currentPlaySpeed,
+            isLive = playerViewModel.isLive,
+            canSkipNext = !playerViewModel.isLive && findAdjacentEpisode(1) != null,
+            canSkipPrevious = !playerViewModel.isLive && findAdjacentEpisode(-1) != null,
+        )
+    }
+
+    fun seekFromMediaSession(targetPositionMs: Long) {
+        if (playerViewModel.isLive) return
+        val player = playerViewModel.videoPlayer ?: return
+        val dur = player.duration.coerceAtLeast(0L)
+        val clamped = if (dur > 0L) targetPositionMs.coerceIn(0L, dur) else targetPositionMs.coerceAtLeast(0L)
+        player.seekTo(clamped)
+        danmakuView.notifySeek(clamped)
+        val bufPos = if (dur > 0L) dur * player.bufferedPercentage.coerceIn(0, 100) / 100L else 0L
+        pushMediaSessionState(
+            isPlaying = player.isPlaying,
+            isBuffering = false,
+            positionMs = clamped,
+            durationMs = dur,
+            bufferedPositionMs = bufPos,
+        )
+    }
+
+    mediaSessionManager = remember {
+        BvMediaSessionManager(
+            context = context,
+            onPlay = {
+                playerViewModel.videoPlayer?.start()
+            },
+            onPause = {
+                playerViewModel.videoPlayer?.pause()
+            },
+            onSeekTo = { pos ->
+                seekFromMediaSession(pos)
+            },
+            onFastForward = {
+                val player = playerViewModel.videoPlayer ?: return@BvMediaSessionManager
+                seekFromMediaSession(player.currentPosition + currentPrefsSnapshot.seekForwardStep * 1000L)
+            },
+            onRewind = {
+                val player = playerViewModel.videoPlayer ?: return@BvMediaSessionManager
+                seekFromMediaSession(player.currentPosition - currentPrefsSnapshot.seekBackwardStep * 1000L)
+            },
+            onSetPlaybackSpeed = { speed ->
+                if (!playerViewModel.isLive) {
+                    val player = playerViewModel.videoPlayer ?: return@BvMediaSessionManager
+                    Prefs.currentPlaySpeed = speed
+                    playerViewModel.currentPlaySpeed = speed
+                    player.speed = speed
+                    val dur = player.duration.coerceAtLeast(0L)
+                    val bufPos = if (dur > 0L) dur * player.bufferedPercentage.coerceIn(0, 100) / 100L else 0L
+                    pushMediaSessionState(
+                        isPlaying = player.isPlaying,
+                        isBuffering = false,
+                        positionMs = player.currentPosition.coerceAtLeast(0L),
+                        durationMs = dur,
+                        bufferedPositionMs = bufPos,
+                    )
+                }
+            },
+            onSkipToNext = {
+                findAdjacentEpisode(1)?.let { switchToEpisode(it) }
+            },
+            onSkipToPrevious = {
+                findAdjacentEpisode(-1)?.let { switchToEpisode(it) }
+            },
+        )
+    }
+
+    DisposableEffect(mediaSessionManager) {
+        onDispose {
+            mediaSessionManager.release()
+        }
+    }
+
+    LaunchedEffect(
+        playerViewModel.title,
+        playerViewModel.partTitle,
+        playerViewModel.upName,
+        playerViewModel.isLive,
+        mediaSessionDurationMs,
+    ) {
+        val subtitle = buildString {
+            if (playerViewModel.upName.isNotBlank()) append(playerViewModel.upName)
+            if (playerViewModel.partTitle.isNotBlank() && playerViewModel.partTitle != playerViewModel.title) {
+                if (isNotEmpty()) append(" · ")
+                append(playerViewModel.partTitle)
+            }
+        }
+        mediaSessionManager.updateMetadata(
+            title = playerViewModel.title,
+            subtitle = subtitle,
+            durationMs = mediaSessionDurationMs,
+            isLive = playerViewModel.isLive,
+        )
+    }
+
     CompositionLocalProvider(
         LocalVideoPlayerSeekThumbData provides VideoPlayerSeekThumbData(
             idleIcon = playerViewModel.playerIconIdle,
@@ -524,6 +680,15 @@ fun VideoPlayerV3Screen(
                 },
                 viewerCountText = viewerCountText,
                 isShowSkipTip = autoActionTipVisible,
+                onPlaybackStateChange = { playing, buffering, pos, dur, bufPos ->
+                    pushMediaSessionState(
+                        isPlaying = playing,
+                        isBuffering = buffering,
+                        positionMs = pos,
+                        durationMs = dur,
+                        bufferedPositionMs = bufPos,
+                    )
+                },
                 danmakuView = danmakuView,
                 onToggleRelatedVideos = { state ->
                     playerViewModel.showRelatedVideos = if (playerViewModel.relatedVideos.isNotEmpty() || playerViewModel.preloadedVideoList.isNotEmpty()) state else false
