@@ -31,7 +31,7 @@ import androidx.tv.material3.DenseListItem
 import androidx.tv.material3.Icon
 import androidx.tv.material3.ListItemDefaults
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 
 @Composable
 fun MenuListItem(
@@ -70,7 +70,7 @@ fun MenuListItem(
                         enter = fadeIn(),
                         exit = fadeOut()
                     ) {
-                        Text(
+                        TvText(
                             modifier = Modifier.fillMaxWidth(),
                             text = text,
                             style = MaterialTheme.typography.titleLarge,

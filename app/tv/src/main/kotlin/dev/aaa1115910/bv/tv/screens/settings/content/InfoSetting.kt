@@ -23,7 +23,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.bv.R
 import dev.aaa1115910.bv.tv.activities.settings.MediaCodecActivity
 import dev.aaa1115910.bv.tv.screens.settings.SettingsMenuNavItem
@@ -96,7 +96,7 @@ fun InfoSetting(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(
+        TvText(
             text = SettingsMenuNavItem.Info.getDisplayName(context),
             style = MaterialTheme.typography.displaySmall
         )
@@ -104,30 +104,30 @@ fun InfoSetting(
         Column(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(text = stringResource(R.string.settings_info_manufacturer, Build.MANUFACTURER))
-            Text(
+            TvText(text = stringResource(R.string.settings_info_manufacturer, Build.MANUFACTURER))
+            TvText(
                 text = stringResource(R.string.settings_info_model, Build.MODEL, Build.PRODUCT)
             )
-            Text(text = stringResource(R.string.settings_info_system, Build.VERSION.RELEASE))
-            Text(
+            TvText(text = stringResource(R.string.settings_info_system, Build.VERSION.RELEASE))
+            TvText(
                 text = stringResource(
                     R.string.settings_info_screen,
                     *arrayOf<Any>(screenInfo.first, screenInfo.second, screenInfo.third)
                 )
             )
             if (Build.VERSION.SDK_INT >= 31)
-                Text(
+                TvText(
                     text = stringResource(
                         R.string.settings_info_soc, Build.SOC_MANUFACTURER, Build.SOC_MODEL
                     )
                 )
-            Text(
+            TvText(
                 text = stringResource(
                     R.string.settings_info_memory,
                     *memoryInfo.toList().toTypedArray()
                 )
             )
-            Text(
+            TvText(
                 text = stringResource(
                     R.string.settings_info_storage,
                     *storageInfo.toList().toTypedArray()
@@ -137,7 +137,7 @@ fun InfoSetting(
         Button(onClick = {
             context.startActivity(Intent(context, MediaCodecActivity::class.java))
         }) {
-            Text(stringResource(id = R.string.title_activity_media_codec))
+            TvText(stringResource(id = R.string.title_activity_media_codec))
         }
     }
 }

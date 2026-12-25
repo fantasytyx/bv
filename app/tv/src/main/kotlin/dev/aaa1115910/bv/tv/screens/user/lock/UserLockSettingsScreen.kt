@@ -31,7 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.bv.R
 import dev.aaa1115910.bv.entity.db.UserDB
 import dev.aaa1115910.bv.repository.UserRepository
@@ -198,7 +198,7 @@ private fun UserLockSettingsContent(
                     .padding(top = 64.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(
+                TvText(
                     text = when (inputState) {
                         InputState.InputOldPassword -> stringResource(R.string.user_lock_title_input_old_password)
                         InputState.InputNewPassword -> stringResource(R.string.user_lock_title_input_new_password)
@@ -221,7 +221,7 @@ private fun UserLockSettingsContent(
                 }
             }
 
-            Text(
+            TvText(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 96.dp),
@@ -229,7 +229,7 @@ private fun UserLockSettingsContent(
                 style = MaterialTheme.typography.displayLarge
             )
 
-            Text(
+            TvText(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 48.dp),

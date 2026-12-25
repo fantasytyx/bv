@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -111,6 +110,10 @@ fun RecommendScreen(
     val padding = dimensionResource(R.dimen.grid_padding)
     val spacedBy = dimensionResource(R.dimen.grid_spacedBy)
     ProvideListBringIntoViewSpec {
+        if (recommendViewModel.loading && recommendViewModel.recommendVideoList.isEmpty()) {
+            LoadingTip(modifier = Modifier.fillMaxSize())
+            return@ProvideListBringIntoViewSpec
+        }
         LazyVerticalGrid(
             modifier = modifier
                 .fillMaxSize()
@@ -153,17 +156,6 @@ fun RecommendScreen(
                     onLongClick = {onLongClickVideo(item) },
                     onFocus = { currentFocusedIndex = index }
                 )
-            }
-
-            if (recommendViewModel.loading && recommendViewModel.recommendVideoList.isEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }, contentType = "loading") {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        LoadingTip()
-                    }
-                }
             }
         }
     }

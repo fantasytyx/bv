@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -57,7 +56,7 @@ import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import coil.compose.AsyncImage
 import dev.aaa1115910.bv.R
 import dev.aaa1115910.bv.tv.component.LoadingTip
@@ -115,7 +114,7 @@ fun FollowScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
+                    TvText(
                         text = stringResource(R.string.user_homepage_follow),
                         fontSize = titleFontSize.sp
                     )
@@ -146,7 +145,7 @@ fun FollowScreen(
                             )
                         })
                     )
-                    Text(
+                    TvText(
                         modifier = Modifier.offset(y = 8.dp),
                         text = stringResource(
                             R.string.load_data_count_no_more,
@@ -158,6 +157,14 @@ fun FollowScreen(
             }
         }
     ) { innerPadding ->
+        if (followViewModel.updating) {
+            LoadingTip(
+                modifier = Modifier
+                    .padding(innerPadding)
+                    .fillMaxSize()
+            )
+            return@Scaffold
+        }
         LazyVerticalGrid(
             modifier = Modifier.padding(innerPadding).focusRestorer(),
             columns = GridCells.Fixed(3),
@@ -165,42 +172,29 @@ fun FollowScreen(
             verticalArrangement = Arrangement.spacedBy(18.dp),
             horizontalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            if (!followViewModel.updating) {
-                itemsIndexed(
-                    items = filteredUsers,
-                    key = { index, up -> "$index-up-${up.mid}" }
-                ) { index, up ->
-                    val upCardModifier =
-                        if (index == 0) Modifier.focusRequester(defaultFocusRequester) else Modifier
-                    UpCard(
-                        modifier = upCardModifier,
-                        face = up.avatar,
-                        sign = up.sign,
-                        username = up.name,
-                        onFocusChange = {
-                            if (it) currentIndex = index
-                        },
-                        onClick = {
-                            UpInfoActivity.actionStart(
-                                context = context,
-                                mid = up.mid,
-                                name = up.name,
-                                face = up.avatar
-                            )
-                        }
-                    )
-                }
-            } else {
-                item(
-                    span = { GridItemSpan(3) }
-                ) {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        LoadingTip()
+            itemsIndexed(
+                items = filteredUsers,
+                key = { index, up -> "$index-up-${up.mid}" }
+            ) { index, up ->
+                val upCardModifier =
+                    if (index == 0) Modifier.focusRequester(defaultFocusRequester) else Modifier
+                UpCard(
+                    modifier = upCardModifier,
+                    face = up.avatar,
+                    sign = up.sign,
+                    username = up.name,
+                    onFocusChange = {
+                        if (it) currentIndex = index
+                    },
+                    onClick = {
+                        UpInfoActivity.actionStart(
+                            context = context,
+                            mid = up.mid,
+                            name = up.name,
+                            face = up.avatar
+                        )
                     }
-                }
+                )
             }
         }
     }
@@ -256,13 +250,13 @@ fun UpCard(
                 )
             }
             Column {
-                Text(
+                TvText(
                     text = username,
                     style = MaterialTheme.typography.titleLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text(
+                TvText(
                     text = sign,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis

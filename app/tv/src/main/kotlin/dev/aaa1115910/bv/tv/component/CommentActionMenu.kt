@@ -21,7 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.OutlinedButton
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.biliapi.entity.reply.Comment
 import dev.aaa1115910.biliapi.repositories.CommentRepository
 import dev.aaa1115910.bv.util.Prefs
@@ -208,14 +208,14 @@ private fun DeleteCommentConfirmDialog(
 
     TvAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(text = "删除评论") },
-        text = { Text(text = "删除后无法恢复，确定删除这条评论吗？") },
+        title = { TvText(text = "删除评论") },
+        text = { TvText(text = "删除后无法恢复，确定删除这条评论吗？") },
         confirmButton = {
             Button(
                 modifier = Modifier.padding(end = 8.dp),
                 onClick = onConfirm
             ) {
-                Text(text = "删除")
+                TvText(text = "删除")
             }
         },
         dismissButton = {
@@ -223,7 +223,7 @@ private fun DeleteCommentConfirmDialog(
                 modifier = Modifier.focusRequester(dismissFocusRequester),
                 onClick = onDismiss
             ) {
-                Text(text = "取消")
+                TvText(text = "取消")
             }
         }
     )

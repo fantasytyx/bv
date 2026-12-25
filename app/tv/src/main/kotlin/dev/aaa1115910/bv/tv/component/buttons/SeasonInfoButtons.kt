@@ -27,7 +27,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.IconButton
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButtonDefaults
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.bv.ui.theme.BVTheme
 import dev.aaa1115910.bv.util.focusedBorder
 
@@ -65,10 +65,10 @@ fun SeasonInfoButtons(
                         imageVector = Icons.Rounded.PlayArrow,
                         contentDescription = null
                     )
-                    Text(text = if (lastPlayedIndex == -1) "开始播放" else lastPlayedTitle)
+                    TvText(text = if (lastPlayedIndex == -1) "开始播放" else lastPlayedTitle)
                 }
             } else {
-                Text(text = publishDate)
+                TvText(text = publishDate)
             }
         }
         // 追番按钮
@@ -87,7 +87,7 @@ fun SeasonInfoButtons(
                 .clickable { onShowComment() },
             verticalArrangement = Arrangement.Center,
         ) {
-            Text(
+            TvText(
                 text = "评论>>",
                 color = MaterialTheme.colorScheme.onSurface
             )

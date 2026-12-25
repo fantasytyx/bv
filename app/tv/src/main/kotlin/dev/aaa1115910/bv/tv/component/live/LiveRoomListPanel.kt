@@ -22,7 +22,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.biliapi.entity.live.LiveRoomItem
 import kotlinx.coroutines.delay
 
@@ -66,7 +66,7 @@ fun LiveRoomListPanel(
                 )
             )
     ) {
-        Text(
+        TvText(
             modifier = Modifier.padding(start = 36.dp, top = 3.dp, bottom = 3.dp),
             text = "直播列表",
             fontSize = titleFontSize.sp

@@ -87,6 +87,8 @@ class HistoryViewModel(
                         HistoryItemType.Unknown -> null
                     },
                     historyKid = historyItem.kid,
+                    historyCid = historyItem.cid.takeIf { it > 0 },
+                    historyProgress = historyItem.progress.takeIf { it > 0 },
                     historyBadgeText = historyItem.badge,
                     favoriteItemType = if (isPgc) FavoriteItemType.Pgc else FavoriteItemType.Video
                 )

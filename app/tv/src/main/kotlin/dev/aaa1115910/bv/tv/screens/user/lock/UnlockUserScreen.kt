@@ -34,7 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.bv.R
 import dev.aaa1115910.bv.util.ifElse
 import dev.aaa1115910.bv.entity.db.UserDB
@@ -175,7 +175,7 @@ private fun UnlockUserContent(
                     .padding(top = 64.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(
+                TvText(
                     text = when (unlockState) {
                         UnlockState.ChooseUser -> stringResource(R.string.user_lock_title_choose_user)
                         UnlockState.InputPassword -> stringResource(R.string.user_lock_title_input_password)
@@ -213,7 +213,7 @@ private fun UnlockUserContent(
                 }
             }
 
-            Text(
+            TvText(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 96.dp),
@@ -222,7 +222,7 @@ private fun UnlockUserContent(
             )
 
             if (unlockState == UnlockState.InputPassword) {
-                Text(
+                TvText(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(bottom = 48.dp),

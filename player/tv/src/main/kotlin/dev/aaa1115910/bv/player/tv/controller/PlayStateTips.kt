@@ -35,7 +35,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import androidx.tv.material3.darkColorScheme
 import dev.aaa1115910.bv.player.entity.LocalVideoPlayerPaymentData
 import dev.aaa1115910.bv.player.entity.LocalVideoPlayerStateData
@@ -161,7 +161,7 @@ fun BufferingTip(
                 color = Color.White,
                 strokeWidth = 2.dp
             )
-            Text(
+            TvText(
                 modifier = Modifier,
                 text = "缓冲中...$speed",
                 fontSize = 22.sp
@@ -186,13 +186,13 @@ fun PlayErrorTip(
             modifier = Modifier.padding(16.dp, 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
+            TvText(
                 text = "播放器正在抽风",
                 style = MaterialTheme.typography.titleLarge
             )
-            Text(text = " _(:з」∠)_")
+            TvText(text = " _(:з」∠)_")
             Spacer(modifier = Modifier.height(12.dp))
-            Text(text = "错误信息：${exception.message}")
+            TvText(text = "错误信息：${exception.message}")
         }
     }
 }
@@ -235,12 +235,12 @@ fun PaidRequireTip(
             modifier = Modifier.padding(16.dp, 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
+            TvText(
                 text = "当前为试看片段，请购买影片",
                 style = MaterialTheme.typography.titleLarge
             )
             // TODO 使用颜文字显示影片价格
-            // Text(text = "(・∀・)つ㊿")
+            // TvText(text = "(・∀・)つ㊿")
             Spacer(modifier = Modifier.height(12.dp))
             AnimatedVisibility(visible = qrImage != null) {
                 Image(bitmap = qrImage!!, contentDescription = "EP$epid QR Code")

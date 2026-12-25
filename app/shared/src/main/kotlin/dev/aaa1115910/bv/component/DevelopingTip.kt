@@ -11,7 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.bv.ui.theme.BVTheme
 
 @Composable
@@ -21,11 +21,11 @@ fun DevelopingTip(modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
-        Text(
+        TvText(
             text = "\uD83D\uDEA7",
             style = MaterialTheme.typography.displayLarge
         )
-        Text(
+        TvText(
             text = "前方施工 请绕行",
             style = MaterialTheme.typography.titleLarge
         )

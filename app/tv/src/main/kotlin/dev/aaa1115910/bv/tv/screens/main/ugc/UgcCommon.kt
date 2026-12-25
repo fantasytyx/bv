@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -104,6 +103,13 @@ fun UgcRegionScaffold(
     val padding = dimensionResource(R.dimen.grid_padding)
     val spacedBy = dimensionResource(R.dimen.grid_spacedBy)
     ProvideListBringIntoViewSpec {
+        if (ugcViewModel.updating &&
+            ugcViewModel.ugcItems.isEmpty() &&
+            !(ugcViewModel.showCarousel && ugcViewModel.carouselItems.isNotEmpty())
+        ) {
+            LoadingTip(modifier = Modifier.fillMaxSize())
+            return@ProvideListBringIntoViewSpec
+        }
         LazyVerticalGrid(
             modifier = if (ugcViewModel.showCarousel && ugcViewModel.carouselItems.isNotEmpty()) {
                 modifier
@@ -198,17 +204,6 @@ fun UgcRegionScaffold(
                     onLongClick = {onLongClickVideo(item) },
                     onFocus = { currentFocusedIndex = index }
                 )
-            }
-
-            if (ugcViewModel.updating) {
-                item(span = { GridItemSpan(maxLineSpan) }, contentType = "loading") {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(80.dp),
-                        contentAlignment = Alignment.Center
-                    ) { LoadingTip() }
-                }
             }
         }
     }

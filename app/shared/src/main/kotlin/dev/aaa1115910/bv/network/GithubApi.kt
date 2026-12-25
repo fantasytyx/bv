@@ -28,8 +28,15 @@ import java.util.concurrent.TimeUnit
 object GithubApi {
     private const val OWNER = "fantasytyx"
     private const val REPO = "bv"
-    private const val PROXY_URL = "https://ghfast.top/"
     private const val API_URL = "https://api.github.com"
+
+    /** 更新文件下载代理列表，每次随机选一个 */
+    private val PROXY_URLS = listOf(
+        "https://gh-proxy.com/",
+        "https://gh.monlor.com/",
+        "https://wget.la/",
+        "https://gh-proxy.org/",
+    )
 
     /** 分页拉取 release 的最大页数，避免服务端/代理异常时无限发包 */
     private const val MAX_RELEASE_PAGES = 3
@@ -146,8 +153,8 @@ object GithubApi {
 
     /**
      * 下载更新文件
-     * 策略：大陆用户优先使用 ghfast.top 代理，非大陆用户优先使用直连
-     * 代理格式：https://ghfast.top/{原下载地址}
+     * 策略：大陆用户优先使用随机代理，非大陆用户优先使用直连
+     * 代理格式：{代理地址}{原下载地址}
      */
     suspend fun downloadUpdate(
         release: Release,
@@ -159,51 +166,28 @@ object GithubApi {
             else release.assets.firstOrNull { it.name.contains("alpha") || it.name.contains("release") }?.browserDownloadUrl
         downloadUrl ?: throw IllegalStateException("Didn't find download url")
         val isMainlandChina = NetworkUtil.isMainlandChina()
+        val proxyUrl = PROXY_URLS.random() + downloadUrl
 
-        if (isMainlandChina) {
-            // 先尝试代理
-            val proxyUrl = PROXY_URL + downloadUrl
-            val proxyResult = runCatching {
-                downloadFile(proxyUrl, file, downloadListener)
-            }
-            if (proxyResult.isSuccess) {
-                logger.info { "Download successful via proxy" }
-                return
-            }
-            logger.warn(proxyResult.exceptionOrNull()) { "Proxy download failed, trying direct connection" }
-
-            // 代理失败，使用直连
-            try {
-                downloadFile(downloadUrl, file, downloadListener)
-                logger.info { "Download successful via direct connection" }
-            } catch (e: Exception) {
-                logger.error(e) { "Direct download failed" }
-                throw e
-            }
+        val attempts = if (isMainlandChina) {
+            listOf(proxyUrl to "proxy", downloadUrl to "direct connection")
         } else {
-            // 先尝试直连
-            val directResult = runCatching {
-                downloadFile(downloadUrl, file, downloadListener)
-            }
-
-            if (directResult.isSuccess) {
-                logger.info { "Download successful via direct connection" }
-                return
-            }
-
-            logger.warn(directResult.exceptionOrNull()) { "Direct download failed, trying proxy" }
-
-            // 直连失败，使用代理
-            val proxyUrl = PROXY_URL + downloadUrl
-            logger.info { "Trying proxy: $proxyUrl" }
+            listOf(downloadUrl to "direct connection", proxyUrl to "proxy")
+        }
+        var lastError: Throwable? = null
+        for ((url, label) in attempts) {
             try {
-                downloadFile(proxyUrl, file, downloadListener)
-                logger.info { "Download successful via proxy" }
-            } catch (e: Exception) {
-                logger.error(e) { "Proxy download failed" }
+                downloadFile(url, file, downloadListener)
+                logger.info { "Download successful via $label" }
+                return
+            } catch (e: CancellationException) {
+                // 取消（如关闭更新弹窗）时立即终止，不再继续尝试后续地址
                 throw e
+            } catch (e: Exception) {
+                lastError = e
+                logger.warn(e) { "Download via $label failed" }
             }
         }
+        throw lastError!!
     }
 
     /**
@@ -240,43 +224,43 @@ object GithubApi {
             results.appendLine("   失败: ${e.message}")
         }
 
-        // 2. 测试代理下载（使用实际的 APK 下载链接）
-        results.appendLine("\n2. 测试代理下载 (ghfast.top):")
-        try {
-            // 获取实际的 APK 下载链接
-            val downloadUrl = release?.assets
-                ?.firstOrNull { it.name.endsWith(".apk") }
-                ?.browserDownloadUrl
-            
-            if (downloadUrl == null) {
-                results.appendLine("   未找到 APK 下载链接")
-            } else {
-                val proxyUrl = PROXY_URL + downloadUrl
-                results.appendLine("   代理链接: $proxyUrl")
-                
-                // HEAD 请求探测代理可用性，不下载整个文件；newBuilder 复用共享连接池
-                val probeClient = AppHttpClient.okHttpClient.newBuilder()
-                    .connectTimeout(5, TimeUnit.SECONDS)
-                    .readTimeout(10, TimeUnit.SECONDS)
-                    .build()
-                val response = probeClient.newCall(
-                    Request.Builder()
-                        .url(proxyUrl)
-                        .head()
-                        .header("User-Agent", BiliApiConstants.USER_AGENT_WEB)
-                        .build()
-                ).execute()
+        // 2. 测试各代理下载（使用实际的 APK 下载链接）
+        results.appendLine("\n2. 测试代理下载:")
+        // 获取实际的 APK 下载链接
+        val downloadUrl = release?.assets
+            ?.firstOrNull { it.name.endsWith(".apk") }
+            ?.browserDownloadUrl
 
-                response.use {
-                    if (it.code in 200..399) {
-                        results.appendLine("   代理可用 ✓ (状态码: ${it.code})")
-                    } else {
-                        results.appendLine("   代理响应异常 ✗ (状态码: ${it.code})")
+        if (downloadUrl == null) {
+            results.appendLine("   未找到 APK 下载链接")
+        } else {
+            // HEAD 请求探测代理可用性，不下载整个文件；newBuilder 复用共享连接池
+            val probeClient = AppHttpClient.okHttpClient.newBuilder()
+                .connectTimeout(5, TimeUnit.SECONDS)
+                .readTimeout(10, TimeUnit.SECONDS)
+                .build()
+            for (proxy in PROXY_URLS) {
+                val proxyUrl = proxy + downloadUrl
+                try {
+                    val response = probeClient.newCall(
+                        Request.Builder()
+                            .url(proxyUrl)
+                            .head()
+                            .header("User-Agent", BiliApiConstants.USER_AGENT_WEB)
+                            .build()
+                    ).execute()
+
+                    response.use {
+                        if (it.code in 200..399) {
+                            results.appendLine("   $proxy 可用 ✓ (状态码: ${it.code})")
+                        } else {
+                            results.appendLine("   $proxy 响应异常 ✗ (状态码: ${it.code})")
+                        }
                     }
+                } catch (e: Exception) {
+                    results.appendLine("   $proxy 失败: ${e.message}")
                 }
             }
-        } catch (e: Exception) {
-            results.appendLine("   代理失败: ${e.message}")
         }
 
         return results.toString()

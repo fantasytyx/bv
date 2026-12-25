@@ -26,7 +26,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import com.geetest.sdk.GT3ConfigBean
 import com.geetest.sdk.GT3ErrorBean
 import com.geetest.sdk.GT3GeetestUtils
@@ -176,7 +176,7 @@ fun SmsLoginContent(
                         // Clear captcha data when phone number changed
                         smsLoginViewModel.clearCaptchaData()
                     },
-                    label = { Text(text = stringResource(R.string.sms_login_phone_number)) },
+                    label = { TvText(text = stringResource(R.string.sms_login_phone_number)) },
                     maxLines = 1,
                     shape = MaterialTheme.shapes.medium,
                     keyboardOptions = KeyboardOptions(
@@ -188,7 +188,7 @@ fun SmsLoginContent(
                     )
                 )
                 Button(onClick = { sendSms() }) {
-                    Text(text = stringResource(R.string.sms_login_button_send_sms))
+                    TvText(text = stringResource(R.string.sms_login_button_send_sms))
                 }
             }
             Row(
@@ -198,7 +198,7 @@ fun SmsLoginContent(
                 OutlinedTextField(
                     value = codeText,
                     onValueChange = { codeText = it },
-                    label = { Text(text = stringResource(R.string.sms_login_code)) },
+                    label = { TvText(text = stringResource(R.string.sms_login_code)) },
                     maxLines = 1,
                     shape = MaterialTheme.shapes.medium,
                     keyboardOptions = KeyboardOptions(
@@ -212,7 +212,7 @@ fun SmsLoginContent(
                     )
                 )
                 Button(onClick = { loginWithSms() }) {
-                    Text(text = stringResource(R.string.sms_login_button_login))
+                    TvText(text = stringResource(R.string.sms_login_button_login))
                 }
             }
         }

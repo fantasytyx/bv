@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.biliapi.entity.video.Subtitle
 import dev.aaa1115910.bv.player.AbstractVideoPlayer
 import dev.aaa1115910.bv.player.entity.Audio
@@ -549,7 +549,7 @@ fun VideoPlayerController(
                     .clip(MaterialTheme.shapes.medium)
                     .background(Color.Black.copy(alpha = 0.35f))
             ) {
-                Text(
+                TvText(
                     modifier = Modifier.padding(8.dp),
                     text = debugInfo,
                     style = MaterialTheme.typography.bodySmall
@@ -570,7 +570,7 @@ fun VideoPlayerController(
                     .clip(MaterialTheme.shapes.extraLarge)
                     .background(Color.Black.copy(alpha = 0.2f))
             ) {
-                Text(
+                TvText(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                     text = "${videoPlayerConfigData.longPressSpeed}x 加速播放中",
                     style = MaterialTheme.typography.bodySmall,

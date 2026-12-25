@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import coil.compose.AsyncImage
 import dev.aaa1115910.biliapi.entity.reply.Comment
 import dev.aaa1115910.bv.tv.util.onMenuKeyDown
@@ -101,7 +101,7 @@ fun SubCommentItem(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 // 用户名
-                Text(
+                TvText(
                     text = comment.member.name,
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.White.copy(alpha = 0.7f)
@@ -125,12 +125,12 @@ fun SubCommentItem(
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Text(
+                    TvText(
                         text = comment.timeDesc,
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.5f)
                     )
-                    Text(
+                    TvText(
                         text = "${comment.like} 赞",
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.5f)
@@ -238,7 +238,7 @@ fun SubCommentRootItem(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text(
+                    TvText(
                         text = comment.member.name,
                         style = MaterialTheme.typography.bodyMedium,
                         color = Color.White.copy(alpha = 0.7f)
@@ -263,12 +263,12 @@ fun SubCommentRootItem(
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        Text(
+                        TvText(
                             text = comment.timeDesc,
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.White.copy(alpha = 0.5f)
                         )
-                        Text(
+                        TvText(
                             text = "${comment.like} 赞",
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.White.copy(alpha = 0.5f)
@@ -279,7 +279,7 @@ fun SubCommentRootItem(
 
             // 展开/收起提示（仅内容超出高度限制时显示）
             if (contentExceedsLimit) {
-                Text(
+                TvText(
                     text = if (expanded) "右键收起 <<" else "右键展开 >>",
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.White,

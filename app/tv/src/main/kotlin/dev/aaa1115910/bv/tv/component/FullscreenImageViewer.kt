@@ -43,7 +43,7 @@ import androidx.compose.material.icons.filled.ZoomIn
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import coil.compose.AsyncImagePainter
 import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
@@ -320,7 +320,7 @@ fun FullscreenImageViewer(
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
+                        TvText(
                             text = "${currentIndex + 1}/${pictures.size}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = Color.White
@@ -333,7 +333,7 @@ fun FullscreenImageViewer(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.size(2.dp))
-                        Text(
+                        TvText(
                             text = "${(scale * 100).toInt()}%",
                             style = MaterialTheme.typography.bodyMedium,
                             color = Color.White

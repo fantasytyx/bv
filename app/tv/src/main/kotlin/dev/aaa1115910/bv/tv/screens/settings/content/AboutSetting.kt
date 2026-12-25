@@ -22,7 +22,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.bv.BuildConfig
 import dev.aaa1115910.bv.R
 import dev.aaa1115910.bv.network.GithubApi
@@ -69,7 +69,7 @@ fun AboutSetting(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
+            TvText(
                 text = SettingsMenuNavItem.About.getDisplayName(context),
                 style = MaterialTheme.typography.displaySmall
             )
@@ -77,12 +77,12 @@ fun AboutSetting(
             Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
+                TvText(
                     text = stringResource(R.string.about_statement),
                     style = MaterialTheme.typography.titleMedium,
                     color = Color.Red
                 )
-                Text(
+                TvText(
                     text = stringResource(
                         R.string.settings_version_current_version,
                         "${BuildConfig.VERSION_NAME}.${BuildConfig.BUILD_TYPE}"
@@ -91,7 +91,7 @@ fun AboutSetting(
                 Row(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
+                    TvText(
                         text = stringResource(
                             R.string.settings_version_latest_version,
                             latestVersionName
@@ -100,16 +100,16 @@ fun AboutSetting(
                 }
             }
             Button(onClick = { showUpdateDialog = true }) {
-                Text(text = stringResource(R.string.settings_version_check_update_button))
+                TvText(text = stringResource(R.string.settings_version_check_update_button))
             }
         }
         Column(
             modifier = Modifier.align(Alignment.BottomCenter)
         ) {
-            Text(
+            TvText(
                 text = "https://github.com/fantasytyx/bv"
             )
-            Text(
+            TvText(
                 text = "forked from aaa1115910/bv",
                 style = MaterialTheme.typography.labelMedium
             )

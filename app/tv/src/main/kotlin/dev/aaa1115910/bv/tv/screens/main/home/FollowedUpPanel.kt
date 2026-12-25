@@ -64,8 +64,9 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import coil.compose.AsyncImage
+import dev.aaa1115910.bv.tv.component.LoadingTip
 import dev.aaa1115910.bv.tv.util.rememberDelayedImeEditable
 import dev.aaa1115910.bv.tv.util.requestFocusWithRetry
 import dev.aaa1115910.bv.util.FollowedUp
@@ -186,7 +187,7 @@ fun FollowedUpPanel(
                     }
                 }
             )
-            Text(text = "已关注 UP", style = MaterialTheme.typography.titleSmall)
+            TvText(text = "已关注 UP", style = MaterialTheme.typography.titleSmall)
         }
         PanelSearchBar(
             state = searchState,
@@ -380,23 +381,23 @@ private fun PanelIconButton(
 @Composable
 private fun PanelStatus(viewModel: FollowedUpPanelViewModel) {
     val loading = viewModel.loading
-    // 「加载失败 → 加载中」复用同一个可聚焦节点，切换时只换文案和动作：换成另一种 Composable 时，
+    // 「加载失败 → 加载中」复用同一个可聚焦节点，切换时只换内容：换成另一种 Composable 节点时，
     // Compose 会直接清掉当前焦点（`FocusTargetNode.onDetach` → `clearFocus`），遥控器就按不动了，
-    // 而这里恰恰是列表末尾唯一可聚焦的项。行高也顺带不跳。
-    PanelStatusButton(
-        text = if (loading) "加载中…" else "加载失败，重试",
-        onClick = { if (!loading) viewModel.retry() }
-    )
-}
-
-@Composable
-private fun PanelStatusButton(text: String, onClick: () -> Unit) {
-    Surface(onClick = onClick) {
-        Text(
-            text = text,
+    // 而这里恰恰是列表末尾唯一可聚焦的项。
+    Surface(onClick = { if (!loading) viewModel.retry() }) {
+        Box(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            style = MaterialTheme.typography.bodySmall
-        )
+            contentAlignment = Alignment.Center
+        ) {
+            if (loading) {
+                LoadingTip()
+            } else {
+                TvText(
+                    text = "加载失败，重试",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
     }
 }
 
@@ -473,7 +474,7 @@ private fun PanelRow(
                     )
                 }
             }
-            Text(
+            TvText(
                 text = text,
                 modifier = Modifier.weight(1f),
                 maxLines = 1,

@@ -31,7 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.biliapi.entity.FavoriteResourceType
 import dev.aaa1115910.bv.R
 import dev.aaa1115910.bv.entity.carddata.VideoCardData
@@ -101,14 +101,14 @@ fun TagScreen(
                     verticalAlignment = Alignment.Bottom,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
+                    TvText(
                         text = tagViewModel.tagName,
                         fontSize = titleFontSize.sp
                     )
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
+                        TvText(
                             text = stringResource(
                                 R.string.load_data_count,
                                 tagViewModel.topVideos.size
@@ -116,7 +116,7 @@ fun TagScreen(
                             color = Color.White.copy(alpha = 0.6f)
                         )
                         AnimatedVisibility(visible = tagViewModel.noMore) {
-                            Text(
+                            TvText(
                                 text = stringResource(R.string.load_data_no_more),
                                 color = Color.White.copy(alpha = 0.6f)
                             )

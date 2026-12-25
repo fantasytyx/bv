@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 
 /**
  * 在线观看人数显示组件
@@ -57,7 +57,7 @@ fun OnlineViewerCountTip(
                     contentDescription = null,
                     tint = color
                 )
-                Text(
+                TvText(
                     modifier = Modifier.padding(start = 2.dp),
                     text = "$count 人在看",
                     style = MaterialTheme.typography.titleMedium.copy(

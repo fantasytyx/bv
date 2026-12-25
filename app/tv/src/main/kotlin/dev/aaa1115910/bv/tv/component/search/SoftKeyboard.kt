@@ -24,7 +24,7 @@ import androidx.tv.material3.Checkbox
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.bv.R
 import dev.aaa1115910.bv.ui.theme.BVTheme
 
@@ -92,7 +92,7 @@ fun SoftKeyboard(
                         checked = enableSearchWithProxy,
                         onCheckedChange = { onEnableSearchWithProxyChange(it) },
                     )
-                    Text(text = "通过代理搜索")
+                    TvText(text = "通过代理搜索")
                 }
             }
         }
@@ -131,7 +131,7 @@ fun SoftKeyboardKey(
             modifier = Modifier.size(38.dp),
             contentAlignment = Alignment.Center
         ) {
-            Text(
+            TvText(
                 text = key,
                 style = MaterialTheme.typography.titleMedium
             )
@@ -153,7 +153,7 @@ fun SoftKeyboardButton(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
         ) {
-            Text(
+            TvText(
                 text = key,
                 style = MaterialTheme.typography.titleMedium
             )

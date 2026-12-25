@@ -38,7 +38,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Tab
 import androidx.tv.material3.TabDefaults
 import androidx.tv.material3.TabRow
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.biliapi.entity.FavoriteResourceType
 import dev.aaa1115910.bv.entity.carddata.VideoCardData
 import dev.aaa1115910.bv.tv.component.VideoActionMenu
@@ -156,7 +156,7 @@ fun TabbedVideosPanel(
             TabRow(
                 modifier = Modifier.padding(start = 36.dp, top = 3.dp, bottom = 3.dp),
                 selectedTabIndex = selectedTabIndex,
-                separator = { Text("  ") }
+                separator = { TvText("  ") }
             ) {
                 tabs.forEachIndexed { index, (title, _) ->
                     Tab(
@@ -165,7 +165,7 @@ fun TabbedVideosPanel(
                         onClick = { selectedTabIndex = index },
                         colors = TabDefaults.pillIndicatorTabColors(),
                     ) {
-                        Text(
+                        TvText(
                             text = title,
                             fontSize = titleFontSize.sp,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
@@ -174,7 +174,7 @@ fun TabbedVideosPanel(
                 }
             }
         } else {
-            Text(
+            TvText(
                 modifier = Modifier.padding(start = 36.dp, top = 3.dp, bottom = 3.dp),
                 text = tabs.firstOrNull()?.first ?: "",
                 fontSize = titleFontSize.sp

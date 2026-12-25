@@ -44,7 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Button
 import androidx.tv.material3.OutlinedButton
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.biliapi.entity.season.FollowingSeason
 import dev.aaa1115910.biliapi.entity.season.FollowingSeasonStatus
 import dev.aaa1115910.biliapi.entity.season.FollowingSeasonType
@@ -181,15 +181,15 @@ fun FollowingSeasonScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.Bottom
                         ) {
-                            Text(
+                            TvText(
                                 text = stringResource(R.string.title_activity_following_season),
                                 fontSize = titleFontSize.sp
                             )
-                            Text(
+                            TvText(
                                 text = followingSeasonType.getDisplayName(context),
                                 fontSize = subtitleFontSize.sp
                             )
-                            Text(
+                            TvText(
                                 text = "(${followingSeasonStatus.getDisplayName(context)})",
                                 fontSize = subtitleFontSize.sp
                             )
@@ -197,13 +197,13 @@ fun FollowingSeasonScreen(
                         Column(
                             horizontalAlignment = Alignment.End,
                         ) {
-                            Text(
+                            TvText(
                                 text = if (deleteMode) stringResource(R.string.delete_mode_action_hint) else stringResource(R.string.following_season_hint),
                                 color = if (deleteMode) Color.Red.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                                 fontSize = 11.sp
                             )
                             if (noMore) {
-                                Text(
+                                TvText(
                                     text = stringResource(
                                         R.string.load_data_count_no_more,
                                         followingSeasonViewModel.followingSeasons.size
@@ -212,7 +212,7 @@ fun FollowingSeasonScreen(
                                     fontSize = 11.sp
                                 )
                             } else {
-                                Text(
+                                TvText(
                                     text = stringResource(
                                         R.string.load_data_count,
                                         followingSeasonViewModel.followingSeasons.size
@@ -229,7 +229,7 @@ fun FollowingSeasonScreen(
                     modifier = Modifier.fillMaxWidth().padding(end = 24.dp),
                     horizontalArrangement = Arrangement.End
                 ) {
-                    Text(
+                    TvText(
                         text = if (deleteMode) stringResource(R.string.delete_mode_action_hint) else stringResource(R.string.following_season_hint),
                         color = if (deleteMode) Color.Red.copy(alpha = 0.8f) else androidx.tv.material3.MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                         fontSize = 11.sp
@@ -313,9 +313,9 @@ fun FollowingSeasonScreen(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text(text = stringResource(R.string.no_data))
+                                TvText(text = stringResource(R.string.no_data))
                                 OutlinedButton(onClick = { showFilter = true }) {
-                                    Text(text = stringResource(R.string.filter_dialog_open_tip_click))
+                                    TvText(text = stringResource(R.string.filter_dialog_open_tip_click))
                                 }
                             }
                         }
@@ -388,15 +388,15 @@ private fun DeleteFollowingSeasonConfirmDialog(
 
     TvAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(text = "取消追$typeName") },
+        title = { TvText(text = "取消追$typeName") },
         text = {
-            Text(
+            TvText(
                 text = "确认取消追$typeName「$seasonTitle」吗？"
             )
         },
         confirmButton = {
             Button(onClick = onConfirm) {
-                Text(text = stringResource(R.string.following_season_delete_confirm_dialog_confirm))
+                TvText(text = stringResource(R.string.following_season_delete_confirm_dialog_confirm))
             }
         },
         dismissButton = {
@@ -404,7 +404,7 @@ private fun DeleteFollowingSeasonConfirmDialog(
                 modifier = Modifier.focusRequester(focusRequester),
                 onClick = onDismiss
             ) {
-                Text(text = stringResource(R.string.following_season_delete_confirm_dialog_dismiss))
+                TvText(text = stringResource(R.string.following_season_delete_confirm_dialog_dismiss))
             }
         }
     )

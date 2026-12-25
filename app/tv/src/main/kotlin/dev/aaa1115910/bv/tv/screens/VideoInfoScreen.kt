@@ -106,7 +106,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.Tab
 import androidx.tv.material3.TabRow
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import coil.transform.BlurTransformation
@@ -220,6 +220,7 @@ fun VideoInfoScreen(
     var proxyArea by remember { mutableStateOf(ProxyArea.MainLand) }
     var intentAid by remember { mutableLongStateOf(0L) }
     var intentCid by remember { mutableLongStateOf(0L) }
+    var intentPlayed by remember { mutableLongStateOf(0L) }
 
     // 首次详情加载被风控拦截时置为 true，验证通过后 VM 重试 loadDetail 时补跑收尾与自动起播
     var pendingDetailPostLoad by remember { mutableStateOf(false) }
@@ -427,14 +428,23 @@ fun VideoInfoScreen(
         if (forceShowDetail || !(fromSeason || !showUGCVideoInfo || fromPlayer)) return@onLoaded
 
         val shouldFinishAfterAutoLaunch = fromPlayer && !Prefs.videoInfoHistoryIncludeFromPlayer
-        val playPart = detail.pages.first()
-        val targetCid = intentCid.takeIf { it > 0L } ?: playPart.cid
+        val detailHistoryCid = detail.history.lastPlayedCid
+        val targetPage = detail.pages.firstOrNull { it.cid == intentCid }
+            ?: detail.pages.firstOrNull { it.cid == detailHistoryCid }
+            ?: detail.pages.firstOrNull()
+            ?: return@onLoaded
+        val targetCid = targetPage.cid
+        val targetPlayed = when {
+            targetCid == detailHistoryCid && detail.history.progress > 0 -> detail.history.progress * 1000
+            targetCid == intentCid && intentPlayed > 0 -> intentPlayed.toInt()
+            else -> 0
+        }
 
         if (detail.ugcSeason !== null) {
             val sectionIndex = detail.ugcSeason!!.sections.indexOfFirst { section ->
                 section.episodes.any { it.cid == targetCid || it.pages.any { it.cid == targetCid } }
             }
-            updateUgcSeasonSectionVideoList(sectionIndex)
+            if (sectionIndex >= 0) updateUgcSeasonSectionVideoList(sectionIndex)
         }
 
         // 检查Activity是否已经finish，如果已关闭则不启动播放器
@@ -444,10 +454,10 @@ fun VideoInfoScreen(
                 avid = detail.aid,
                 cid = targetCid,
                 title = detail.title,
-                partTitle = detail.pages.find { it.cid == targetCid }!!.title,
-                played = if (targetCid == lastPlayedCid) lastPlayedTime * 1000 else 0,
+                partTitle = targetPage.title,
+                played = targetPlayed,
                 fromSeason = fromSeason,
-                isVerticalVideo = detail.pages.find { it.cid == targetCid }!!.dimension.isVertical,
+                isVerticalVideo = targetPage.dimension.isVertical,
                 playerIconIdle = detail.playerIcon?.idle ?: "",
                 playerIconMoving = detail.playerIcon?.moving ?: "",
                 play = detail.stat.view,
@@ -484,6 +494,7 @@ fun VideoInfoScreen(
             val aid = intent.getLongExtra("aid", 170001)
             intentAid = aid
             intentCid = intent.getLongExtra("cid", 0)
+            intentPlayed = intent.getLongExtra("played", 0)
             fromSeason = intent.getBooleanExtra("fromSeason", false)
             fromPlayer = intent.getBooleanExtra("fromPlayer", false)
             forceShowDetail = intent.getBooleanExtra("forceShowDetail", false)
@@ -647,7 +658,7 @@ fun VideoInfoScreen(
             if (tip == "Loading") {
                 LoadingTip()
             } else {
-                Text(
+                TvText(
                     text = tip,
                     fontSize = 20.sp
                 )
@@ -731,43 +742,48 @@ fun VideoInfoScreen(
                             favoriteFolderIds = sharedState.favoriteFolderIds,
                             onClickCover = {
                                 logger.fInfo { "Click video cover" }
+                                val detail = videoDetailViewModel.videoDetail!!
+                                val pages = detail.pages
+                                val playPage = pages.firstOrNull { it.cid == intentCid }
+                                    ?: pages.firstOrNull { it.cid == lastPlayedCid }
+                                    ?: pages.first()
                                 var title = ""
                                 var partTitle = ""
                                 //set video list
-                                if (videoDetailViewModel.videoDetail?.ugcSeason != null) {
+                                if (detail.ugcSeason != null) {
                                     // 合集
-                                    if (videoDetailViewModel.videoDetail!!.ugcSeason!!.sections.size == 1) {
+                                    if (detail.ugcSeason!!.sections.size == 1) {
                                         // 只有一个分组
                                         updateUgcSeasonSectionVideoList(0)
                                     } else {
                                         // 多个组，找默认播放哪个组的
-                                        val cid =
-                                            videoDetailViewModel.videoDetail!!.pages.first().cid
+                                        val cid = playPage.cid
                                         val sectionIndex =
-                                            videoDetailViewModel.videoDetail!!.ugcSeason!!.sections
+                                            detail.ugcSeason!!.sections
                                                 .indexOfFirst { section -> section.episodes.any { it.cid == cid || it.pages.any { it.cid == cid } } }
                                         val section =
-                                            videoDetailViewModel.videoDetail!!.ugcSeason!!.sections.getOrNull(
-                                                sectionIndex
-                                            )
+                                            detail.ugcSeason!!.sections.getOrNull(sectionIndex)
+                                        val episode = section?.episodes?.firstOrNull {
+                                            it.cid == cid || it.pages.any { page -> page.cid == cid }
+                                        }
                                         title =
-                                            if (section?.title == "正片") section.episodes.find { it.cid == cid }!!.title else section?.title
+                                            if (section?.title == "正片") episode?.title ?: "" else section?.title
                                                 ?: ""
                                         partTitle =
-                                            if (section?.title == "正片") "" else section?.episodes?.find { it.cid == cid }!!.title
-                                        updateUgcSeasonSectionVideoList(sectionIndex)
+                                            if (section?.title == "正片") "" else episode?.title ?: ""
+                                        if (sectionIndex >= 0) updateUgcSeasonSectionVideoList(sectionIndex)
                                     }
                                 } else {
                                     // 分 p
                                     val partVideoList =
-                                        videoDetailViewModel.videoDetail!!.pages.mapIndexed { index, videoPage ->
+                                        pages.mapIndexed { index, videoPage ->
                                             VideoListPart(
-                                                aid = videoDetailViewModel.videoDetail!!.aid,
+                                                aid = detail.aid,
                                                 cid = videoPage.cid,
-                                                title = videoDetailViewModel.videoDetail!!.title,
-                                                partTitle = if (videoDetailViewModel.videoDetail!!.pages.size == 1) "" else videoPage.title,
+                                                title = detail.title,
+                                                partTitle = if (pages.size == 1) "" else videoPage.title,
                                                 index = index,
-                                                cover = videoDetailViewModel.videoDetail!!.cover,
+                                                cover = detail.cover,
                                                 duration = videoPage.duration,
                                             )
                                         }
@@ -775,33 +791,34 @@ fun VideoInfoScreen(
                                     videoInfoRepository.videoList.addAll(partVideoList)
                                 }
 
-                                val lastPlayedPage =
-                                    videoDetailViewModel.videoDetail!!.pages.find { it.cid == lastPlayedCid }
-                                val playPage = lastPlayedPage
-                                    ?: videoDetailViewModel.videoDetail!!.pages.first()
+                                val played = when {
+                                    playPage.cid == lastPlayedCid && lastPlayedTime > 0 -> lastPlayedTime * 1000
+                                    playPage.cid == intentCid && intentPlayed > 0 -> intentPlayed.toInt()
+                                    else -> 0
+                                }
 
                                 launchPlayerActivity(
                                     context = context,
-                                    avid = videoDetailViewModel.videoDetail!!.aid,
+                                    avid = detail.aid,
                                     cid = playPage.cid,
-                                    title = if (title.isNotEmpty()) title else videoDetailViewModel.videoDetail!!.title,
-                                    partTitle = if (partTitle.isNotEmpty()) partTitle else if (videoDetailViewModel.videoDetail!!.pages.size == 1) "" else playPage.title,
-                                    played = if (playPage.cid == lastPlayedCid) lastPlayedTime * 1000 else 0,
+                                    title = if (title.isNotEmpty()) title else detail.title,
+                                    partTitle = if (partTitle.isNotEmpty()) partTitle else if (pages.size == 1) "" else playPage.title,
+                                    played = played,
                                     fromSeason = false,
-                                    isVerticalVideo = videoDetailViewModel.videoDetail!!.pages.first().dimension.isVertical,
-                                    playerIconIdle = videoDetailViewModel.videoDetail!!.playerIcon?.idle
+                                    isVerticalVideo = playPage.dimension.isVertical,
+                                    playerIconIdle = detail.playerIcon?.idle
                                         ?: "",
-                                    playerIconMoving = videoDetailViewModel.videoDetail!!.playerIcon?.moving
+                                    playerIconMoving = detail.playerIcon?.moving
                                         ?: "",
-                                    play = videoDetailViewModel.videoDetail!!.stat.view,
-                                    danmaku = videoDetailViewModel.videoDetail!!.stat.danmaku,
-                                    like = videoDetailViewModel.videoDetail!!.stat.like,
-                                    coin = videoDetailViewModel.videoDetail!!.stat.coin,
-                                    favorite = videoDetailViewModel.videoDetail!!.stat.favorite,
-                                    upName = videoDetailViewModel.videoDetail!!.author.name,
-                                    upId = videoDetailViewModel.videoDetail!!.author.mid,
-                                    upFace = videoDetailViewModel.videoDetail!!.author.face,
-                                    pubTime = videoDetailViewModel.videoDetail!!.publishDate.formatPubTimeString()
+                                    play = detail.stat.view,
+                                    danmaku = detail.stat.danmaku,
+                                    like = detail.stat.like,
+                                    coin = detail.stat.coin,
+                                    favorite = detail.stat.favorite,
+                                    upName = detail.author.name,
+                                    upId = detail.author.mid,
+                                    upFace = detail.author.face,
+                                    pubTime = detail.publishDate.formatPubTimeString()
                                 )
                             },
                             onClickUp = {
@@ -1188,7 +1205,7 @@ fun ArgueTip(
                 contentDescription = null,
                 tint = Color.Yellow
             )
-            Text(text = text)
+            TvText(text = text)
         }
     }
 }
@@ -1297,7 +1314,7 @@ fun VideoInfoData(
                                     contentDescription = null,
                                     tint = Color.White
                                 )
-                                Text(
+                                TvText(
                                     text = badge,
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = Color.White,
@@ -1305,7 +1322,7 @@ fun VideoInfoData(
                                 )
                             }
                         } else {
-                            Text(
+                            TvText(
                                 modifier = Modifier
                                     .background(
                                         color = Color.Black.copy(0.3f),
@@ -1356,7 +1373,7 @@ fun VideoInfoData(
                         contentDescription = null,
                         tint = Color.White
                     )
-                    Text(
+                    TvText(
                         text = with(videoDetail.stat.view) { if (this >= 10000) "${this / 10000}万" else "$this" },
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White
@@ -1368,13 +1385,13 @@ fun VideoInfoData(
                         contentDescription = null,
                         tint = Color.White
                     )
-                    Text(
+                    TvText(
                         text = with(videoDetail.stat.danmaku) { if (this >= 10000) "${this / 10000}万" else "$this" },
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White
                     )
                     Spacer(Modifier.weight(1f))
-                    Text(
+                    TvText(
                         text = (videoDuration * 1000L).formatHourMinSec(),
                         color = Color.White,
                         style = MaterialTheme.typography.bodySmall
@@ -1393,7 +1410,7 @@ fun VideoInfoData(
             Column(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Text(
+                TvText(
                     text = videoDetail.title,
                     style = MaterialTheme.typography.titleLarge,
                     maxLines = 1,
@@ -1410,13 +1427,13 @@ fun VideoInfoData(
                     CompositionLocalProvider(
                         LocalTextStyle provides MaterialTheme.typography.labelMedium
                     ) {
-                        Text(text = "${videoDetail.stat.like} 点赞")
-                        Text(text = "·")
-                        Text(text = "${videoDetail.stat.coin} 投币")
-                        Text(text = "·")
-                        Text(text = "${videoDetail.stat.favorite} 收藏")
-                        Text(text = "·")
-                        Text(text = videoDetail.publishDate.formatPubTimeString())
+                        TvText(text = "${videoDetail.stat.like} 点赞")
+                        TvText(text = "·")
+                        TvText(text = "${videoDetail.stat.coin} 投币")
+                        TvText(text = "·")
+                        TvText(text = "${videoDetail.stat.favorite} 收藏")
+                        TvText(text = "·")
+                        TvText(text = videoDetail.publishDate.formatPubTimeString())
                     }
                 }
                 LazyRow(
@@ -1489,7 +1506,7 @@ fun VideoInfoData(
                                     .height(30.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(
+                                TvText(
                                     text = "简介>>",
                                     color = Color.White
                                 )
@@ -1510,7 +1527,7 @@ fun VideoInfoData(
                                 .height(30.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
+                            TvText(
                                 text = "评论>>",
                                 color = Color.White
                             )
@@ -1533,7 +1550,7 @@ fun VideoInfoData(
                     SuggestionChip(onClick = {
                         onClickTip(tag)
                     }) {
-                        Text(text = tag.name)
+                        TvText(text = tag.name)
                     }
                 }
             }
@@ -1570,7 +1587,7 @@ private fun UpButton(
             verticalAlignment = Alignment.CenterVertically
         ) {
             UpIcon(color = Color.White)
-            Text(text = name, color = Color.White)
+            TvText(text = name, color = Color.White)
         }
         if (isLogin && showFollowButton) {
             Row(
@@ -1589,7 +1606,7 @@ private fun UpButton(
                         contentDescription = null,
                         tint = Color.White
                     )
-                    Text(
+                    TvText(
                         text = stringResource(R.string.video_info_followed),
                         color = Color.White
                     )
@@ -1599,7 +1616,7 @@ private fun UpButton(
                         contentDescription = null,
                         tint = Color.White
                     )
-                    Text(text = stringResource(R.string.video_info_follow), color = Color.White)
+                    TvText(text = stringResource(R.string.video_info_follow), color = Color.White)
                 }
             }
         }
@@ -1630,7 +1647,7 @@ fun VideoDescriptionDialog(
             onDismissRequest = { onHideDialog() },
             properties = DialogProperties(usePlatformDefaultWidth = false),
             title = {
-                Text(
+                TvText(
                     text = stringResource(R.string.video_info_description_title),
                     color = Color.White
                 )
@@ -1663,7 +1680,7 @@ fun VideoDescriptionDialog(
                     state = state
                 ) {
                     item {
-                        Text(text = description)
+                        TvText(text = description)
                     }
                 }
             },
@@ -1738,7 +1755,7 @@ private fun VideoPartButton(
                         .padding(horizontal = 8.dp, vertical = 6.dp),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
+                    TvText(
                         text = buildAnnotatedString {
                             if (isLastPlayed) {
                                 withStyle(style = SpanStyle(color = Color(0xFFE39B17))) {
@@ -1761,14 +1778,14 @@ private fun VideoPartButton(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
+                        TvText(
                             text = (duration * 1000L).formatHourMinSec(),
                             fontSize = 11.sp,
                             color = LocalContentColor.current.copy(alpha = 0.9f),
                             maxLines = 1
                         )
                         if (pubDate > 0L) {
-                            Text(
+                            TvText(
                                 text = Date(pubDate * 1000L).formatPubTimeString(),
                                 fontSize = 11.sp,
                                 color = LocalContentColor.current.copy(alpha = 0.9f),
@@ -1889,7 +1906,7 @@ fun VideoPartRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
+            TvText(
                 text = titleText.ifBlank {
                     stringResource(R.string.video_info_part_row_title) +
                         (" - $subtitle".takeIf { subtitle.isNotBlank() } ?: "")
@@ -1994,7 +2011,7 @@ fun VideoUgcSeasonRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
+            TvText(
                 text = title,
                 fontSize = titleFontSize.sp
             )
@@ -2100,7 +2117,7 @@ private fun VideoPartListDialog(
     if (show) {
         TvAlertDialog(
             modifier = modifier,
-            title = { Text(text = title) },
+            title = { TvText(text = title) },
             onDismissRequest = { onHideDialog() },
             confirmButton = {},
             properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -2131,7 +2148,7 @@ private fun VideoPartListDialog(
                                 selected = i == selectedTabIndex,
                                 onFocus = { selectedTabIndex = i },
                             ) {
-                                Text(
+                                TvText(
                                     text = "P${i * 20 + 1}-${(i + 1) * 20}",
                                     fontSize = 12.sp,
                                     color = LocalContentColor.current,
@@ -2219,7 +2236,7 @@ private fun VideoUgcListDialog(
     if (show) {
         TvAlertDialog(
             modifier = modifier,
-            title = { Text(text = title) },
+            title = { TvText(text = title) },
             onDismissRequest = { onHideDialog() },
             confirmButton = {},
             properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -2250,7 +2267,7 @@ private fun VideoUgcListDialog(
                                 selected = i == selectedTabIndex,
                                 onFocus = { selectedTabIndex = i },
                             ) {
-                                Text(
+                                TvText(
                                     text = "EP${i * 20 + 1}-${(i + 1) * 20}",
                                     fontSize = 12.sp,
                                     color = LocalContentColor.current,
@@ -2412,7 +2429,7 @@ private fun CoverPreview() {
                     contentDescription = null,
                     tint = Color.White
                 )
-                Text(
+                TvText(
                     text = "3009",
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.White
@@ -2424,14 +2441,14 @@ private fun CoverPreview() {
                     contentDescription = null,
                     tint = Color.White
                 )
-                Text(
+                TvText(
                     text = "1099",
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.White
                 )
 
                 Spacer(Modifier.weight(1f))
-                Text(
+                TvText(
                     text = "12:34",
                     color = Color.White,
                     style = MaterialTheme.typography.bodySmall

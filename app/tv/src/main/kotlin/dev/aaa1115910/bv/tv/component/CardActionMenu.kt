@@ -35,7 +35,7 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 
 /**
  * 卡片操作菜单的菜单项
@@ -167,7 +167,7 @@ private fun CardMenuItem(
                 tint = item.tint ?: MaterialTheme.colorScheme.onSurface
             )
             Spacer(modifier = Modifier.width(14.dp))
-            Text(
+            TvText(
                 text = item.text,
                 style = MaterialTheme.typography.bodyLarge,
                 color = item.textColor ?: MaterialTheme.colorScheme.onSurface

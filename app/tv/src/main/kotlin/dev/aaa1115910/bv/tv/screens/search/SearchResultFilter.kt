@@ -31,7 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.biliapi.repositories.SearchFilterDuration
 import dev.aaa1115910.biliapi.repositories.SearchFilterOrderType
 import dev.aaa1115910.bv.R
@@ -82,7 +82,7 @@ fun SearchResultVideoFilter(
             modifier = modifier
                 .fillMaxWidth(0.8f),
             onDismissRequest = onHideFilter,
-            title = { Text(text = stringResource(R.string.filter_dialog_title)) },
+            title = { TvText(text = stringResource(R.string.filter_dialog_title)) },
             text = {
                 Column {
                     LazyRow(
@@ -106,7 +106,7 @@ fun SearchResultVideoFilter(
                                 focusRequester = if (orderType == selectedOrder) defaultFocusRequester else null,
                                 selected = orderType == selectedOrder,
                                 onClick = { onSelectedOrderChange(orderType) },
-                                label = { Text(text = orderType.getDisplayName(context)) },
+                                label = { TvText(text = orderType.getDisplayName(context)) },
                                 enabled = !isDialogJustOpened
                             )
                         }
@@ -139,7 +139,7 @@ fun SearchResultVideoFilter(
                                 focusRequester = if (duration == selectedDuration) durationFocusRequester else null,
                                 selected = duration == selectedDuration,
                                 onClick = { onSelectedDurationChange(duration) },
-                                label = { Text(text = duration.getDisplayName(context)) },
+                                label = { TvText(text = duration.getDisplayName(context)) },
                                 enabled = !isDialogJustOpened
                             )
                         }
@@ -173,7 +173,7 @@ fun SearchResultVideoFilter(
                                     onSelectedPartitionChange(null)
                                     onSelectedChildPartitionChange(null)
                                 },
-                                label = { Text(text = "全部分区") },
+                                label = { TvText(text = "全部分区") },
                                 enabled = !isDialogJustOpened
                             )
                         }
@@ -188,7 +188,7 @@ fun SearchResultVideoFilter(
                                     onSelectedPartitionChange(partition)
                                     onSelectedChildPartitionChange(null)
                                 },
-                                label = { Text(text = partition.strRes) },
+                                label = { TvText(text = partition.strRes) },
                                 enabled = !isDialogJustOpened
                             )
                         }
@@ -220,7 +220,7 @@ fun SearchResultVideoFilter(
                                             else null
                                         )
                                     },
-                                    label = { Text(text = partition.strRes) },
+                                    label = { TvText(text = partition.strRes) },
                                     enabled = !isDialogJustOpened
                                 )
                             }

@@ -50,7 +50,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.biliapi.entity.FavoriteFolderMetadata
 import dev.aaa1115910.biliapi.entity.FavoriteResourceType
 import dev.aaa1115910.bv.R
@@ -63,6 +63,7 @@ import dev.aaa1115910.bv.tv.activities.video.VideoInfoActivity
 import dev.aaa1115910.bv.tv.component.TvAlertDialog
 import dev.aaa1115910.bv.tv.component.VideoActionMenu
 import dev.aaa1115910.bv.tv.component.CardActionMenuItem
+import dev.aaa1115910.bv.tv.component.LoadingTip
 import dev.aaa1115910.bv.tv.component.VideoActionMenuExtraItem
 import dev.aaa1115910.bv.tv.component.videocard.SmallVideoCard
 import dev.aaa1115910.bv.tv.manager.VideoUserActionManager
@@ -113,6 +114,7 @@ fun FavoriteScreen(
 
     var deleteMode by remember { mutableStateOf(false) }
     var showDeleteConfirmDialog by remember { mutableStateOf(false) }
+    var showCleanConfirmDialog by remember { mutableStateOf(false) }
     var selectedVideo by remember { mutableStateOf<VideoCardData?>(null) }
     var selectedIndex by remember { mutableIntStateOf(0) }
 
@@ -216,14 +218,14 @@ fun FavoriteScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
+                        TvText(
                             text = stringResource(R.string.user_homepage_favorite),
                             fontSize = titleFontSize.sp
                         )
                         Column (
                             modifier = Modifier.weight(1f),
                         ){
-                            Text(
+                            TvText(
                                 modifier = Modifier.fillMaxWidth(),
                                 text = stringResource(
                                     R.string.load_data_count,
@@ -233,7 +235,7 @@ fun FavoriteScreen(
                                 fontSize = 11.sp,
                                 textAlign = TextAlign.End,
                             )
-                            Text(
+                            TvText(
                                 modifier = Modifier.fillMaxWidth(),
                                 text = if (deleteMode) stringResource(R.string.delete_mode_action_hint) else stringResource(R.string.delete_mode_hint),
                                 color = if (deleteMode) Color.Red.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
@@ -279,7 +281,7 @@ fun FavoriteScreen(
             )
 
             if (!showPageTitle) {
-                Text(
+                TvText(
                     modifier = Modifier
                         .offset(y = (-6).dp)
                         .fillMaxWidth()
@@ -292,110 +294,120 @@ fun FavoriteScreen(
                 )
             }
 
-            ProvideListBringIntoViewSpec {
-                LazyVerticalGrid(
+            if (favoriteViewModel.cleaning) {
+                LoadingTip(
                     modifier = Modifier
-                        .focusRestorer()
                         .weight(1f)
-                        .keepGridFocus(
-                            state = lazyGridState,
-                            currentIndexProvider = { currentIndex },
-                            itemCount = favoriteViewModel.favorites.size,
-                            columnCount = 4
-                        )
-                        .onMenuKeyDown {
-                            if (!deleteMode) {
-                                favoriteViewModel.favorites.getOrNull(currentIndex)?.let(openVideoMenu)
-                            }
-                        }
-                        .onPreviewKeyEvent { keyEvent ->
-                            if (deleteMode && keyEvent.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_BACK) {
-                                if (keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_UP) {
-                                    deleteMode = false
+                        .fillMaxWidth(),
+                    appearDelayMillis = 0L,
+                    text = stringResource(R.string.favorite_cleaning)
+                )
+            } else {
+                ProvideListBringIntoViewSpec {
+                    LazyVerticalGrid(
+                        modifier = Modifier
+                            .focusRestorer()
+                            .weight(1f)
+                            .keepGridFocus(
+                                state = lazyGridState,
+                                currentIndexProvider = { currentIndex },
+                                itemCount = favoriteViewModel.favorites.size,
+                                columnCount = 4
+                            )
+                            .onMenuKeyDown {
+                                if (!deleteMode) {
+                                    favoriteViewModel.favorites.getOrNull(currentIndex)?.let(openVideoMenu)
                                 }
-                                return@onPreviewKeyEvent true
                             }
-                            false
-                        },
-                    state = lazyGridState,
-                    columns = GridCells.Fixed(4),
-                    contentPadding = PaddingValues(
-                        top = if (showPageTitle) 20.dp else 0.dp,
-                        bottom = 20.dp,
-                        start = 20.dp,
-                        end = 20.dp
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(13.dp)
-                ) {
-                    itemsIndexed(
-                        items = favoriteViewModel.favorites,
-                        key = { _, history -> history.stableItemKey() }
-                    ) { index, history ->
-                        SmallVideoCard(
-                            modifier = Modifier.focusRequester(getFocusRequester(index)),
-                            data = history,
-                            onClick = {
-                                if (deleteMode) {
-                                    selectedVideo = history
-                                    selectedIndex = index
-                                    showDeleteConfirmDialog = true
-                                } else {
-                                    openDetail(history)
+                            .onPreviewKeyEvent { keyEvent ->
+                                if (deleteMode && keyEvent.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_BACK) {
+                                    if (keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_UP) {
+                                        deleteMode = false
+                                    }
+                                    return@onPreviewKeyEvent true
                                 }
+                                false
                             },
-                            onLongClick = {
-                                if (deleteMode) {
-                                    val nextIndex = if (index < favoriteViewModel.favorites.size - 1) index + 1 else index - 1
-                                    if (nextIndex >= 0) runCatching { getFocusRequester(nextIndex).requestFocus() }
-                                    val aid = history.avid
-                                    val folderId = favoriteViewModel.currentFavoriteFolderMetadata?.id
-                                    scope.launch {
-                                        if (folderId != null) {
-                                            val success = VideoUserActionManager.delVideoFromFavoriteFolder(
-                                                aid = aid,
-                                                folderId = folderId,
-                                                resourceType = history.favoriteResourceType
-                                            )
-                                            if (success) {
-                                                favoriteViewModel.removeFavoriteFromList(aid)
-                                                focusTopTabIfListEmpty()
-                                                context.getString(R.string.favorite_delete_success).toast(context)
-                                            } else {
-                                                context.getString(R.string.favorite_delete_failed).toast(context)
+                        state = lazyGridState,
+                        columns = GridCells.Fixed(4),
+                        contentPadding = PaddingValues(
+                            top = if (showPageTitle) 20.dp else 0.dp,
+                            bottom = 20.dp,
+                            start = 20.dp,
+                            end = 20.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(13.dp)
+                    ) {
+                        itemsIndexed(
+                            items = favoriteViewModel.favorites,
+                            key = { _, history -> history.stableItemKey() }
+                        ) { index, history ->
+                            SmallVideoCard(
+                                modifier = Modifier.focusRequester(getFocusRequester(index)),
+                                data = history,
+                                onClick = {
+                                    if (deleteMode) {
+                                        selectedVideo = history
+                                        selectedIndex = index
+                                        showDeleteConfirmDialog = true
+                                    } else {
+                                        openDetail(history)
+                                    }
+                                },
+                                onLongClick = {
+                                    if (deleteMode) {
+                                        val nextIndex = if (index < favoriteViewModel.favorites.size - 1) index + 1 else index - 1
+                                        if (nextIndex >= 0) runCatching { getFocusRequester(nextIndex).requestFocus() }
+                                        val aid = history.avid
+                                        val folderId = favoriteViewModel.currentFavoriteFolderMetadata?.id
+                                        scope.launch {
+                                            if (folderId != null) {
+                                                val success = VideoUserActionManager.delVideoFromFavoriteFolder(
+                                                    aid = aid,
+                                                    folderId = folderId,
+                                                    resourceType = history.favoriteResourceType
+                                                )
+                                                if (success) {
+                                                    favoriteViewModel.removeFavoriteFromList(aid)
+                                                    focusTopTabIfListEmpty()
+                                                    context.getString(R.string.favorite_delete_success).toast(context)
+                                                } else {
+                                                    context.getString(R.string.favorite_delete_failed).toast(context)
+                                                }
                                             }
                                         }
+                                    } else {
+                                        openVideoMenu(history)
                                     }
-                                } else {
-                                    openVideoMenu(history)
+                                },
+                                onFocus = {
+                                    focusOnGrid = true
+                                    currentIndex = index
+                                    //预加载
+                                    if (index + 12 > favoriteViewModel.favorites.size) {
+                                        favoriteViewModel.updateFolderItems()
+                                    }
                                 }
-                            },
-                            onFocus = {
-                                focusOnGrid = true
-                                currentIndex = index
-                                //预加载
-                                if (index + 12 > favoriteViewModel.favorites.size) {
-                                    favoriteViewModel.updateFolderItems()
-                                }
-                            }
-                        )
-                    }
+                            )
+                        }
 
-                    if (
-                        favoriteViewModel.favorites.isEmpty() &&
-                        favoriteViewModel.currentFavoriteFolderMetadata != null &&
-                        !favoriteViewModel.updatingFolders &&
-                        !favoriteViewModel.updatingFolderItems
-                    ) {
-                        item(span = { GridItemSpan(4) }) {
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.no_data),
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                                )
+                        if (
+                            favoriteViewModel.favorites.isEmpty() &&
+                            favoriteViewModel.currentFavoriteFolderMetadata != null &&
+                            !favoriteViewModel.updatingFolders &&
+                            !favoriteViewModel.updatingFolderItems
+                        ) {
+                            item(span = { GridItemSpan(4) }) {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    TvText(
+                                        text = stringResource(R.string.no_data),
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                                    )
+                                }
                             }
                         }
                     }
@@ -443,6 +455,33 @@ fun FavoriteScreen(
         )
     }
 
+    if (showCleanConfirmDialog) {
+        CleanFavoriteConfirmDialog(
+            show = showCleanConfirmDialog,
+            onConfirm = {
+                showCleanConfirmDialog = false
+                favoriteViewModel.cleanCurrentFavoriteFolder {
+                    if (favoriteViewModel.favorites.isEmpty()) {
+                        focusTopTabIfListEmpty()
+                    } else {
+                        currentIndex = 0
+                        scope.launch {
+                            lazyGridState.scrollToItem(0)
+                            delay(100)
+                            runCatching { getFocusRequester(0).requestFocus() }
+                        }
+                    }
+                }
+            },
+            onDismiss = {
+                showCleanConfirmDialog = false
+                scope.launch {
+                    runCatching { getFocusRequester(currentIndex).requestFocus() }
+                }
+            }
+        )
+    }
+
     VideoActionMenu(
         show = showVideoActionMenu,
         aid = menuAid,
@@ -468,6 +507,11 @@ fun FavoriteScreen(
         extraItems = listOf(
             VideoActionMenuExtraItem(
                 CardActionMenuItem(icon = Icons.Rounded.DeleteSweep, text = "批量删除") { deleteMode = true }
+            ),
+            VideoActionMenuExtraItem(
+                CardActionMenuItem(icon = Icons.Rounded.DeleteSweep, text = "清除所有失效内容") {
+                    showCleanConfirmDialog = true
+                }
             )
         ),
         onDelete = {
@@ -506,6 +550,40 @@ private data class FavoriteFolderTopNavItem(
 }
 
 @Composable
+private fun CleanFavoriteConfirmDialog(
+    show: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val focusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(show) {
+        if (show) focusRequester.requestFocus()
+    }
+
+    TvAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { TvText(text = stringResource(R.string.favorite_clean_confirm_dialog_title)) },
+        text = {
+            TvText(text = stringResource(R.string.favorite_clean_confirm_dialog_text))
+        },
+        confirmButton = {
+            Button(onClick = onConfirm) {
+                TvText(text = stringResource(R.string.favorite_delete_confirm_dialog_confirm))
+            }
+        },
+        dismissButton = {
+            OutlinedButton(
+                modifier = Modifier.focusRequester(focusRequester),
+                onClick = onDismiss
+            ) {
+                TvText(text = stringResource(R.string.favorite_delete_confirm_dialog_dismiss))
+            }
+        }
+    )
+}
+
+@Composable
 private fun DeleteFavoriteConfirmDialog(
     show: Boolean,
     videoTitle: String,
@@ -520,9 +598,9 @@ private fun DeleteFavoriteConfirmDialog(
 
     TvAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(text = stringResource(R.string.favorite_delete_confirm_dialog_title)) },
+        title = { TvText(text = stringResource(R.string.favorite_delete_confirm_dialog_title)) },
         text = {
-            Text(
+            TvText(
                 text = stringResource(
                     R.string.favorite_delete_confirm_dialog_text,
                     videoTitle
@@ -531,7 +609,7 @@ private fun DeleteFavoriteConfirmDialog(
         },
         confirmButton = {
             Button(onClick = onConfirm) {
-                Text(text = stringResource(R.string.favorite_delete_confirm_dialog_confirm))
+                TvText(text = stringResource(R.string.favorite_delete_confirm_dialog_confirm))
             }
         },
         dismissButton = {
@@ -539,7 +617,7 @@ private fun DeleteFavoriteConfirmDialog(
                 modifier = Modifier.focusRequester(focusRequester),
                 onClick = onDismiss
             ) {
-                Text(text = stringResource(R.string.favorite_delete_confirm_dialog_dismiss))
+                TvText(text = stringResource(R.string.favorite_delete_confirm_dialog_dismiss))
             }
         }
     )

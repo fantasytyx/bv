@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.biliapi.entity.FavoriteResourceType
 import dev.aaa1115910.bv.entity.carddata.VideoCardData
 import dev.aaa1115910.bv.tv.component.VideoActionMenu
@@ -83,7 +83,7 @@ fun VideosRow(
         modifier = modifier
             .onFocusChanged { hasFocus = it.hasFocus }
     ) {
-        Text(
+        TvText(
             modifier = Modifier.padding(start = 36.dp, top = 3.dp, bottom = 3.dp),
             text = header,
             fontSize = titleFontSize.sp
@@ -133,7 +133,7 @@ fun VideosRow(
                             modifier = Modifier.fillMaxHeight(),
                             verticalArrangement = Arrangement.Center,
                         ) {
-                            Text(text = "显示更多")
+                            TvText(text = "显示更多")
                         }
                     }
                 }

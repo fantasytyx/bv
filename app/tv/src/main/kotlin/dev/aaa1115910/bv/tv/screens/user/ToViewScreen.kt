@@ -45,7 +45,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.biliapi.entity.FavoriteResourceType
 import dev.aaa1115910.bv.R
 import dev.aaa1115910.bv.entity.carddata.VideoCardData
@@ -174,12 +174,12 @@ fun ToViewScreen(
                         verticalAlignment = Alignment.Bottom,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
+                        TvText(
                             text = stringResource(R.string.title_activity_toview),
                             fontSize = titleFontSize.sp
                         )
                         if (toViewViewModel.noMore) {
-                            Text(
+                            TvText(
                                 text = stringResource(
                                     R.string.load_data_count_no_more,
                                     toViewViewModel.histories.size
@@ -187,7 +187,7 @@ fun ToViewScreen(
                                 color = Color.White.copy(alpha = 0.6f)
                             )
                         } else {
-                            Text(
+                            TvText(
                                 text = stringResource(
                                     R.string.load_data_count,
                                     toViewViewModel.histories.size
@@ -201,7 +201,7 @@ fun ToViewScreen(
         }
     ) { innerPadding ->
         Column(modifier = Modifier.padding(innerPadding)) {
-            Text(
+            TvText(
                 modifier = Modifier.fillMaxWidth().offset(x = (-20).dp, y = (-2).dp),
                 text = if (deleteMode) stringResource(R.string.delete_mode_action_hint) else stringResource(R.string.delete_mode_hint),
                 color = if (deleteMode) Color.Red.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
@@ -287,7 +287,7 @@ fun ToViewScreen(
                             modifier = Modifier.fillMaxSize(),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
+                            TvText(
                                 text = stringResource(R.string.no_data),
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                             )
@@ -384,9 +384,9 @@ private fun DeleteToViewConfirmDialog(
 
     TvAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(text = stringResource(R.string.toview_delete_confirm_dialog_title)) },
+        title = { TvText(text = stringResource(R.string.toview_delete_confirm_dialog_title)) },
         text = {
-            Text(
+            TvText(
                 text = stringResource(
                     R.string.toview_delete_confirm_dialog_text,
                     videoTitle
@@ -395,7 +395,7 @@ private fun DeleteToViewConfirmDialog(
         },
         confirmButton = {
             Button(onClick = onConfirm) {
-                Text(text = stringResource(R.string.toview_delete_confirm_dialog_confirm))
+                TvText(text = stringResource(R.string.toview_delete_confirm_dialog_confirm))
             }
         },
         dismissButton = {
@@ -403,7 +403,7 @@ private fun DeleteToViewConfirmDialog(
                 modifier = Modifier.focusRequester(focusRequester),
                 onClick = onDismiss
             ) {
-                Text(text = stringResource(R.string.toview_delete_confirm_dialog_dismiss))
+                TvText(text = stringResource(R.string.toview_delete_confirm_dialog_dismiss))
             }
         }
     )
@@ -440,16 +440,16 @@ private fun ClearToViewConfirmDialog(
 
     TvAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(text = stringResource(R.string.toview_clear_confirm_dialog_title)) },
+        title = { TvText(text = stringResource(R.string.toview_clear_confirm_dialog_title)) },
         text = {
-            Text(text = stringResource(R.string.toview_clear_confirm_dialog_text))
+            TvText(text = stringResource(R.string.toview_clear_confirm_dialog_text))
         },
         confirmButton = {
             Button(
                 modifier = Modifier.onPreviewKeyEvent { handleInitialConfirmKeyUp(it) },
                 onClick = onConfirm
             ) {
-                Text(text = stringResource(R.string.toview_delete_confirm_dialog_confirm))
+                TvText(text = stringResource(R.string.toview_delete_confirm_dialog_confirm))
             }
         },
         dismissButton = {
@@ -459,7 +459,7 @@ private fun ClearToViewConfirmDialog(
                     .onPreviewKeyEvent { handleInitialConfirmKeyUp(it) },
                 onClick = onDismiss
             ) {
-                Text(text = stringResource(R.string.toview_delete_confirm_dialog_dismiss))
+                TvText(text = stringResource(R.string.toview_delete_confirm_dialog_dismiss))
             }
         }
     )

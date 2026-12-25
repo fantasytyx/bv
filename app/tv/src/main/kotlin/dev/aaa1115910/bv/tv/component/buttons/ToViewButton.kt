@@ -18,7 +18,7 @@ import androidx.tv.material3.ButtonBorder
 import androidx.tv.material3.ButtonColors
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Icon
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.bv.R
 import dev.aaa1115910.bv.ui.theme.BVTheme
 
@@ -47,7 +47,7 @@ fun ToViewButton(
                 imageVector = Icons.Outlined.AccessTime,
                 contentDescription = null
             )
-            Text(
+            TvText(
                 text = stringResource(R.string.toview_button_text)
             )
         }

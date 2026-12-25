@@ -52,7 +52,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.RadioButton
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.bv.R
 import dev.aaa1115910.bv.activities.LauncherActivity
 import dev.aaa1115910.bv.entity.InterfaceMode
@@ -117,7 +117,7 @@ fun UISetting(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
+            TvText(
                 text = SettingsMenuNavItem.UI.getDisplayName(context),
                 style = MaterialTheme.typography.displaySmall
             )
@@ -368,7 +368,7 @@ private fun UIDensityDialog(
             TvAlertDialog(
                 modifier = modifier,
                 onDismissRequest = { onHideDialog() },
-                title = { Text(text = stringResource(R.string.settings_ui_density_title)) },
+                title = { TvText(text = stringResource(R.string.settings_ui_density_title)) },
                 text = {
                     Column(
                         modifier = Modifier
@@ -391,7 +391,7 @@ private fun UIDensityDialog(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Icon(imageVector = Icons.Rounded.ArrowDropUp, contentDescription = null)
-                        Text(text = "$density")
+                        TvText(text = "$density")
                         Icon(imageVector = Icons.Rounded.ArrowDropDown, contentDescription = null)
                     }
                 },
@@ -413,7 +413,7 @@ fun ThemeTypeDialog(
         TvAlertDialog(
             modifier = modifier,
             onDismissRequest = { onHideDialog() },
-            title = { Text(text = stringResource(R.string.settings_ui_theme_type_title)) },
+            title = { TvText(text = stringResource(R.string.settings_ui_theme_type_title)) },
             text = {
                 Column {
                     ThemeType.entries.forEach {
@@ -421,7 +421,7 @@ fun ThemeTypeDialog(
                             selected = themeType == it,
                             onClick = { onThemeTypeChange(it) },
                             headlineContent = {
-                                Text(text = it.getDisplayName(LocalContext.current))
+                                TvText(text = it.getDisplayName(LocalContext.current))
                             },
                             trailingContent = {
                                 RadioButton(
@@ -450,7 +450,7 @@ fun InterfaceModeDialog(
         TvAlertDialog(
             modifier = modifier,
             onDismissRequest = { onHideDialog() },
-            title = { Text(text = stringResource(R.string.settings_ui_interface_mode_title)) },
+            title = { TvText(text = stringResource(R.string.settings_ui_interface_mode_title)) },
             text = {
                 Column {
                     InterfaceMode.entries.forEach {
@@ -458,7 +458,7 @@ fun InterfaceModeDialog(
                             selected = interfaceMode == it,
                             onClick = { onInterfaceModeChange(it) },
                             headlineContent = {
-                                Text(text = it.getDisplayName(LocalContext.current))
+                                TvText(text = it.getDisplayName(LocalContext.current))
                             },
                             trailingContent = {
                                 RadioButton(
@@ -487,7 +487,7 @@ fun NavSwitchModeDialog(
         TvAlertDialog(
             modifier = modifier,
             onDismissRequest = { onHideDialog() },
-            title = { Text(text = stringResource(R.string.settings_ui_nav_switch_mode_title)) },
+            title = { TvText(text = stringResource(R.string.settings_ui_nav_switch_mode_title)) },
             text = {
                 Column {
                     NavSwitchMode.entries.forEach {
@@ -495,7 +495,7 @@ fun NavSwitchModeDialog(
                             selected = navSwitchMode == it,
                             onClick = { onNavSwitchModeChange(it) },
                             headlineContent = {
-                                Text(text = it.getDisplayName(LocalContext.current))
+                                TvText(text = it.getDisplayName(LocalContext.current))
                             },
                             trailingContent = {
                                 RadioButton(
@@ -593,7 +593,7 @@ private fun HomeNavItemsEditDialog(
             saveNavConfigs(navConfigs, defaultTabOrdinal)
             onHideDialog()
         },
-        title = { Text(text = stringResource(R.string.settings_ui_home_nav_items_title)) },
+        title = { TvText(text = stringResource(R.string.settings_ui_home_nav_items_title)) },
         text = {
             Column(
                 modifier = Modifier
@@ -673,7 +673,7 @@ private fun HomeNavItemsEditDialog(
                     }
             ) {
                 // 提示文字
-                Text(
+                TvText(
                     text = stringResource(R.string.settings_ui_home_nav_items_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -742,7 +742,7 @@ private fun UgcNavItemsEditDialog(
             saveUgcNavConfigs(navConfigs)
             onHideDialog()
         },
-        title = { Text(text = stringResource(R.string.settings_ui_ugc_nav_items_title)) },
+        title = { TvText(text = stringResource(R.string.settings_ui_ugc_nav_items_title)) },
         text = {
             Column(
                 modifier = Modifier
@@ -794,7 +794,7 @@ private fun UgcNavItemsEditDialog(
                         false
                     }
             ) {
-                Text(
+                TvText(
                     text = stringResource(R.string.settings_ui_ugc_nav_items_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -853,7 +853,7 @@ private fun PgcNavItemsEditDialog(
             savePgcNavConfigs(navConfigs)
             onHideDialog()
         },
-        title = { Text(text = stringResource(R.string.settings_ui_pgc_nav_items_title)) },
+        title = { TvText(text = stringResource(R.string.settings_ui_pgc_nav_items_title)) },
         text = {
             Column(
                 modifier = Modifier
@@ -905,7 +905,7 @@ private fun PgcNavItemsEditDialog(
                         false
                     }
             ) {
-                Text(
+                TvText(
                     text = stringResource(R.string.settings_ui_pgc_nav_items_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -964,7 +964,7 @@ private fun DynamicsNavItemsEditDialog(
             saveDynamicsNavConfigs(navConfigs)
             onHideDialog()
         },
-        title = { Text(text = stringResource(R.string.settings_ui_dynamics_nav_items_title)) },
+        title = { TvText(text = stringResource(R.string.settings_ui_dynamics_nav_items_title)) },
         text = {
             Column(
                 modifier = Modifier
@@ -1020,7 +1020,7 @@ private fun DynamicsNavItemsEditDialog(
                         } else false
                     }
             ) {
-                Text(
+                TvText(
                     text = stringResource(R.string.settings_ui_dynamics_nav_items_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1100,7 +1100,7 @@ private fun NavItemEditRow(
         selected = selected,
         onFocus = onFocus,
         headline = {
-            Text(
+            TvText(
                 text = title,
                 textDecoration = if (hidden) TextDecoration.LineThrough else null,
                 color = if (selected) {
@@ -1118,7 +1118,7 @@ private fun NavItemEditRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (showDefaultTag) {
-                    Text(
+                    TvText(
                         text = stringResource(R.string.settings_ui_home_nav_default_tag),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (selected) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.primary
@@ -1127,13 +1127,13 @@ private fun NavItemEditRow(
 
                 // 隐藏状态标记
                 if (hidden) {
-                    Text(
+                    TvText(
                         text = stringResource(R.string.settings_ui_home_nav_hidden),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (selected) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.error
                     )
                 } else {
-                    Text(
+                    TvText(
                         text = stringResource(R.string.settings_ui_home_nav_visible),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (selected) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurfaceVariant
@@ -1260,7 +1260,7 @@ private fun LiveNavItemsEditDialog(
             saveLiveNavConfigs(navConfigs)
             onHideDialog()
         },
-        title = { Text(text = stringResource(R.string.settings_ui_live_nav_items_title)) },
+        title = { TvText(text = stringResource(R.string.settings_ui_live_nav_items_title)) },
         text = {
             Column(
                 modifier = Modifier
@@ -1313,13 +1313,13 @@ private fun LiveNavItemsEditDialog(
                     }
             ) {
                 if (cachedAreas.isEmpty()) {
-                    Text(
+                    TvText(
                         text = stringResource(R.string.settings_ui_live_nav_items_empty_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else {
-                    Text(
+                    TvText(
                         text = stringResource(R.string.settings_ui_live_nav_items_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1378,7 +1378,7 @@ private fun DrawerNavItemsEditDialog(
             saveDrawerNavConfigs(navConfigs)
             onHideDialog()
         },
-        title = { Text(text = stringResource(R.string.settings_ui_drawer_nav_items_title)) },
+        title = { TvText(text = stringResource(R.string.settings_ui_drawer_nav_items_title)) },
         text = {
             Column(
                 modifier = Modifier
@@ -1430,7 +1430,7 @@ private fun DrawerNavItemsEditDialog(
                         false
                     }
             ) {
-                Text(
+                TvText(
                     text = stringResource(R.string.settings_ui_drawer_nav_items_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant

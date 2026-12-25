@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -106,6 +105,10 @@ fun PopularScreen(
     val padding = dimensionResource(R.dimen.grid_padding)
     val spacedBy = dimensionResource(R.dimen.grid_spacedBy)
     ProvideListBringIntoViewSpec {
+        if (popularViewModel.loading && popularViewModel.popularVideoList.isEmpty()) {
+            LoadingTip(modifier = Modifier.fillMaxSize())
+            return@ProvideListBringIntoViewSpec
+        }
         LazyVerticalGrid(
             modifier = modifier
                 .fillMaxSize()
@@ -148,17 +151,6 @@ fun PopularScreen(
                     onLongClick = {onLongClickVideo(item) },
                     onFocus = { currentFocusedIndex = index }
                 )
-            }
-
-            if (popularViewModel.loading) {
-                item(span = { GridItemSpan(maxLineSpan) }, contentType = "loading") {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        LoadingTip()
-                    }
-                }
             }
         }
     }

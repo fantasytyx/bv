@@ -52,7 +52,7 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.biliapi.entity.CollectedFavorite
 import dev.aaa1115910.biliapi.entity.CollectedFavoriteType
 import dev.aaa1115910.biliapi.entity.user.SpaceArticle
@@ -239,7 +239,7 @@ fun OtherFavoriteScreen(
         )
 
         if (deleteMode) {
-            Text(
+            TvText(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(end = GridPadding, top = 4.dp, bottom = 2.dp),
@@ -676,11 +676,11 @@ private fun RemoveConfirmDialog(
 
     TvAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(text = title) },
-        text = { Text(text = message) },
+        title = { TvText(text = title) },
+        text = { TvText(text = message) },
         confirmButton = {
             Button(onClick = onConfirm) {
-                Text(text = stringResource(R.string.favorite_delete_confirm_dialog_confirm))
+                TvText(text = stringResource(R.string.favorite_delete_confirm_dialog_confirm))
             }
         },
         dismissButton = {
@@ -688,7 +688,7 @@ private fun RemoveConfirmDialog(
                 modifier = Modifier.focusRequester(focusRequester),
                 onClick = onDismiss
             ) {
-                Text(text = stringResource(R.string.favorite_delete_confirm_dialog_dismiss))
+                TvText(text = stringResource(R.string.favorite_delete_confirm_dialog_dismiss))
             }
         }
     )
@@ -731,7 +731,7 @@ private fun FolderContentHeader(
                 contentDescription = "返回合集/收藏夹列表"
             )
         }
-        Text(
+        TvText(
             modifier = Modifier.weight(1f, fill = false),
             text = title,
             style = MaterialTheme.typography.titleLarge,

@@ -88,7 +88,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Tab
 import androidx.tv.material3.TabRow
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import coil.compose.AsyncImage
 import dev.aaa1115910.biliapi.entity.video.season.Episode
 import dev.aaa1115910.biliapi.entity.video.season.PgcSeason
@@ -292,7 +292,7 @@ fun SeasonInfoScreen(
             if (seasonViewModel.tip == "Loading") {
                 LoadingTip()
             } else {
-                Text(
+                TvText(
                     text = seasonViewModel.tip
                 )
             }
@@ -568,7 +568,7 @@ fun SeasonCover(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
+                TvText(
                     modifier = Modifier,
                     text = stringResource(R.string.season_count_tip, seasonCount),
                 )
@@ -602,15 +602,15 @@ fun SeasonBaseInfo(
         Column(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
+            TvText(
                 text = title,
                 style = MaterialTheme.typography.titleLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            Text(text = newEpDesc)
-            Text(text = description)
+            TvText(text = newEpDesc)
+            TvText(text = description)
         }
         Spacer(modifier = Modifier.height(12.dp))
         SeasonInfoButtons(
@@ -755,13 +755,13 @@ fun SeasonEpisodeButton(
                         modifier = Modifier.weight(1f),
                         contentAlignment = Alignment.CenterStart
                     ) {
-                        Text(text = partTitle)
+                        TvText(text = partTitle)
                     }
                     Box(
                         modifier = Modifier.weight(2f),
                         contentAlignment = Alignment.TopStart
                     ) {
-                        Text(
+                        TvText(
                             text = title,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
@@ -812,7 +812,7 @@ fun SeasonEpisodesDialog(
     if (show) {
         TvAlertDialog(
             modifier = modifier,
-            title = { Text(text = title) },
+            title = { TvText(text = title) },
             onDismissRequest = { onHideDialog() },
             confirmButton = {},
             properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -847,7 +847,7 @@ fun SeasonEpisodesDialog(
                                     selected = i == selectedTabIndex,
                                     onFocus = { selectedTabIndex = i },
                                 ) {
-                                    Text(
+                                    TvText(
                                         text = "P${i * 20 + 1}-${(i + 1) * 20}",
                                         fontSize = 12.sp,
                                         color = LocalContentColor.current,
@@ -999,7 +999,7 @@ fun SeasonEpisodeRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
+            TvText(
                 text = title,
                 fontSize = titleFontSize.sp,
                 color = titleColor
@@ -1194,7 +1194,7 @@ private fun SeasonSelectorContent(
                             bottom = 300.dp
                         )
                 ) {
-                    Text(
+                    TvText(
                         text = seasons[currentSeasonIndex].title
                             ?: seasons[currentSeasonIndex].shortTitle,
                         style = MaterialTheme.typography.displayMedium

@@ -45,7 +45,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.biliapi.entity.FavoriteResourceType
 import dev.aaa1115910.bv.R
 import dev.aaa1115910.bv.entity.carddata.VideoCardData
@@ -139,6 +139,8 @@ fun HistoryScreen(
             VideoInfoActivity.actionStart(
                 context = context,
                 aid = video.avid,
+                cid = video.historyCid,
+                played = video.historyProgress?.times(1000L) ?: 0L,
                 proxyArea = proxyArea
             )
         }
@@ -177,12 +179,12 @@ fun HistoryScreen(
                         verticalAlignment = Alignment.Bottom,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
+                        TvText(
                             text = stringResource(R.string.user_homepage_recent),
                             fontSize = titleFontSize.sp
                         )
                         if (historyViewModel.noMore) {
-                            Text(
+                            TvText(
                                 text = stringResource(
                                     R.string.load_data_count_no_more,
                                     historyViewModel.histories.size
@@ -190,7 +192,7 @@ fun HistoryScreen(
                                 color = Color.White.copy(alpha = 0.6f)
                             )
                         } else {
-                            Text(
+                            TvText(
                                 text = stringResource(
                                     R.string.load_data_count,
                                     historyViewModel.histories.size
@@ -204,7 +206,7 @@ fun HistoryScreen(
         }
     ) { innerPadding ->
         Column(modifier = Modifier.padding(innerPadding)) {
-            Text(
+            TvText(
                 modifier = Modifier.fillMaxWidth().offset(x = (-20).dp, y = (-2).dp),
                 text = if (deleteMode) stringResource(R.string.delete_mode_action_hint) else stringResource(R.string.delete_mode_hint),
                 color = if (deleteMode) Color.Red.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
@@ -290,7 +292,7 @@ fun HistoryScreen(
                                 modifier = Modifier.fillMaxSize(),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(
+                                TvText(
                                     text = stringResource(R.string.no_data),
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                                 )
@@ -390,9 +392,9 @@ private fun DeleteHistoryConfirmDialog(
 
     TvAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(text = stringResource(R.string.history_delete_confirm_dialog_title)) },
+        title = { TvText(text = stringResource(R.string.history_delete_confirm_dialog_title)) },
         text = {
-            Text(
+            TvText(
                 text = stringResource(
                     R.string.history_delete_confirm_dialog_text,
                     videoTitle
@@ -401,7 +403,7 @@ private fun DeleteHistoryConfirmDialog(
         },
         confirmButton = {
             Button(onClick = onConfirm) {
-                Text(text = stringResource(R.string.history_delete_confirm_dialog_confirm))
+                TvText(text = stringResource(R.string.history_delete_confirm_dialog_confirm))
             }
         },
         dismissButton = {
@@ -409,7 +411,7 @@ private fun DeleteHistoryConfirmDialog(
                 modifier = Modifier.focusRequester(focusRequester),
                 onClick = onDismiss
             ) {
-                Text(text = stringResource(R.string.history_delete_confirm_dialog_dismiss))
+                TvText(text = stringResource(R.string.history_delete_confirm_dialog_dismiss))
             }
         }
     )
@@ -446,16 +448,16 @@ private fun ClearHistoryConfirmDialog(
 
     TvAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(text = stringResource(R.string.history_clear_confirm_dialog_title)) },
+        title = { TvText(text = stringResource(R.string.history_clear_confirm_dialog_title)) },
         text = {
-            Text(text = stringResource(R.string.history_clear_confirm_dialog_text))
+            TvText(text = stringResource(R.string.history_clear_confirm_dialog_text))
         },
         confirmButton = {
             Button(
                 modifier = Modifier.onPreviewKeyEvent { handleInitialConfirmKeyUp(it) },
                 onClick = onConfirm
             ) {
-                Text(text = stringResource(R.string.history_delete_confirm_dialog_confirm))
+                TvText(text = stringResource(R.string.history_delete_confirm_dialog_confirm))
             }
         },
         dismissButton = {
@@ -465,7 +467,7 @@ private fun ClearHistoryConfirmDialog(
                     .onPreviewKeyEvent { handleInitialConfirmKeyUp(it) },
                 onClick = onDismiss
             ) {
-                Text(text = stringResource(R.string.history_delete_confirm_dialog_dismiss))
+                TvText(text = stringResource(R.string.history_delete_confirm_dialog_dismiss))
             }
         }
     )

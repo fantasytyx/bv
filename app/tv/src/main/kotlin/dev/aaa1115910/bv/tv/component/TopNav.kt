@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
-import androidx.compose.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Tab
 import androidx.tv.material3.TabRow
@@ -275,7 +275,7 @@ private fun TabRowScope.NavItemTab(
         onClick = onClick
     ) {
         val actualFocused = isFocused || focused
-        Text(
+        TvText(
             modifier = Modifier
                 .height(tabHeight)
                 .ifElse(

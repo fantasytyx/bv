@@ -186,6 +186,19 @@ class FavoriteRepository(
         )
     }
 
+    /**
+     * 清除收藏夹[mediaId]内的所有失效内容
+     */
+    suspend fun cleanFavoriteFolder(mediaId: Long) {
+        val response = BiliHttpApi.cleanFavoriteFolder(
+            mediaId = mediaId,
+            csrf = authRepository.biliJct?.takeIf { it.isNotBlank() }
+                ?: error("登录信息缺少 csrf，请重新登录"),
+            sessData = authRepository.sessionData.orEmpty()
+        )
+        check(response.code == 0) { response.message }
+    }
+
     suspend fun getFavoriteFolderData(
         mediaId: Long,
         pageSize: Int = 20,

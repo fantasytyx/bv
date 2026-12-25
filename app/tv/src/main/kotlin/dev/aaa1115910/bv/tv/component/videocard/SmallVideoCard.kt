@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -38,7 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
@@ -128,15 +129,16 @@ fun SmallVideoCard(
 
 @Composable
 private fun CoverBottomInfo(
-    modifier: Modifier = Modifier,
     play: String,
     danmaku: String,
     time: String
 ) {
     Row(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
-            .padding(10.dp, 8.dp),
+            .height(48.dp)
+            .background(CardCoverBottomScrim)
+            .padding(start = 10.dp, end = 10.dp, top = 22.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (play.isNotBlank()) {
@@ -146,7 +148,7 @@ private fun CoverBottomInfo(
                 tint = Color.White
             )
             Spacer(Modifier.width(2.dp))
-            Text(
+            TvText(
                 text = play,
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.White
@@ -161,7 +163,7 @@ private fun CoverBottomInfo(
                 tint = Color.White
             )
             Spacer(Modifier.width(2.dp))
-            Text(
+            TvText(
                 text = danmaku,
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.White
@@ -169,7 +171,7 @@ private fun CoverBottomInfo(
         }
 
         Spacer(Modifier.weight(1f))
-        Text(
+        TvText(
             text = time,
             style = MaterialTheme.typography.bodySmall,
             color = Color.White,
@@ -178,7 +180,12 @@ private fun CoverBottomInfo(
     }
 }
 
-private val CardCoverBottomScrim = Color.Black.copy(alpha = 0.56f)
+private val CardCoverBottomScrim = Brush.verticalGradient(
+        colors = listOf(
+            Color.Transparent,
+            Color.Black.copy(alpha = 0.8f)
+        )
+    )
 private val CardCoverPlaceholderColor = Color(0xFF1F1F1F)
 
 @Composable
@@ -238,7 +245,7 @@ fun CardCover(
                                 contentDescription = null,
                                 tint = Color.White
                             )
-                            Text(
+                            TvText(
                                 text = badge,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Color.White,
@@ -246,7 +253,7 @@ fun CardCover(
                             )
                         }
                     } else {
-                        Text(
+                        TvText(
                             modifier = Modifier
                                 .background(
                                     color = Color.Black.copy(0.3f),
@@ -264,10 +271,6 @@ fun CardCover(
         }
         if (showInfo) {
             CoverBottomInfo(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(34.dp)
-                    .background(CardCoverBottomScrim),
                 play = play,
                 danmaku = danmaku,
                 time = time
@@ -286,7 +289,7 @@ private fun CardInfo(
     val baseTitleStyle = MaterialTheme.typography.titleMedium
     val titleStyle = remember(baseTitleStyle) { baseTitleStyle.copy(fontSize = 15.sp) }
     Column(modifier = modifier) {
-        Text(
+        TvText(
             modifier = Modifier,
             text = title,
             style = titleStyle,
@@ -304,7 +307,7 @@ private fun CardInfo(
         ) {
             if (upName.isNotEmpty()) {
                 UpIcon()
-                Text(
+                TvText(
                     modifier = Modifier
                         .weight(1f)
                         .padding(end = 2.dp),
@@ -315,7 +318,7 @@ private fun CardInfo(
                 )
             }
             pubTime?.let {
-                Text(
+                TvText(
                     text = it,
                     style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,

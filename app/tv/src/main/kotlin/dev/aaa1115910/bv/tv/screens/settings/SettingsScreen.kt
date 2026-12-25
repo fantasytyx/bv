@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.bv.R
 import dev.aaa1115910.bv.tv.screens.settings.content.AboutSetting
 import dev.aaa1115910.bv.tv.screens.settings.content.InfoSetting
@@ -75,7 +75,7 @@ fun SettingsScreen(
                     .weight(3f)
                     .fillMaxHeight()
             ) {
-                Text(
+                TvText(
                     modifier = Modifier.padding(
                         start = 48.dp,
                         top = 24.dp,
@@ -206,7 +206,7 @@ fun SettingsMenuButton(
         selected = selected,
         onClick = onClick,
         headlineContent = {
-            Text(
+            TvText(
                 modifier = Modifier.padding(
                     horizontal = 16.dp
                 ),

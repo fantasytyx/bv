@@ -16,7 +16,7 @@ import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.RadioButton
 import androidx.tv.material3.RadioButtonDefaults
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.bv.ui.theme.BVTheme
 
 @Composable
@@ -31,7 +31,7 @@ fun SettingsMenuSelectItem(
 
     ListItem(
         modifier = modifier.onFocusChanged { hasFocus = it.hasFocus },
-        headlineContent = { Text(text = text) },
+        headlineContent = { TvText(text = text) },
         trailingContent = {
             RadioButton(
                 modifier = Modifier.focusable(false),

@@ -19,7 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.bv.tv.component.LibVLCDownloaderDialog
 import dev.aaa1115910.bv.tv.component.settings.SettingsMenuSelectItem
 import dev.aaa1115910.bv.entity.PlayerType
@@ -44,7 +44,7 @@ fun PlayerTypeSetting(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
+            TvText(
                 text = SettingsMenuNavItem.PlayerType.getDisplayName(context),
                 style = MaterialTheme.typography.displaySmall
             )

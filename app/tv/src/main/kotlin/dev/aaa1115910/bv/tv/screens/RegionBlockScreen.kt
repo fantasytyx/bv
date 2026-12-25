@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.bv.R
 import dev.aaa1115910.bv.ui.theme.BVTheme
 import qrcode.QRCode
@@ -107,21 +107,21 @@ fun RegionBlockScreen(
             Column(
                 verticalArrangement = Arrangement.spacedBy(24.dp)
             ) {
-                Text(
+                TvText(
                     text = stringResource(R.string.region_block_character_painting),
                     fontSize = 100.sp
                 )
                 Column {
-                    Text(
+                    TvText(
                         text = stringResource(R.string.region_block_title),
                         style = MaterialTheme.typography.titleLarge
                     )
-                    Text(
+                    TvText(
                         text = stringResource(R.string.region_block_subtitle_tv),
                         style = MaterialTheme.typography.titleLarge
                     )
                 }
-                Text(
+                TvText(
                     text = "$finishNumber% 完成",
                     style = MaterialTheme.typography.titleLarge
                 )
@@ -141,8 +141,8 @@ fun RegionBlockScreen(
                         )
                     }
                     Column {
-                        Text(text = stringResource(R.string.region_block_solution_title))
-                        Text(text = stringResource(R.string.region_block_solution_text))
+                        TvText(text = stringResource(R.string.region_block_solution_title))
+                        TvText(text = stringResource(R.string.region_block_solution_text))
                     }
                 }
             }

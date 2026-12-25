@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.bv.R
 import dev.aaa1115910.bv.tv.component.TvAlertDialog
 import dev.aaa1115910.bv.tv.component.settings.SettingListItem
@@ -121,7 +121,7 @@ fun StorageSetting(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
+            TvText(
                 text = SettingsMenuNavItem.Storage.getDisplayName(context),
                 style = MaterialTheme.typography.displaySmall
             )
@@ -224,19 +224,19 @@ private fun ConfirmDeleteDialog(
         TvAlertDialog(
             modifier = modifier,
             onDismissRequest = onHideDialog,
-            title = { Text(text = "清除$content") },
-            text = { Text(text = "${size / 1024 / 1024} MB") },
+            title = { TvText(text = "清除$content") },
+            text = { TvText(text = "${size / 1024 / 1024} MB") },
             confirmButton = {
                 Button(onClick = {
                     clearFiles()
                     onHideDialog()
                 }) {
-                    Text(text = "确定")
+                    TvText(text = "确定")
                 }
             },
             dismissButton = {
                 OutlinedButton(onClick = onHideDialog) {
-                    Text(text = "取消")
+                    TvText(text = "取消")
                 }
             }
         )

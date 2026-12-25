@@ -36,7 +36,7 @@ import androidx.tv.material3.FilterChip
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Surface
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.biliapi.entity.pgc.PgcType
 import dev.aaa1115910.biliapi.entity.pgc.index.PGC_INDEX_ORDER_FIELD
 import dev.aaa1115910.biliapi.entity.pgc.index.PgcIndexOption
@@ -90,12 +90,12 @@ private fun IndexFilterContent(
             confirmButton = {
                 if (sections.isNotEmpty()) {
                     OutlinedButton(onClick = onResetFilters) {
-                        Text(text = stringResource(R.string.filter_dialog_reset))
+                        TvText(text = stringResource(R.string.filter_dialog_reset))
                     }
                 }
             },
             title = {
-                Text(text = title)
+                TvText(text = title)
             },
             text = {
                 LazyColumn(
@@ -144,7 +144,7 @@ private fun IndexFilterChip(
                     contentDescription = null
                 )
             }
-            Text(text = label)
+            TvText(text = label)
         }
     }
 }
@@ -163,7 +163,7 @@ private fun IndexFilterChipRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
+        TvText(
             text = title,
             style = MaterialTheme.typography.labelLarge
         )

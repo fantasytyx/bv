@@ -30,7 +30,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.MaterialTheme
@@ -107,7 +107,7 @@ fun SeasonCard(
                             .fillMaxWidth()
                             .background(SeasonCardBottomGradient)
                     )
-                    Text(
+                    TvText(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .fillMaxWidth()
@@ -125,14 +125,14 @@ fun SeasonCard(
             Column(
                 modifier = textBoxModifier.padding(8.dp, 6.dp, 8.dp, 8.dp)
             ) {
-                Text(
+                TvText(
                     text = data.title,
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 if (data.subTitle != null) {
-                    Text(
+                    TvText(
                         text = data.subTitle ?: "",
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

@@ -9,7 +9,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.DenseListItem
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import coil.compose.AsyncImagePainter
 import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
@@ -39,7 +39,7 @@ fun SearchKeyword(
             selected = false,
             onClick = onClick,
             headlineContent = {
-                Text(
+                TvText(
                     text = keyword,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -60,7 +60,7 @@ fun SearchKeyword(
             selected = false,
             onClick = onClick,
             headlineContent = {
-                Text(
+                TvText(
                     text = keyword,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis

@@ -42,7 +42,7 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.CarouselDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import coil.compose.AsyncImage
 import dev.aaa1115910.biliapi.entity.CarouselData
 import dev.aaa1115910.bv.util.focusedBorder
@@ -211,9 +211,9 @@ private fun CarouselPreview() {
     }
 
     Column {
-        Button(onClick = {}) { Text(text = "button") }
+        Button(onClick = {}) { TvText(text = "button") }
         Row {
-            Button(onClick = {}) { Text(text = "button") }
+            Button(onClick = {}) { TvText(text = "button") }
             Carousel(
                 itemCount = colors.size,
                 modifier = Modifier
@@ -234,6 +234,6 @@ private fun CarouselPreview() {
             }
         }
 
-        Button(onClick = {}) { Text(text = "button") }
+        Button(onClick = {}) { TvText(text = "button") }
     }
 }

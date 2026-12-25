@@ -48,7 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Border
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.bv.tv.activities.video.SeasonInfoActivity
 import dev.aaa1115910.bv.tv.activities.video.VideoInfoActivity
 import dev.aaa1115910.bv.entity.proxy.ProxyArea
@@ -1194,7 +1194,7 @@ fun VideoPlayerV3Screen(
                                     modifier = Modifier.offset(y = (-16).dp),
                                     horizontalAlignment = Alignment.Start
                                 ) {
-                                    Text(
+                                    TvText(
                                         text = "即将播放",
                                         style = MaterialTheme.typography.titleLarge,
                                         color = Color.White

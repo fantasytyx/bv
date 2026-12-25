@@ -40,7 +40,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ListItem
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.bv.R
 import dev.aaa1115910.bv.component.QrImage
 import dev.aaa1115910.bv.network.HttpServer
@@ -167,7 +167,7 @@ fun LogsScreenContent(
                     verticalAlignment = Alignment.Bottom,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
+                    TvText(
                         text = stringResource(id = R.string.title_activity_logs),
                         fontSize = 48.sp
                     )
@@ -215,7 +215,7 @@ fun LogsScreenContent(
                                     .height(200.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(text = stringResource(R.string.log_list_empty))
+                                TvText(text = stringResource(R.string.log_list_empty))
                             }
                         }
                     }
@@ -234,7 +234,7 @@ fun LogsScreenContent(
                         showLoadingWhenContentChanged = false
                     )
                 } else {
-                    Text(
+                    TvText(
                         text = stringResource(R.string.log_qr_code_empty),
                     )
                 }
@@ -258,20 +258,20 @@ fun LogItem(
         selected = false,
         onClick = { /*TODO*/ },
         headlineContent = {
-            Text(text = filename)
+            TvText(text = filename)
         },
         supportingContent = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(
+                TvText(
                     text = if (filename.startsWith("logs_manual"))
                         stringResource(R.string.log_type_manual)
                     else
                         stringResource(R.string.log_type_crash)
                 )
-                Text(
+                TvText(
                     text = "${size / 1024} KB"
                 )
             }
@@ -293,7 +293,7 @@ fun CreateLogItem(
         selected = false,
         onClick = onClick,
         headlineContent = {
-            Text(text = stringResource(R.string.log_save_now_button))
+            TvText(text = stringResource(R.string.log_save_now_button))
         }
     )
 }

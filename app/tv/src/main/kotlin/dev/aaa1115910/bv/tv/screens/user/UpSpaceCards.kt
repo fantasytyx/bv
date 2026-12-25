@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ThumbUp
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,12 +41,13 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import coil.compose.AsyncImage
 import dev.aaa1115910.biliapi.entity.ugc.toSmartDate
 import dev.aaa1115910.biliapi.entity.user.SpaceArticle
 import dev.aaa1115910.biliapi.entity.user.SpaceCollection
 import dev.aaa1115910.biliapi.entity.user.SpaceSeries
+import dev.aaa1115910.bv.tv.component.LoadingTip
 import dev.aaa1115910.bv.tv.component.UpIcon
 import dev.aaa1115910.bv.util.ImageSize
 import dev.aaa1115910.bv.util.resizedImageUrl
@@ -94,7 +94,7 @@ fun SpaceArticleCard(
                 modifier = Modifier.padding(vertical = 10.dp, horizontal = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text(article.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp))
+                TvText(article.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp))
                 // 没有封面时没有图片区可以压角标，点赞数仍然放在标题下面
                 if (article.cover.isBlank()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -105,7 +105,7 @@ fun SpaceArticleCard(
                             tint = LocalContentColor.current.copy(alpha = 0.9f)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(
+                        TvText(
                             likeText,
                             color = LocalContentColor.current.copy(alpha = 0.9f),
                             fontSize = 13.sp
@@ -121,7 +121,7 @@ fun SpaceArticleCard(
                         if (article.upName.isNotBlank()) {
                             // 跟随 Surface 的内容色，聚焦反色时图标和文字一起变
                             UpIcon(color = LocalContentColor.current)
-                            Text(
+                            TvText(
                                 modifier = Modifier
                                     .weight(1f)
                                     .padding(end = 2.dp),
@@ -132,7 +132,7 @@ fun SpaceArticleCard(
                             )
                         }
                         if (article.pubTime.isNotBlank()) {
-                            Text(
+                            TvText(
                                 text = article.pubTime,
                                 style = MaterialTheme.typography.labelSmall,
                                 maxLines = 1,
@@ -196,10 +196,10 @@ fun SpaceCollectionCard(
                 modifier = Modifier.padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp))
+                TvText(title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp))
                 val updateText = remember(updateTime) { updateTime?.toSmartDate() }
                 if (updateText != null) {
-                    Text(
+                    TvText(
                         text = "$updateText 更新",
                         color = LocalContentColor.current.copy(alpha = 0.9f),
                         fontSize = 13.sp
@@ -241,7 +241,7 @@ fun SpaceContentStatus(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         if (error != null) {
-            Text(
+            TvText(
                 text = error,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
             )
@@ -278,25 +278,13 @@ fun SpaceContentStatus(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             when {
-                loading -> {
-                    // 加载态必须持续产生帧：静止的纯文本在部分机型上会让「加载中 → 内容」那一帧被丢掉，
-                    // 页面就停在「加载中…」直到按一下遥控器才刷新（详见 ArticleStatusBox 的说明）
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(22.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                    )
-                    Text(
-                        text = "加载中…",
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                    )
-                }
+                loading -> LoadingTip()
 
-                error != null -> Text("重试")
+                error != null -> TvText("重试")
 
-                hasMore -> Text("加载更多")
+                hasMore -> TvText("加载更多")
 
-                else -> Text(
+                else -> TvText(
                     text = "没有更多内容",
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                 )

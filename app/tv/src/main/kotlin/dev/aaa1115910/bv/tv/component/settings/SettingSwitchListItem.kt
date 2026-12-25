@@ -19,7 +19,7 @@ import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Switch
 import androidx.tv.material3.SwitchDefaults
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.bv.ui.theme.BVTheme
 
 @Composable
@@ -36,8 +36,8 @@ fun SettingSwitchListItem(
 
     ListItem(
         modifier = modifier.onFocusChanged { hasFocus = it.hasFocus },
-        headlineContent = { Text(text = title) },
-        supportingContent = { Text(text = supportText) },
+        headlineContent = { TvText(text = title) },
+        supportingContent = { TvText(text = supportText) },
         trailingContent = {
             Box(
                 modifier = Modifier

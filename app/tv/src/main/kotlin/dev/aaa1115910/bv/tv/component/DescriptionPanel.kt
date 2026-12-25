@@ -39,7 +39,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.SuggestionChip
 import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.Surface
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.biliapi.entity.video.Tag
 import dev.aaa1115910.bv.util.isDpadDown
 import dev.aaa1115910.bv.util.isDpadUp
@@ -120,7 +120,7 @@ fun DescriptionPanel(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     // 标题栏（固定不滚动）
-                    Text(
+                    TvText(
                         text = "视频简介",
                         style = MaterialTheme.typography.titleLarge,
                         color = Color.White,
@@ -143,7 +143,7 @@ fun DescriptionPanel(
                                     modifier = if (index == 0) Modifier.focusRequester(firstTagFocusRequester) else Modifier,
                                     onClick = { onClickTag(tag) }
                                 ) {
-                                    Text(text = tag.name)
+                                    TvText(text = tag.name)
                                 }
                             }
                         }
@@ -193,7 +193,7 @@ fun DescriptionPanel(
                                 }
                             }
                     ) {
-                        Text(
+                        TvText(
                             modifier = Modifier
                                 .verticalScroll(scrollState)
                                 .padding(top = 4.dp),

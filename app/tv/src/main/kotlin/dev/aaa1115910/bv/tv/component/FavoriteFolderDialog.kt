@@ -38,7 +38,7 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.FilterChip
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.biliapi.entity.FavoriteFolderMetadata
 import dev.aaa1115910.bv.R
 import dev.aaa1115910.bv.util.swapList
@@ -98,7 +98,7 @@ fun FavoriteFolderDialog(
                     .background(color = containerColor, shape = RoundedCornerShape(16.dp))
                     .padding(24.dp)
             ) {
-                Text(
+                TvText(
                     text = stringResource(R.string.favorite_dialog_title),
                     style = MaterialTheme.typography.headlineSmall,
                     color = AlertDialogDefaults.titleContentColor
@@ -150,14 +150,14 @@ fun FavoriteFolderDialog(
                             }
                         ) {
                             Column {
-                                Text(
+                                TvText(
                                     text = folder.title,
                                     style = MaterialTheme.typography.labelLarge.copy(
                                         fontSize = 15.sp,
                                         lineHeight = 15.sp
                                     )
                                 )
-                                Text(
+                                TvText(
                                     text = "${folder.mediaCount}${if (!isDefault) "/1000" else ""}",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontSize = 10.sp,

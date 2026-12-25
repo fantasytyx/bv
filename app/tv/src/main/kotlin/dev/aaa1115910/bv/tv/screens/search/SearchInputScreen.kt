@@ -54,7 +54,7 @@ import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.IconButton
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.biliapi.entity.search.Hotword
 import dev.aaa1115910.bv.R
 import dev.aaa1115910.bv.entity.db.SearchHistoryDB
@@ -147,7 +147,7 @@ private fun SearchInputScreenContent(
                     verticalAlignment = Alignment.Bottom,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
+                    TvText(
                         text = stringResource(R.string.search_input_title),
                         fontSize = 48.sp
                     )
@@ -297,7 +297,7 @@ private fun SearchHotwords(
             .fillMaxHeight()
             .focusGroup(),
     ) {
-        Text(
+        TvText(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             text = stringResource(R.string.search_input_hotword),
             style = MaterialTheme.typography.titleLarge
@@ -334,7 +334,7 @@ private fun SearchSuggestion(
             .fillMaxHeight()
             .focusGroup(),
     ) {
-        Text(
+        TvText(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             text = stringResource(R.string.search_input_suggest),
             style = MaterialTheme.typography.titleLarge
@@ -420,7 +420,7 @@ private fun SearchHistory(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(
+            TvText(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                 text = stringResource(R.string.search_input_history),
                 style = MaterialTheme.typography.titleLarge
@@ -504,24 +504,24 @@ private fun SearchHistory(
         TvAlertDialog(
             onDismissRequest = { showDeleteAllConfirmDialog = false },
             title = {
-                Text(text = stringResource(R.string.search_input_history_delete_all_confirm_dialog_title))
+                TvText(text = stringResource(R.string.search_input_history_delete_all_confirm_dialog_title))
             },
             text = {
-                Text(text = stringResource(R.string.search_input_history_delete_all_confirm_dialog_text))
+                TvText(text = stringResource(R.string.search_input_history_delete_all_confirm_dialog_text))
             },
             confirmButton = {
                 Button(onClick = {
                     onDeleteAll()
                     showDeleteAllConfirmDialog = false
                 }) {
-                    Text(text = stringResource(R.string.search_input_history_delete_all_confirm_dialog_confirm_button))
+                    TvText(text = stringResource(R.string.search_input_history_delete_all_confirm_dialog_confirm_button))
                 }
             },
             dismissButton = {
                 Button(onClick = {
                     showDeleteAllConfirmDialog = false
                 }) {
-                    Text(text = stringResource(R.string.search_input_history_delete_all_confirm_dialog_cancel_button))
+                    TvText(text = stringResource(R.string.search_input_history_delete_all_confirm_dialog_cancel_button))
                 }
             }
         )

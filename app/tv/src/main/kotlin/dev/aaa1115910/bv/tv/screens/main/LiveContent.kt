@@ -15,7 +15,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -25,7 +25,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -298,11 +297,7 @@ fun LiveContent(
                 .onFocusChanged { focusOnContent = it.hasFocus }
         ) {
             if (liveViewModel.roomList.isEmpty() && liveViewModel.loading) {
-                Row(
-                    modifier = Modifier.align(Alignment.Center)
-                ){
-                    LoadingTip()
-                }
+                LoadingTip(modifier = Modifier.fillMaxSize())
             } else {
                 ProvideListBringIntoViewSpec {
                     LazyVerticalGrid(
@@ -367,19 +362,13 @@ fun LiveContent(
                             )
                         }
 
-                        if (liveViewModel.loading) {
-                            item(contentType = "loading") {
-                                LoadingTip()
-                            }
-                        }
-
                         if (!liveViewModel.hasMore) {
                             item(span = { GridItemSpan(maxLineSpan) }, contentType = "footer") {
                                 Row(
                                     modifier = Modifier.offset(y = (-16).dp),
                                     horizontalArrangement = Arrangement.Center
                                 ) {
-                                    Text(
+                                    TvText(
                                         text = "没有更多内容了~",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)

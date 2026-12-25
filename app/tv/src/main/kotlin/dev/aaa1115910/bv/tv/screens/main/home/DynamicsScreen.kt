@@ -41,7 +41,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.biliapi.entity.FavoriteResourceType
 import dev.aaa1115910.biliapi.entity.user.DynamicItem
 import dev.aaa1115910.biliapi.entity.user.DynamicVideo
@@ -276,6 +276,29 @@ fun DynamicsScreen(
                                 PaddingValues(padding)
                             }
                             ProvideListBringIntoViewSpec {
+                                if (feed.videos.isEmpty()) {
+                                    if (feed.videoPaging.loading) {
+                                        LoadingTip(modifier = Modifier.fillMaxSize())
+                                    } else {
+                                        val emptyText = when {
+                                            feed.videoPaging.error != null -> feed.videoPaging.error.orEmpty()
+                                            !feed.videoPaging.hasMore -> stringResource(SharedR.string.no_data)
+                                            else -> null
+                                        }
+                                        if (emptyText != null) {
+                                            Box(
+                                                modifier = Modifier.fillMaxSize(),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                TvText(
+                                                    text = emptyText,
+                                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                                                )
+                                            }
+                                        }
+                                    }
+                                    return@ProvideListBringIntoViewSpec
+                                }
                                 LazyVerticalGrid(
                                     modifier = Modifier.fillMaxSize().focusRestorer()
                                         .keepGridFocus(
@@ -347,38 +370,14 @@ fun DynamicsScreen(
                                     )
                                 }
 
-                                if (feed.videos.isEmpty()) {
-                                    item(span = { GridItemSpan(maxLineSpan) }, contentType = "empty") {
-                                        Box(
-                                            modifier = Modifier.fillMaxSize(),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            when {
-                                                feed.videoPaging.loading -> LoadingTip()
-                                                feed.videoPaging.error != null -> Text(
-                                                    text = feed.videoPaging.error.orEmpty(),
-                                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                                                )
-
-                                                !feed.videoPaging.hasMore -> Text(
-                                                    text = stringResource(SharedR.string.no_data),
-                                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-
-                                if (feed.videos.isNotEmpty()) {
-                                    item(span = { GridItemSpan(maxLineSpan) }) {
-                                        SpaceContentStatus(
-                                            loading = feed.videoPaging.statusLoading(lazyGridState),
-                                            error = feed.videoPaging.error,
-                                            hasMore = feed.videoPaging.hasMore,
-                                            onRetry = dynamicViewModel::loadMoreVideos,
-                                            onFocused = { currentFocusedIndex = -1 }
-                                        )
-                                    }
+                                item(span = { GridItemSpan(maxLineSpan) }) {
+                                    SpaceContentStatus(
+                                        loading = feed.videoPaging.statusLoading(lazyGridState),
+                                        error = feed.videoPaging.error,
+                                        hasMore = feed.videoPaging.hasMore,
+                                        onRetry = dynamicViewModel::loadMoreVideos,
+                                        onFocused = { currentFocusedIndex = -1 }
+                                    )
                                 }
                             }
                         }
@@ -450,7 +449,7 @@ fun DynamicsScreen(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(text = "请先登录")
+                    TvText(text = "请先登录")
                 }
             }
             }

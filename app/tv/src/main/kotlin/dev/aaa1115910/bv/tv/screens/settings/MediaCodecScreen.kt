@@ -44,7 +44,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.bv.R
 import dev.aaa1115910.bv.tv.component.LoadingTip
 import dev.aaa1115910.bv.ui.theme.BVTheme
@@ -100,11 +100,11 @@ fun MediaCodecScreen(
                     verticalAlignment = Alignment.Bottom,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
+                    TvText(
                         text = stringResource(R.string.title_activity_media_codec),
                         fontSize = titleFontSize.sp
                     )
-                    Text(
+                    TvText(
                         text = "",
                         color = Color.White.copy(alpha = 0.6f)
                     )
@@ -194,7 +194,7 @@ fun MediaCodecListItem(
         selected = selected,
         onClick = onClick,
         headlineContent = {
-            Text(
+            TvText(
                 modifier = Modifier.padding(horizontal = 16.dp),
                 text = codecInfoData.name,
                 //style = MaterialTheme.typography.titleLarge
@@ -206,7 +206,7 @@ fun MediaCodecListItem(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
+                TvText(
                     modifier = Modifier
                         .clip(MaterialTheme.shapes.small)
                         .background(MaterialTheme.colorScheme.surfaceVariant)
@@ -362,7 +362,7 @@ fun MediaCodecDetails(
             if (isLoading) {
                 LoadingTip()
             } else {
-                Text(text = stringResource(R.string.codec_list_empty))
+                TvText(text = stringResource(R.string.codec_list_empty))
             }
         }
     }
@@ -381,8 +381,8 @@ fun MediaCodecDetailItem(
             .onFocusChanged { hasFocus = it.hasFocus },
         selected = hasFocus,
         onClick = {},
-        headlineContent = { Text(text = title) },
-        supportingContent = { Text(text = text) }
+        headlineContent = { TvText(text = title) },
+        supportingContent = { TvText(text = text) }
     )
 }
 

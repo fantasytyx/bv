@@ -33,7 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.OutlinedButton
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.biliapi.entity.pgc.PgcType
 import dev.aaa1115910.bv.R
 import dev.aaa1115910.bv.tv.component.pgc.IndexFilter
@@ -122,12 +122,12 @@ fun PgcIndexScreen(
                     verticalAlignment = Alignment.Bottom,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
+                    TvText(
                         text = stringResource(id = R.string.title_activity_pgc_index) +
                                 " - " + pgcIndexViewModel.pgcType.getDisplayName(context),
                         fontSize = titleFontSize.sp,
                     )
-                    Text(
+                    TvText(
                         text = stringResource(R.string.filter_dialog_open_tip),
                         color = Color.White.copy(alpha = 0.6f)
                     )
@@ -189,12 +189,12 @@ fun PgcIndexScreen(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text(text = stringResource(R.string.no_data))
+                                TvText(text = stringResource(R.string.no_data))
                                 OutlinedButton(
                                     enabled = filterReady,
                                     onClick = onLongClickSeason
                                 ) {
-                                    Text(text = stringResource(R.string.filter_dialog_open_tip_click))
+                                    TvText(text = stringResource(R.string.filter_dialog_open_tip_click))
                                 }
                             }
                         }

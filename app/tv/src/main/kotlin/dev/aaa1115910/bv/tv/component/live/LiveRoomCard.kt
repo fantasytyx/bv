@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -121,7 +121,7 @@ fun LiveRoomCard(
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                             .align(Alignment.TopStart)
                     ) {
-                        Text(
+                        TvText(
                             text = "直播中",
                             color = Color.White,
                             fontSize = 12.sp
@@ -151,7 +151,7 @@ fun LiveRoomCard(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
 
-                        Text(
+                        TvText(
                             text = watchedShow.textSmall,
                             color = Color.White,
                             fontSize = 13.sp
@@ -163,7 +163,7 @@ fun LiveRoomCard(
             Spacer(modifier = Modifier.height(8.dp))
 
             // 直播间标题
-            Text(
+            TvText(
                 text = data.title,
                 maxLines = 2,
                 minLines = 2,
@@ -189,7 +189,7 @@ fun LiveRoomCard(
                     contentScale = ContentScale.Crop
                 )
                 Spacer(modifier = Modifier.width(4.dp))
-                Text(
+                TvText(
                     text = data.uname,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

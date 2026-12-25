@@ -34,7 +34,7 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
 import dev.aaa1115910.biliapi.entity.Picture
@@ -129,14 +129,14 @@ private fun CommentMainContent(
                             )
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                     ) {
-                        Text(
+                        TvText(
                             text = "置顶",
                             style = MaterialTheme.typography.labelSmall,
                             fontSize = 11.sp
                         )
                     }
                 }
-                Text(
+                TvText(
                     text = comment.member.name,
                     style = MaterialTheme.typography.titleSmall,
                     color = Color.White,
@@ -167,7 +167,7 @@ private fun CommentMainContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // 时间
-                Text(
+                TvText(
                     text = comment.timeDesc,
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.White.copy(alpha = 0.5f)
@@ -184,7 +184,7 @@ private fun CommentMainContent(
                         contentDescription = null,
                         tint = if (comment.liked) Color(0xfffb7299) else Color.White.copy(alpha = 0.5f)
                     )
-                    Text(
+                    TvText(
                         text = formatLikeCount(comment.like),
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.5f)
@@ -193,7 +193,7 @@ private fun CommentMainContent(
 
                 // 回复数
                 if (comment.repliesCount > 0) {
-                    Text(
+                    TvText(
                         text = "${comment.repliesCount} 回复",
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.5f)
@@ -231,7 +231,7 @@ fun CommentContent(
         }
     }.mapKeys { it.key.text }
 
-    Text(
+    TvText(
         modifier = modifier,
         text = buildAnnotatedString {
             content.forEach { text ->

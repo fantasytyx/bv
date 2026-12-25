@@ -43,7 +43,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import coil.compose.AsyncImage
 import dev.aaa1115910.biliapi.entity.Picture
 import dev.aaa1115910.biliapi.entity.user.ArticleVideo
@@ -429,7 +429,7 @@ private fun DynamicHeader(
             Spacer(modifier = Modifier.width(8.dp))
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
+            TvText(
                 text = author.author,
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1,
@@ -442,7 +442,7 @@ private fun DynamicHeader(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (subtitle.isNotBlank()) {
-                        Text(
+                        TvText(
                             modifier = Modifier.weight(1f),
                             text = subtitle,
                             style = MaterialTheme.typography.labelSmall,
@@ -473,7 +473,7 @@ private fun DynamicModuleTag(text: String, modifier: Modifier = Modifier) {
             )
             .padding(horizontal = 4.dp, vertical = 0.dp)
     ) {
-        Text(
+        TvText(
             text = text,
             style = MaterialTheme.typography.labelSmall,
             fontSize = 11.sp,
@@ -489,7 +489,7 @@ private fun DynamicVideoBody(dynamic: DynamicItem, video: DynamicItem.DynamicVid
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         // 封面上方是动态正文，不是视频标题
         texts.body?.let { body ->
-            Text(
+            TvText(
                 text = body,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
@@ -506,7 +506,7 @@ private fun DynamicVideoBody(dynamic: DynamicItem, video: DynamicItem.DynamicVid
         )
         // 封面下方是视频标题，视频简介不展示
         texts.title?.let { title ->
-            Text(
+            TvText(
                 text = title,
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 2,
@@ -549,7 +549,7 @@ private fun DynamicLiveBody(live: DynamicItem.DynamicLiveRcmdModule) {
                 )
             }
         }
-        Text(
+        TvText(
             text = live.title,
             style = MaterialTheme.typography.bodyMedium,
             maxLines = 2,
@@ -562,7 +562,7 @@ private fun DynamicLiveBody(live: DynamicItem.DynamicLiveRcmdModule) {
             LiveStatusChip(status = live.liveStatus)
             val meta = liveMetaText(live)
             if (meta.isNotBlank()) {
-                Text(
+                TvText(
                     text = meta,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
@@ -616,7 +616,7 @@ internal fun LiveStatusChip(
             contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
         }
     }
-    Text(
+    TvText(
         modifier = Modifier
             .background(background, RoundedCornerShape(4.dp))
             .padding(horizontal = horizontalPadding, vertical = verticalPadding),
@@ -637,7 +637,7 @@ private fun DynamicDrawBody(
     val preview = remember(draw) { draw.imagePreview() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         blocks.title?.let {
-            Text(
+            TvText(
                 text = it,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold,
@@ -646,7 +646,7 @@ private fun DynamicDrawBody(
             )
         }
         blocks.body?.let {
-            Text(
+            TvText(
                 text = it,
                 style = if (blocks.title.isNullOrBlank()) {
                     MaterialTheme.typography.bodyMedium
@@ -769,7 +769,7 @@ private fun DynamicQuotedVideoRow(video: ArticleVideo) {
                 )
             }
             if (video.duration.isNotBlank()) {
-                Text(
+                TvText(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .padding(3.dp)
@@ -789,14 +789,14 @@ private fun DynamicQuotedVideoRow(video: ArticleVideo) {
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Text(
+            TvText(
                 text = video.title,
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             quotedVideoStatText(video)?.let { stat ->
-                Text(
+                TvText(
                     text = stat,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
@@ -814,7 +814,7 @@ private fun DynamicForwardBody(dynamic: DynamicItem) {
         val reason = remember(dynamic) { dynamic.word?.text?.trim().orEmpty() }
     val quoted = remember(dynamic) { dynamic.quotedContent() }
         if (reason.isNotEmpty()) {
-            Text(
+            TvText(
                 text = reason,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
@@ -835,7 +835,7 @@ private fun DynamicForwardBody(dynamic: DynamicItem) {
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     if (quoted.author.isNotBlank()) {
-                        Text(
+                        TvText(
                             text = "@${quoted.author}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary,
@@ -844,7 +844,7 @@ private fun DynamicForwardBody(dynamic: DynamicItem) {
                         )
                     }
                     if (quoted.text.isNotBlank()) {
-                        Text(
+                        TvText(
                             text = quoted.text,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
@@ -870,7 +870,7 @@ private fun DynamicForwardBody(dynamic: DynamicItem) {
                                 time = quotedVideo.duration
                             )
                             quotedVideoCaption(quoted)?.let { caption ->
-                                Text(
+                                TvText(
                                     text = caption,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
@@ -930,7 +930,7 @@ private fun DynamicBlockedBody(blocked: DynamicItem.DynamicBlockedModule) {
                         )
                     }
                     if (title.isNotEmpty()) {
-                        Text(
+                        TvText(
                             text = title,
                             style = MaterialTheme.typography.bodySmall,
                             maxLines = 2,
@@ -939,7 +939,7 @@ private fun DynamicBlockedBody(blocked: DynamicItem.DynamicBlockedModule) {
                     }
                 }
                 if (blocked.hintMessage.isNotBlank() && blocked.hintMessage.trim() != title) {
-                    Text(
+                    TvText(
                         text = blocked.hintMessage,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
@@ -948,7 +948,7 @@ private fun DynamicBlockedBody(blocked: DynamicItem.DynamicBlockedModule) {
                     )
                 }
                 if (blocked.buttonText.isNotBlank()) {
-                    Text(
+                    TvText(
                         modifier = Modifier
                             .align(Alignment.End)
                             .background(
@@ -980,7 +980,7 @@ private fun DynamicFallbackBody(dynamic: DynamicItem) {
         ?: dynamic.pgc?.cover
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (!text.isNullOrBlank()) {
-            Text(
+            TvText(
                 text = text,
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 4,
@@ -1071,7 +1071,7 @@ private fun DynamicStatItem(
             }
         )
         Spacer(modifier = Modifier.width(4.dp))
-        Text(
+        TvText(
             text = text,
             style = MaterialTheme.typography.labelSmall,
             color = if (highlighted) {
@@ -1108,7 +1108,7 @@ internal fun DynamicBadge(
             )
             Spacer(modifier = Modifier.width(2.dp))
         }
-        Text(
+        TvText(
             text = text,
             style = MaterialTheme.typography.labelSmall,
             color = Color.White,

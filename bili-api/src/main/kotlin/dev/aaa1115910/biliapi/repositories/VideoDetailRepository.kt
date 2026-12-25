@@ -115,7 +115,8 @@ class VideoDetailRepository(
                             bvid = AvBvConverter.av2bv(aid),
                             cid = videoDetail.cid,
                             sessData = authRepository.sessionData ?: "",
-                            buvid3 = authRepository.buvid3 ?: ""
+                            buvid3 = authRepository.buvid3 ?: "",
+                            forceRefresh = true
                         ).getResponseData()
                         val history = VideoDetail.History(
                             progress = videoModeInfo.lastPlayTime / 1000,

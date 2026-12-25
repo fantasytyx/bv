@@ -67,7 +67,7 @@ import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import coil.compose.AsyncImage
 import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
@@ -119,7 +119,7 @@ fun DetailHeader(
             .padding(start = 48.dp, end = 48.dp, top = 24.dp, bottom = 12.dp)
     ) {
         if (title.isNotBlank()) {
-            Text(
+            TvText(
                 text = title,
                 fontSize = 26.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -133,7 +133,7 @@ fun DetailHeader(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
-                Text(
+                TvText(
                     text = authorName.ifBlank { "未知作者" },
                     color = AccentColor,
                     fontSize = 18.sp,
@@ -141,7 +141,7 @@ fun DetailHeader(
                     overflow = TextOverflow.Ellipsis
                 )
                 if (publishTime.isNotBlank()) {
-                    Text(
+                    TvText(
                         text = publishTime,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                         fontSize = 14.sp,
@@ -205,7 +205,7 @@ fun DetailActionChip(
             focusedBorder = Border(BorderStroke(2.dp, MaterialTheme.colorScheme.border), shape = shape)
         )
     ) {
-        Text(
+        TvText(
             text = text,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             color = if (isActive) AccentColor else MaterialTheme.colorScheme.onSurface,
@@ -222,7 +222,7 @@ fun DetailBody(
     onFocusChanged: (Boolean) -> Unit = {}
 ) {
     val shape = RoundedCornerShape(8.dp)
-    Text(
+    TvText(
         text = text,
         modifier = Modifier
             .fillMaxWidth()
@@ -944,12 +944,12 @@ fun DetailVideoCard(
                             .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(4.dp))
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                     ) {
-                        Text(text = video.duration, color = Color.White, fontSize = 12.sp)
+                        TvText(text = video.duration, color = Color.White, fontSize = 12.sp)
                     }
                 }
             }
             Column(Modifier.padding(start = 16.dp)) {
-                Text(
+                TvText(
                     text = video.title.ifBlank { "视频" },
                     fontSize = 20.sp,
                     maxLines = 2,
@@ -958,14 +958,14 @@ fun DetailVideoCard(
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                     if (video.play.isNotBlank()) {
-                        Text(
+                        TvText(
                             text = "播放 ${video.play}",
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                             fontSize = 14.sp
                         )
                     }
                     if (video.danmaku.isNotBlank()) {
-                        Text(
+                        TvText(
                             text = "弹幕 ${video.danmaku}",
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                             fontSize = 14.sp
@@ -1041,7 +1041,7 @@ fun EmbeddedArticleContent(
         if (article.title.isNotBlank() || article.authorName.isNotBlank()) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (article.title.isNotBlank()) {
-                    Text(
+                    TvText(
                         text = article.title,
                         fontSize = 22.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -1050,7 +1050,7 @@ fun EmbeddedArticleContent(
                     )
                 }
                 if (article.authorName.isNotBlank()) {
-                    Text(
+                    TvText(
                         text = listOf(article.authorName, article.publishTime)
                             .filter { it.isNotBlank() }
                             .joinToString(" · "),
@@ -1063,7 +1063,7 @@ fun EmbeddedArticleContent(
             }
         }
         if (bodyText.isNotBlank()) {
-            Text(
+            TvText(
                 text = bodyText,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1178,7 +1178,7 @@ private fun DetailQrCodeDialog(
                         .padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(
+                    TvText(
                         text = title,
                         color = Color.Black,
                         fontSize = 20.sp,
@@ -1192,7 +1192,7 @@ private fun DetailQrCodeDialog(
                         shape = RoundedCornerShape(4.dp)
                     )
                     Spacer(Modifier.height(10.dp))
-                    Text(
+                    TvText(
                         text = url,
                         color = Color.Gray,
                         style = MaterialTheme.typography.labelSmall,
@@ -1200,7 +1200,7 @@ private fun DetailQrCodeDialog(
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(6.dp))
-                    Text(
+                    TvText(
                         text = "按返回键关闭",
                         color = Color.Gray,
                         style = MaterialTheme.typography.labelSmall
@@ -1260,16 +1260,16 @@ fun ChargeBlockedCard(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (blocked.title.isNotBlank()) {
-                    Text(text = blocked.title, fontSize = 22.sp)
+                    TvText(text = blocked.title, fontSize = 22.sp)
                 }
                 if (blocked.hintMessage.isNotBlank()) {
-                    Text(
+                    TvText(
                         text = blocked.hintMessage,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                         fontSize = 16.sp
                     )
                 }
-                Text(
+                TvText(
                     text = listOf(blocked.buttonText.takeIf { it.isNotBlank() }, "按 OK 显示充电二维码")
                         .filterNotNull()
                         .joinToString(" · "),

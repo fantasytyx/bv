@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import androidx.compose.ui.draw.scale
 
 /**
@@ -66,7 +66,7 @@ fun LiveViewerCountTip(
                         contentDescription = null,
                         tint = contentColor
                     )
-                    Text(
+                    TvText(
                         modifier = Modifier.padding(start = 4.dp),
                         text = displayText,
                         style = MaterialTheme.typography.titleMedium.copy(

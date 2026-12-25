@@ -36,7 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.biliapi.entity.reply.Comment
 import dev.aaa1115910.biliapi.entity.reply.CommentReplyPage
 import dev.aaa1115910.biliapi.repositories.CommentRepository
@@ -215,7 +215,7 @@ fun SubCommentPanelContent(
 
         // 子评论列表
         if (error != null) {
-            Text(
+            TvText(
                 text = error ?: "加载失败",
                 color = Color.Red,
                 modifier = Modifier.padding(16.dp)
@@ -231,7 +231,7 @@ fun SubCommentPanelContent(
                 LoadingTip()
             }
         } else if (replies.isEmpty()) {
-            Text(
+            TvText(
                 text = "暂无回复",
                 color = Color.White.copy(alpha = 0.5f),
                 modifier = Modifier.padding(16.dp)
@@ -333,7 +333,7 @@ fun SubCommentPanelContent(
 
                 if (!hasNext && replies.isNotEmpty()) {
                     item {
-                        Text(
+                        TvText(
                             modifier = Modifier.fillMaxWidth().padding(16.dp),
                             text = "没有更多了",
                             style = MaterialTheme.typography.bodySmall,

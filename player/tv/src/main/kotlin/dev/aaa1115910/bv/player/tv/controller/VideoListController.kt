@@ -47,7 +47,7 @@ import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import coil.compose.AsyncImage
 import dev.aaa1115910.bv.util.ImageSize
 import dev.aaa1115910.bv.util.resizedImageUrl
@@ -190,7 +190,7 @@ fun VideoListController(
                                     DenseListItem(
                                         modifier = itemModifier,
                                         headlineContent = {
-                                            Text(
+                                            TvText(
                                                 text = "分支${video.index + 1} ${if (video.partTitle.isNotEmpty()) video.partTitle else video.title}"
                                             )
                                         },
@@ -200,7 +200,7 @@ fun VideoListController(
                                 }
 
                                 is VideoListUgcEpisodeTitle -> {
-                                    Text(
+                                    TvText(
                                         modifier = Modifier.padding(
                                             top = 12.dp,
                                             bottom = 0.dp,
@@ -278,7 +278,7 @@ private fun VideoListCardItem(
                         .padding(horizontal = 8.dp, vertical = 6.dp),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
+                    TvText(
                         text = title,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -290,7 +290,7 @@ private fun VideoListCardItem(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (duration > 0) {
-                            Text(
+                            TvText(
                                 text = (duration * 1000L).formatHourMinSec(),
                                 fontSize = 11.sp,
                                 color = LocalContentColor.current.copy(alpha = 0.9f),
@@ -298,7 +298,7 @@ private fun VideoListCardItem(
                             )
                         }
                         if (pubDate > 0L) {
-                            Text(
+                            TvText(
                                 text = Date(pubDate * 1000L).formatPubTimeString(),
                                 fontSize = 11.sp,
                                 color = LocalContentColor.current.copy(alpha = 0.9f),

@@ -50,7 +50,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.biliapi.http.BiliHttpApi
 import dev.aaa1115910.biliapi.http.util.BiliWebConf
 import dev.aaa1115910.biliapi.repositories.AuthRepository
@@ -354,7 +354,7 @@ private fun GeetestTvVerifyContent(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // ---- 状态提示 ----
-        Text(
+        TvText(
             text = statusText,
             modifier = Modifier
                 .fillMaxWidth()
@@ -501,7 +501,7 @@ private fun GeetestTvVerifyContent(
         }
 
         // ---- 操作提示 ----
-        Text(
+        TvText(
             text = if (sliderMode) {
                 "左右键拖动滑块 ｜ 确认键提交 ｜ 长按确认键切换 ｜ 返回键取消"
             } else {

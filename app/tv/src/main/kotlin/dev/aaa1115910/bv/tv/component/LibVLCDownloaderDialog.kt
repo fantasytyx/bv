@@ -10,7 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.tv.material3.Button
 import androidx.tv.material3.OutlinedButton
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.bv.network.VlcLibsApi
 import dev.aaa1115910.bv.player.BuildConfig
 import dev.aaa1115910.bv.util.toast
@@ -105,15 +105,15 @@ fun LibVLCDownloaderDialog(
     if (show) {
         TvAlertDialog(
             modifier = modifier,
-            title = { Text(text = "LibVLC 下载器") },
-            text = { Text(text = text) },
+            title = { TvText(text = "LibVLC 下载器") },
+            text = { TvText(text = text) },
             onDismissRequest = { if (!processing) onHideDialog() },
             confirmButton = {
                 Button(
                     onClick = { startInstall() },
                     enabled = !processing
                 ) {
-                    Text(text = "下载")
+                    TvText(text = "下载")
                 }
             },
             dismissButton = {
@@ -121,7 +121,7 @@ fun LibVLCDownloaderDialog(
                     onClick = { onHideDialog() },
                     enabled = !processing
                 ) {
-                    Text(text = "取消")
+                    TvText(text = "取消")
                 }
             }
         )

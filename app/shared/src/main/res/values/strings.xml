@@ -353,6 +353,11 @@
     <string name="favorite_delete_confirm_dialog_dismiss">取消</string>
     <string name="favorite_delete_success">取消收藏成功</string>
     <string name="favorite_delete_failed">取消收藏失败</string>
+    <string name="favorite_clean_confirm_dialog_title">清除所有失效内容</string>
+    <string name="favorite_clean_confirm_dialog_text">确认清除当前收藏夹内所有失效内容吗？</string>
+    <string name="favorite_cleaning">清除中...</string>
+    <string name="favorite_clean_success">清除成功</string>
+    <string name="favorite_clean_failed">清除失败</string>
     <string name="following_season_delete_confirm_dialog_title">取消追番</string>
     <string name="following_season_delete_confirm_dialog_text">确认取消追番「%1$s」吗？</string>
     <string name="following_season_delete_confirm_dialog_confirm">确认</string>

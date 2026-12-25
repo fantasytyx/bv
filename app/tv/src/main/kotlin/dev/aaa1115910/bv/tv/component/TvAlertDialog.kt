@@ -15,7 +15,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.ProvideTextStyle
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.bv.ui.theme.BVTheme
 
 @Composable
@@ -71,12 +71,12 @@ private fun DialogPreview() {
     BVTheme {
         TvAlertDialog(
             title = {
-                Text(text = "Dialog Title")
+                TvText(text = "Dialog Title")
             },
             text = {
                 Column {
-                    Text(text = "This is a sample dialog text. It can be used to display information or ask for user input.")
-                    Text(
+                    TvText(text = "This is a sample dialog text. It can be used to display information or ask for user input.")
+                    TvText(
                         text = "This is a sample dialog text. It can be used to display information or ask for user input.",
                         style = MaterialTheme.typography.bodyMedium
                     )
@@ -85,7 +85,7 @@ private fun DialogPreview() {
             onDismissRequest = {},
             confirmButton = {
                 OutlinedButton(onClick = {}) {
-                    Text(text = "Confirm")
+                    TvText(text = "Confirm")
                 }
             },
         )

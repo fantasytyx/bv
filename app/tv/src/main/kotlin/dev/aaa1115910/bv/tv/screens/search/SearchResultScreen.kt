@@ -44,7 +44,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.biliapi.entity.ApiType
 import dev.aaa1115910.biliapi.entity.FavoriteResourceType
 import dev.aaa1115910.biliapi.entity.live.LiveRoomItem
@@ -272,7 +272,7 @@ fun SearchResultScreen(
                     verticalAlignment = Alignment.Bottom,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
+                    TvText(
                         modifier = Modifier.fillMaxWidth(0.7f),
                         text = searchKeyword,
                         fontSize = titleFontSize.sp,
@@ -283,12 +283,12 @@ fun SearchResultScreen(
                         horizontalAlignment = Alignment.End,
                     ) {
                         if (searchResultViewModel.searchType == SearchType.Video) {
-                            Text(
+                            TvText(
                                 text = stringResource(R.string.search_video_card_menu_open_tip),
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                             )
                         }
-                        Text(
+                        TvText(
                             text = stringResource(
                                 R.string.load_data_count,
                                 searchResult.count

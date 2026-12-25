@@ -49,7 +49,7 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import coil.compose.AsyncImage
 import dev.aaa1115910.biliapi.entity.pgc.PgcFeedData
 import dev.aaa1115910.biliapi.entity.pgc.PgcItem
@@ -280,12 +280,12 @@ fun PgcFeedRankRow(
                 verticalArrangement = Arrangement.Bottom,
                 horizontalAlignment = Alignment.End
             ) {
-                Text(
+                TvText(
                     text = data.title,
                     style = MaterialTheme.typography.titleLarge,
                     color = Color.White
                 )
-                Text(
+                TvText(
                     text = data.subTitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.White.copy(alpha = 0.6f)
@@ -426,7 +426,7 @@ fun PgcFeatureButton(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Icon(imageVector = icon, contentDescription = null)
-                Text(
+                TvText(
                     text = title,
                     style = MaterialTheme.typography.titleLarge
                 )
@@ -465,7 +465,7 @@ fun PgcFeatureButton(
                     painter = icon,
                     contentDescription = null
                 )
-                Text(
+                TvText(
                     text = title,
                     style = MaterialTheme.typography.titleLarge
                 )

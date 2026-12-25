@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.FilterChip
 import androidx.tv.material3.Icon
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.biliapi.entity.season.FollowingSeasonStatus
 import dev.aaa1115910.bv.R
 import dev.aaa1115910.bv.tv.component.TvAlertDialog
@@ -47,7 +47,7 @@ fun FollowingSeasonFilter(
         TvAlertDialog(
             modifier = modifier,
             onDismissRequest = onHideFilter,
-            title = { Text(text = stringResource(R.string.filter_dialog_title)) },
+            title = { TvText(text = stringResource(R.string.filter_dialog_title)) },
             text = {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(filterRowSpace)
@@ -70,7 +70,7 @@ fun FollowingSeasonFilter(
                                     ),
                                 selected = status == selectedStatus,
                                 onClick = { onSelectedStatusChange(status) },
-                                label = { Text(text = status.getDisplayName(context)) }
+                                label = { TvText(text = status.getDisplayName(context)) }
                             )
                         }
                     }

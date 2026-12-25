@@ -20,7 +20,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import androidx.webkit.WebViewClientCompat
 import dev.aaa1115910.bv.R
 import dev.aaa1115910.bv.util.Prefs
@@ -109,7 +109,7 @@ fun SpeedTestScreen(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(text = stringResource(R.string.loading))
+                    TvText(text = stringResource(R.string.loading))
                 }
             }
         }

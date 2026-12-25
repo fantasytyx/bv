@@ -20,7 +20,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.bv.player.entity.LocalVideoPlayerConfigData
 import dev.aaa1115910.bv.player.entity.LocalVideoPlayerSeekState
 
@@ -60,7 +60,7 @@ fun BottomSubtitle(
                     .align(Alignment.BottomCenter)
                     .padding(bottom = videoPlayerConfigData.currentSubtitleBottomPadding)
             ) {
-                Text(
+                TvText(
                     modifier = Modifier
                         .clip(MaterialTheme.shapes.small)
                         .background(Color.Black.copy(alpha = videoPlayerConfigData.currentSubtitleBackgroundOpacity))
@@ -70,7 +70,7 @@ fun BottomSubtitle(
                     textAlign = TextAlign.Center
                 )
                 if (isAI) {
-                    Text(
+                    TvText(
                         modifier = Modifier
                             .padding(start = 4.dp, top = 4.dp)
                             .alpha(0.5f),

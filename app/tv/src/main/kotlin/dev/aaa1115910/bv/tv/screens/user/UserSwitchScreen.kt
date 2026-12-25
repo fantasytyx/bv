@@ -64,7 +64,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import coil.compose.AsyncImage
 import dev.aaa1115910.bv.R
 import dev.aaa1115910.bv.component.QrImage
@@ -226,7 +226,7 @@ private fun UserSwitchContent(
                     .padding(top = 64.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(
+                TvText(
                     text = stringResource(R.string.user_switch_title),
                     style = MaterialTheme.typography.displaySmall
                 )
@@ -279,7 +279,7 @@ private fun UserSwitchContent(
                             imageVector = Icons.AutoMirrored.Filled.ExitToApp,
                             contentDescription = null
                         )
-                        Text(stringResource(R.string.user_switch_button_exit_manage_account))
+                        TvText(stringResource(R.string.user_switch_button_exit_manage_account))
                     }
                 } else {
                     Row(
@@ -287,7 +287,7 @@ private fun UserSwitchContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(imageVector = Icons.Default.Settings, contentDescription = null)
-                        Text(stringResource(R.string.user_switch_button_manage_account))
+                        TvText(stringResource(R.string.user_switch_button_manage_account))
                     }
                 }
             }
@@ -349,7 +349,7 @@ fun UserMenuDialog(
         TvAlertDialog(
             modifier = modifier,
             onDismissRequest = onHideDialog,
-            title = { Text(text = username) },
+            title = { TvText(text = username) },
             text = {
                 LazyColumn(
                     modifier = Modifier.width(240.dp),
@@ -432,7 +432,7 @@ fun UserAuthDataDialog(
                 Box(
                     modifier = Modifier.padding(start = 48.dp, top = 24.dp, bottom = 8.dp)
                 ) {
-                    Text(
+                    TvText(
                         text = userDB.username,
                         fontSize = 48.sp
                     )
@@ -468,12 +468,12 @@ fun UserAuthDataDialog(
                         Column(
                             verticalArrangement = Arrangement.spacedBy(24.dp)
                         ) {
-                            Text(
+                            TvText(
                                 text = "扫码二维码以登录移动端",
                                 style = MaterialTheme.typography.displaySmall
                             )
 
-                            Text(text = userDB.auth)
+                            TvText(text = userDB.auth)
                         }
                     }
                 }
@@ -501,9 +501,9 @@ private fun DeleteConfirmDialog(
         TvAlertDialog(
             modifier = modifier,
             onDismissRequest = { onHideDialog() },
-            title = { Text(text = stringResource(R.string.delete_account_confirm_dialog_title)) },
+            title = { TvText(text = stringResource(R.string.delete_account_confirm_dialog_title)) },
             text = {
-                Text(
+                TvText(
                     text = stringResource(
                         R.string.delete_account_confirm_dialog_text,
                         userDB.username,
@@ -513,7 +513,7 @@ private fun DeleteConfirmDialog(
             },
             confirmButton = {
                 Button(onClick = { onConfirm() }) {
-                    Text(text = stringResource(R.string.delete_account_confirm_dialog_confirm))
+                    TvText(text = stringResource(R.string.delete_account_confirm_dialog_confirm))
                 }
             },
             dismissButton = {
@@ -521,7 +521,7 @@ private fun DeleteConfirmDialog(
                     modifier = Modifier.focusRequester(focusRequester),
                     onClick = { onHideDialog() }
                 ) {
-                    Text(text = stringResource(R.string.delete_account_confirm_dialog_dismiss))
+                    TvText(text = stringResource(R.string.delete_account_confirm_dialog_dismiss))
                 }
             }
         )
@@ -609,7 +609,7 @@ fun UserItem(
             modifier = Modifier.height(26.dp),
             contentAlignment = Alignment.Center
         ) {
-            Text(
+            TvText(
                 modifier = Modifier
                     .fillMaxWidth()
                     .basicMarquee(),
@@ -674,7 +674,7 @@ private fun AddUserItem(
             modifier = Modifier.height(26.dp),
             contentAlignment = Alignment.Center
         ) {
-            Text(
+            TvText(
                 modifier = Modifier
                     .fillMaxWidth()
                     .basicMarquee(),
@@ -804,7 +804,7 @@ private fun UserMenuButton(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
         ) {
-            Text(
+            TvText(
                 text = text,
                 style = MaterialTheme.typography.bodyLarge,
             )

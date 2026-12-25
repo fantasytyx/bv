@@ -33,7 +33,7 @@ import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.bv.R
 import dev.aaa1115910.bv.ui.theme.BVTheme
 import dev.aaa1115910.bv.util.requestFocus
@@ -106,7 +106,7 @@ fun RemoteControlPanelInfo() {
                 .height(borderWidth / 2)
                 .background(contentColor)
         )
-        Text(
+        TvText(
             modifier = Modifier
                 .constrainAs(tipBack) {
                     top.linkTo(tipLineBack.top)
@@ -129,7 +129,7 @@ fun RemoteControlPanelInfo() {
                 .height(borderWidth / 2)
                 .background(contentColor)
         )
-        Text(
+        TvText(
             modifier = Modifier
                 .constrainAs(tipCenter) {
                     top.linkTo(tipLineCenter.top)
@@ -151,7 +151,7 @@ fun RemoteControlPanelInfo() {
                 .height(borderWidth / 2)
                 .background(contentColor)
         )
-        Text(
+        TvText(
             modifier = Modifier
                 .constrainAs(tipUp) {
                     top.linkTo(tipLineUp.top)
@@ -173,7 +173,7 @@ fun RemoteControlPanelInfo() {
                 .height(borderWidth / 2)
                 .background(contentColor)
         )
-        Text(
+        TvText(
             modifier = Modifier
                 .constrainAs(tipDown) {
                     top.linkTo(tipLineDown.top)
@@ -217,7 +217,7 @@ fun RemoteControlPanelInfo() {
                 .height(borderWidth / 2)
                 .background(contentColor)
         )
-        Text(
+        TvText(
             modifier = Modifier
                 .constrainAs(tipLR) {
                     top.linkTo(tipLineLR2.top)
@@ -260,7 +260,7 @@ fun RemoteControlPanelDemo(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 RemoteControlPanelInfo()
-                Text(
+                TvText(
                     text = stringResource(R.string.remote_control_panel_demo_tip_bottom),
                     color = MaterialTheme.colorScheme.onSurface
                 )

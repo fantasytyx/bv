@@ -56,7 +56,7 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import coil.compose.AsyncImage
 import dev.aaa1115910.biliapi.entity.Picture
 import dev.aaa1115910.biliapi.entity.user.ArticleViewData
@@ -593,7 +593,7 @@ fun DynamicDetailScreen(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
+                    TvText(
                         text = error.orEmpty(),
                         color = MaterialTheme.colorScheme.error,
                         fontSize = 18.sp
@@ -604,7 +604,7 @@ fun DynamicDetailScreen(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(text = "加载中…", fontSize = 18.sp)
+                    TvText(text = "加载中…", fontSize = 18.sp)
                 }
 
                 else -> LazyColumn(
@@ -998,7 +998,7 @@ private fun DetailLiveCard(
                 }
             }
             Column(Modifier.padding(start = 16.dp)) {
-                Text(
+                TvText(
                     text = live.title.ifBlank { "直播" },
                     fontSize = 20.sp,
                     maxLines = 2,
@@ -1017,7 +1017,7 @@ private fun DetailLiveCard(
                     )
                     val meta = liveMetaText(live)
                     if (meta.isNotBlank()) {
-                        Text(
+                        TvText(
                             text = meta,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                             fontSize = 14.sp,
@@ -1027,7 +1027,7 @@ private fun DetailLiveCard(
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                Text(
+                TvText(
                     text = "按 OK 进入直播间",
                     color = MaterialTheme.colorScheme.primary,
                     fontSize = 13.sp

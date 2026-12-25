@@ -16,7 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 
 @Composable
 fun FpsMonitor(
@@ -44,7 +44,7 @@ fun FpsMonitor(
         modifier = modifier.fillMaxSize()
     ) {
         content()
-        Text(
+        TvText(
             modifier = modifier
                 .size(60.dp)
                 .align(Alignment.TopStart),

@@ -20,9 +20,11 @@ import dev.aaa1115910.bv.util.addWithMainContext
 import dev.aaa1115910.bv.util.fInfo
 import dev.aaa1115910.bv.util.fWarn
 import dev.aaa1115910.bv.util.swapList
+import dev.aaa1115910.bv.util.toast
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.core.annotation.KoinViewModel
@@ -33,6 +35,7 @@ class FavoriteViewModel(
 ) : ViewModel() {
     companion object {
         private val logger = KotlinLogging.logger { }
+        private const val CLEAN_REFRESH_DELAY_MS = 3000L
     }
 
     var favoriteFolderMetadataList = mutableStateListOf<FavoriteFolderMetadata>()
@@ -46,6 +49,8 @@ class FavoriteViewModel(
 
     var updatingFolders by mutableStateOf(false)
     var updatingFolderItems by mutableStateOf(false)
+    var cleaning by mutableStateOf(false)
+        private set
 
     init {
         if (!DeviceUtil.isTvDevice()) {
@@ -84,13 +89,16 @@ class FavoriteViewModel(
 
     private var updateJob: Job? = null
 
-    fun updateFolderItems(force: Boolean = false) {
+    fun updateFolderItems(force: Boolean = false, onFinished: (() -> Unit)? = null) {
         if (force) {
             updateJob?.cancel()
             resetPageNumber()
             updatingFolderItems = false
         }
-        if (updatingFolderItems || !hasMore) return
+        if (updatingFolderItems || !hasMore) {
+            onFinished?.invoke()
+            return
+        }
         updatingFolderItems = true
         logger.fInfo { "Updating favorite folder items with media id: ${currentFavoriteFolderMetadata?.id}" }
         updateJob = viewModelScope.launch(Dispatchers.IO) {
@@ -123,7 +131,10 @@ class FavoriteViewModel(
             }.onSuccess {
                 pageNumber++
             }
-            updatingFolderItems = false
+            withContext(Dispatchers.Main) {
+                updatingFolderItems = false
+                onFinished?.invoke()
+            }
         }
     }
 
@@ -140,5 +151,37 @@ class FavoriteViewModel(
 
     fun removeFavoriteFromList(aid: Long) {
         favorites.removeAll { it.avid == aid }
+    }
+
+    fun cleanCurrentFavoriteFolder(onRefreshed: () -> Unit = {}) {
+        val folderId = currentFavoriteFolderMetadata?.id ?: return
+        if (cleaning) return
+        cleaning = true
+        viewModelScope.launch(Dispatchers.IO) {
+            val cleanResult = runCatching {
+                favoriteRepository.cleanFavoriteFolder(mediaId = folderId)
+            }
+            if (cleanResult.isFailure) {
+                logger.fWarn {
+                    "Clean favorite folder failed: ${cleanResult.exceptionOrNull()?.stackTraceToString()}"
+                }
+                withContext(Dispatchers.Main) {
+                    cleaning = false
+                    context.getString(R.string.favorite_clean_failed).toast(context)
+                }
+                return@launch
+            }
+            logger.fInfo { "Clean favorite folder success: $folderId" }
+            // 服务端清理生效有延迟，稍后再重新请求当前收藏夹列表
+            delay(CLEAN_REFRESH_DELAY_MS)
+            withContext(Dispatchers.Main) {
+                cleaning = false
+                if (currentFavoriteFolderMetadata?.id == folderId) {
+                    clearData()
+                    updateFolderItems(force = true, onFinished = onRefreshed)
+                }
+                context.getString(R.string.favorite_clean_success).toast(context)
+            }
+        }
     }
 }

@@ -34,8 +34,8 @@ import org.koin.core.annotation.Single
 import kotlin.math.ceil
 
 /**
- * 与网页端空间动态页一致的 features，决定图文以 opus 形态返回、充电专属动态带 blocked 载荷。
- * 少传会被部分 UP 的空间接口当成异常请求，导致整页动态加载失败。
+ * 与网页端一致的 features，决定图文以 opus 形态返回、充电专属动态带 blocked 载荷。
+ * 空间动态页少传会被部分 UP 的接口当成异常请求；关注流少传则拿不到充电专属动态的 blocked 载荷。
  */
 private const val SpaceDynamicFeatures =
     "itemOpusStyle,listOnlyfans,opusBigCover,onlyfansVote,forwardListHidden,decorationCard," +
@@ -268,7 +268,8 @@ class UserRepository(
                     type = "all",
                     page = page,
                     offset = offset,
-                    sessData = authRepository.sessionData ?: ""
+                    sessData = authRepository.sessionData ?: "",
+                    features = SpaceDynamicFeatures
                 ).getResponseData()
                 DynamicData.fromDynamicData(responseData)
             }

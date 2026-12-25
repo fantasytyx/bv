@@ -62,7 +62,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import coil.compose.AsyncImage
 import dev.aaa1115910.biliapi.entity.reply.Comment
 import dev.aaa1115910.biliapi.entity.reply.CommentPage
@@ -479,7 +479,7 @@ fun CommentPanel(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(
+                                        TvText(
                                             text = if (commentSort == CommentSort.Hot) "热门评论" else "最新评论",
                                             style = MaterialTheme.typography.titleLarge,
                                             color = Color.White
@@ -505,7 +505,7 @@ fun CommentPanel(
                                         }
                                     }
                                     // 操作提示
-                                    Text(
+                                    TvText(
                                         text = buildString {
                                             append(if (showSidebar) "左键返回顶部,返回键切换剧集" else "左键返回顶部")
                                             if (comments.isNotEmpty()) append(" · ${comments.size} 条")
@@ -515,7 +515,7 @@ fun CommentPanel(
                                     )
                                     // 显示当前剧集
                                     if (currentEpisode != null && showSidebar) {
-                                        Text(
+                                        TvText(
                                             text = generateEpisodeTitle(currentEpisode, ""),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = Color.White.copy(alpha = 0.7f)
@@ -533,7 +533,7 @@ fun CommentPanel(
                                             .focusable(),
                                         contentAlignment = Alignment.TopStart
                                     ) {
-                                        Text(
+                                        TvText(
                                             text = error ?: "加载失败",
                                             color = Color.Red,
                                             modifier = Modifier
@@ -550,7 +550,7 @@ fun CommentPanel(
                                             .focusable(),
                                         contentAlignment = Alignment.TopStart
                                     ) {
-                                        Text(
+                                        TvText(
                                             text = "暂无评论",
                                             color = Color.White.copy(alpha = 0.5f),
                                             modifier = Modifier
@@ -671,7 +671,7 @@ fun CommentPanel(
                                     // 没有更多了
                                     if (!hasNext && comments.isNotEmpty()) {
                                         item {
-                                            Text(
+                                            TvText(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .padding(16.dp),
@@ -820,7 +820,7 @@ private fun CommentSortToggle(
                 contentDescription = null,
                 tint = if (isHot) Color.White else Color.White.copy(alpha = 0.8f)
             )
-            Text(
+            TvText(
                 text = if (isHot) "按热度" else "按时间",
                 style = MaterialTheme.typography.bodySmall,
                 color = if (isHot) Color.White else Color.White.copy(alpha = 0.8f)
@@ -862,7 +862,7 @@ private fun CommentPublishButton(
                 contentDescription = null,
                 tint = Color.White
             )
-            Text(
+            TvText(
                 text = "发评论",
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.White
@@ -985,7 +985,7 @@ private fun EpisodeSidebar(
             if (item.sectionTitle != lastSectionTitle) {
                 lastSectionTitle = item.sectionTitle
                 item {
-                    Text(
+                    TvText(
                         text = item.sectionTitle,
                         style = MaterialTheme.typography.titleSmall,
                         color = Color.White.copy(alpha = 0.7f),
@@ -1076,7 +1076,7 @@ private fun EpisodeSidebarItem(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Text(
+                TvText(
                     text = generateEpisodeTitle(episode, sectionTitle),
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.White,
@@ -1084,7 +1084,7 @@ private fun EpisodeSidebarItem(
                     overflow = TextOverflow.Ellipsis
                 )
                 if (episode.longTitle.isNotEmpty()) {
-                    Text(
+                    TvText(
                         text = episode.longTitle,
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.6f),

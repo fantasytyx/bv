@@ -22,7 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -284,7 +284,7 @@ private fun MainClockText(modifier: Modifier = Modifier) {
         }
     }
 
-    Text(
+    TvText(
         text = currentTime,
         modifier = modifier,
         style = MaterialTheme.typography.titleMedium.copy(fontSize = 13.sp),

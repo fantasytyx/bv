@@ -1226,6 +1226,26 @@ object BiliHttpApi {
     }.body()
 
     /**
+     * 清除收藏夹[mediaId]内的所有失效内容
+     */
+    suspend fun cleanFavoriteFolder(
+        mediaId: Long,
+        csrf: String,
+        sessData: String
+    ): BiliResponseWithoutData = client.post("/x/v3/fav/resource/clean") {
+        setBody(
+            FormDataContent(
+                Parameters.build {
+                    append("media_id", mediaId.toString())
+                    append("platform", "web")
+                    append("csrf", csrf)
+                }
+            )
+        )
+        header("Cookie", "SESSDATA=$sessData;")
+    }.body()
+
+    /**
      * 获取收藏夹[mediaId]的全部内容id
      */
     suspend fun getFavoriteIdList(
@@ -1345,7 +1365,8 @@ object BiliHttpApi {
         bvid: String,
         cid: Long,
         sessData: String,
-        buvid3: String
+        buvid3: String,
+        forceRefresh: Boolean = false
     ): BiliResponse<VideoMoreInfo> {
         val cacheKey = "$bvid-$cid-$sessData"
         val currentTime = System.currentTimeMillis()
@@ -1359,10 +1380,12 @@ object BiliHttpApi {
             }
         }
 
-        videoMoreInfoCache[cacheKey]?.let { cacheEntry ->
-            // 缓存存在且有效，重置TTL并返回缓存结果
-            cacheEntry.expireTime = currentTime + VIDEO_MORE_INFO_CACHE_TTL_MILLIS
-            return cacheEntry.data
+        if (!forceRefresh) {
+            videoMoreInfoCache[cacheKey]?.let { cacheEntry ->
+                // 缓存存在且有效，重置TTL并返回缓存结果
+                cacheEntry.expireTime = currentTime + VIDEO_MORE_INFO_CACHE_TTL_MILLIS
+                return cacheEntry.data
+            }
         }
 
         // 发起请求

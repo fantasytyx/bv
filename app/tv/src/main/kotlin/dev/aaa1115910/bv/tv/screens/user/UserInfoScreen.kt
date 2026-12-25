@@ -62,7 +62,7 @@ import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import coil.compose.AsyncImage
 import dev.aaa1115910.biliapi.entity.season.FollowingSeasonStatus
 import dev.aaa1115910.biliapi.entity.season.FollowingSeasonType
@@ -318,7 +318,7 @@ fun UserInfoScreen(
             Box(
                 modifier = Modifier.padding(start = 48.dp, top = 24.dp, bottom = 8.dp)
             ) {
-                Text(
+                TvText(
                     text = title,
                     fontSize = titleFontSize.sp
                 )
@@ -471,7 +471,7 @@ private fun UserInfo(
                                 contentDescription = null,
                                 contentScale = ContentScale.FillHeight
                             )
-                        Text(
+                        TvText(
                             text = username,
                             style = MaterialTheme.typography.titleLarge,
                             maxLines = 1,
@@ -485,9 +485,9 @@ private fun UserInfo(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.Bottom
                 ) {
-                    Text(text = stringResource(R.string.user_info_level, level))
-                    Text(text = stringResource(R.string.user_info_coins, coins))
-                    Text(text = stringResource(R.string.user_info_uid, uid))
+                    TvText(text = stringResource(R.string.user_info_level, level))
+                    TvText(text = stringResource(R.string.user_info_coins, coins))
+                    TvText(text = stringResource(R.string.user_info_uid, uid))
                 }
 
                 val sliderColor = if (hasFocus) {
@@ -556,11 +556,11 @@ private fun IncognitoModeCardContent(
             verticalArrangement = Arrangement.SpaceAround,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
+            TvText(
                 text = stringResource(R.string.user_info_Incognito_mode_title),
                 style = MaterialTheme.typography.titleLarge
             )
-            Text(
+            TvText(
                 text = if (enabled) "\uD83D\uDC7B" + stringResource(R.string.user_info_Incognito_mode_on)
                 else stringResource(R.string.user_info_Incognito_mode_off),
                 style = MaterialTheme.typography.titleMedium
@@ -588,11 +588,11 @@ private fun FollowedUserCard(
             verticalArrangement = Arrangement.SpaceAround,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
+            TvText(
                 text = stringResource(R.string.user_homepage_follow),
                 style = MaterialTheme.typography.titleLarge
             )
-            Text(
+            TvText(
                 text = "$size",
                 style = MaterialTheme.typography.titleMedium
             )
@@ -618,7 +618,7 @@ private fun UserSwitchCard(
             verticalArrangement = Arrangement.SpaceAround,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
+            TvText(
                 text = stringResource(R.string.user_homepage_user_switch),
                 style = MaterialTheme.typography.titleLarge
             )
@@ -735,7 +735,7 @@ private fun FollowingAnimeVideosRow(
             .padding(vertical = 8.dp)
             .onFocusChanged { hasFocus = it.hasFocus }
     ) {
-        Text(
+        TvText(
             modifier = Modifier.padding(start = 50.dp),
             text = stringResource(R.string.user_homepage_anime),
             fontSize = titleFontSize.sp
@@ -778,7 +778,7 @@ private fun FollowingAnimeVideosRow(
                         modifier = Modifier.fillMaxHeight(),
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        Text(text = "显示更多")
+                        TvText(text = "显示更多")
                     }
                 }
             }

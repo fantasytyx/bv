@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.bv.player.entity.DefaultStartPosition
 import dev.aaa1115910.bv.player.entity.LocalVideoPlayerConfigData
 import dev.aaa1115910.bv.player.entity.LocalVideoPlayerHistoryData
@@ -107,7 +107,7 @@ fun SkipTip(
                         )
                     }
                 ) {
-                    Text(
+                    TvText(
                         modifier = Modifier.padding(vertical = 8.dp, horizontal = 16.dp),
                         text = text,
                         style = MaterialTheme.typography.titleLarge

@@ -26,6 +26,8 @@ data class VideoCardData(
     val pubTime: String? = null,
     val historyBusiness: String? = null,
     val historyKid: Long? = null,
+    val historyCid: Long? = null,
+    val historyProgress: Int? = null,
     val historyBadgeText: String = "",
     val isInteractive: Boolean = false,
     val isChargingArc: Boolean = false,

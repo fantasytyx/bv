@@ -20,7 +20,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -91,10 +92,8 @@ fun UpdateDialog(
     var updateReleases by remember { mutableStateOf<List<Release>>(emptyList()) }
 
     var downloadJob by remember { mutableStateOf<Job?>(null) }
-    DisposableEffect(show) {
-        if(!show) {
-            downloadJob?.cancel()
-        }
+    val currentShow by rememberUpdatedState(show)
+    DisposableEffect(Unit) {
         onDispose {
             downloadJob?.cancel()
         }
@@ -141,6 +140,10 @@ fun UpdateDialog(
     }
 
     val startUpdate: () -> Unit = {
+        downloadJob?.cancel()
+        bytesSentTotal = 0L
+        contentLength = 0L
+        targetProgress = 0f
         updateStatus = UpdateStatus.Downloading
         downloadJob = scope.launch(Dispatchers.IO) {
             val tempFilename = "${UUID.randomUUID()}.apk"
@@ -161,7 +164,7 @@ fun UpdateDialog(
                                     .getOrDefault(0f)
                         }
                     })
-                if (show) installUpdate(tempFile)
+                if (currentShow) installUpdate(tempFile)
             }.onFailure {
                 if (it is CancellationException) throw it
                 logger.fException(it) { "Failed to download update" }
@@ -174,6 +177,9 @@ fun UpdateDialog(
         if (show) {
             checkUpdate()
         } else {
+            // 关闭弹窗时终止进行中的请求，再次更新会用新的随机代理地址重新请求
+            downloadJob?.cancel()
+            downloadJob = null
             updateStatus = UpdateStatus.UpdatingInfo
         }
     }
@@ -421,7 +427,7 @@ private fun UpdateDialogPreview(
             onHideDialog = {},
             checkUpdate = {},
             startUpdate = {},
-            text = { Text(text = it) },
+            text = { TvText(text = it) },
             button = { enabled, onClick, content ->
                 Button(
                     enabled = enabled,

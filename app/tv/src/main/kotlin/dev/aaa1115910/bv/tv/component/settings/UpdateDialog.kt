@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.tv.material3.Button
 import androidx.tv.material3.OutlinedButton
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.bv.component.settings.UpdateDialog
 
 @Composable
@@ -18,7 +18,7 @@ fun UpdateDialog(
         show = show,
         onHideDialog = onHideDialog,
         text = { text ->
-            Text(text = text)
+            TvText(text = text)
         },
         button = { enabled, onClick, content ->
             Button(

@@ -34,7 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.bv.R
 import dev.aaa1115910.bv.util.ifElse
 import dev.aaa1115910.bv.entity.db.UserDB
@@ -120,7 +120,7 @@ fun UnlockSwitchUserContent(
                     .padding(top = 64.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(
+                TvText(
                     text = stringResource(R.string.user_lock_title_input_password),
                     style = MaterialTheme.typography.displaySmall
                 )
@@ -144,7 +144,7 @@ fun UnlockSwitchUserContent(
                 }
             }
 
-            Text(
+            TvText(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 96.dp),
@@ -152,7 +152,7 @@ fun UnlockSwitchUserContent(
                 style = MaterialTheme.typography.displayLarge
             )
 
-            Text(
+            TvText(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 48.dp),

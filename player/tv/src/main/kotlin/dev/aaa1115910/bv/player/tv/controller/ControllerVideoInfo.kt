@@ -78,7 +78,7 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.biliapi.entity.video.Subtitle
 import dev.aaa1115910.bv.player.entity.Audio
 import dev.aaa1115910.bv.player.entity.LiveStreamLine
@@ -640,7 +640,7 @@ fun ControllerVideoInfoBottom(
             modifier = Modifier
                 .padding(top = 32.dp)
         )
-        Text(
+        TvText(
             modifier = Modifier
                 .padding(horizontal = 32.dp),
             text = "${if(title.contains(partTitle)) "" else "$partTitle ｜ "}$title",
@@ -650,7 +650,7 @@ fun ControllerVideoInfoBottom(
             style = MaterialTheme.typography.headlineSmall,
         )
         if (statString.isNotEmpty()) {
-            Text(
+            TvText(
                 modifier = Modifier
                     .padding(start = 32.dp, end = 32.dp, top = 8.dp, bottom = 0.dp)
                     .fillMaxWidth(),
@@ -762,7 +762,7 @@ fun ControllerVideoInfoBottom(
                     )
                 ) {
                     if (button.text != null) {
-                        Text(
+                        TvText(
                             text = button.text,
                             textAlign = TextAlign.Center,
                             style = MaterialTheme.typography.bodyLarge,
@@ -805,7 +805,7 @@ fun ControllerVideoInfoBottom(
             if (!isLive) {
                 Spacer(Modifier.weight(1f))
 
-                Text(
+                TvText(
                     modifier = Modifier
                         .padding(top = 8.dp, bottom = 0.dp),
                     text = "${seekData.position.formatHourMinSec()} / ${seekData.duration.formatHourMinSec()}",
@@ -943,7 +943,7 @@ private fun PlayModeDialog(
             shape = MaterialTheme.shapes.medium
         ) {
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Text(
+                TvText(
                     text = stringResource(R.string.video_player_menu_others_play_mode),
                     color = Color.White,
                     style = MaterialTheme.typography.titleMedium,
@@ -974,7 +974,7 @@ private fun PlayModeDialog(
                             ),
                             onClick = { touch(); onPlayModeChange(mode); }
                         ) {
-                            Text(
+                            TvText(
                                 modifier = Modifier.fillMaxWidth(),
                                 text = mode.getDisplayName(context),
                                 textAlign = TextAlign.Center,
@@ -1026,7 +1026,7 @@ private fun SpeedDialog(
             shape = MaterialTheme.shapes.medium
         ) {
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Text(
+                TvText(
                     text = "播放速度",
                     color = Color.White,
                     style = MaterialTheme.typography.titleMedium,
@@ -1060,7 +1060,7 @@ private fun SpeedDialog(
                         contentDescription = null,
                         tint = Color.White
                     )
-                    Text(text = "${speed}x", color = Color.White, fontSize = 16.sp)
+                    TvText(text = "${speed}x", color = Color.White, fontSize = 16.sp)
                     Icon(
                         imageVector = Icons.Rounded.ArrowDropDown,
                         contentDescription = null,
@@ -1106,7 +1106,7 @@ private fun RotationDialog(
             shape = MaterialTheme.shapes.medium
         ) {
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Text(
+                TvText(
                     text = stringResource(R.string.video_player_menu_picture_rotation),
                     color = Color.White,
                     style = MaterialTheme.typography.titleMedium,
@@ -1133,7 +1133,7 @@ private fun RotationDialog(
                             ),
                             onClick = { touch(); onRotationChange(option); }
                         ) {
-                            Text(
+                            TvText(
                                 modifier = Modifier.fillMaxWidth(),
                                 text = option.getDisplayName(context),
                                 textAlign = TextAlign.Center,
@@ -1180,7 +1180,7 @@ private fun SubtitleDialog(
             shape = MaterialTheme.shapes.medium
         ) {
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Text(
+                TvText(
                     text = stringResource(R.string.video_player_menu_subtitle_switch),
                     color = Color.White,
                     style = MaterialTheme.typography.titleMedium,
@@ -1207,7 +1207,7 @@ private fun SubtitleDialog(
                             ),
                             onClick = { touch(); onSubtitleChange(option) }
                         ) {
-                            Text(
+                            TvText(
                                 modifier = Modifier.fillMaxWidth(),
                                 text = option.langDoc,
                                 textAlign = TextAlign.Center,
@@ -1253,7 +1253,7 @@ private fun LiveQualityDialog(
             shape = MaterialTheme.shapes.medium
         ) {
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Text(
+                TvText(
                     text = "直播画质",
                     color = Color.White,
                     style = MaterialTheme.typography.titleMedium,
@@ -1280,7 +1280,7 @@ private fun LiveQualityDialog(
                             ),
                             onClick = { touch(); onLiveQualityChange(qn) }
                         ) {
-                            Text(
+                            TvText(
                                 modifier = Modifier.fillMaxWidth(),
                                 text = description,
                                 textAlign = TextAlign.Center,
@@ -1327,7 +1327,7 @@ private fun ResolutionDialog(
             shape = MaterialTheme.shapes.medium
         ) {
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Text(
+                TvText(
                     text = "画质",
                     color = Color.White,
                     style = MaterialTheme.typography.titleMedium,
@@ -1354,7 +1354,7 @@ private fun ResolutionDialog(
                             ),
                             onClick = { touch(); onResolutionChange(resolution) }
                         ) {
-                            Text(
+                            TvText(
                                 modifier = Modifier.fillMaxWidth(),
                                 text = resolution.getShortDisplayName(context),
                                 textAlign = TextAlign.Center,
@@ -1407,7 +1407,7 @@ private fun AudioDialog(
             shape = MaterialTheme.shapes.medium
         ) {
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Text(
+                TvText(
                     text = "音频质量",
                     color = Color.White,
                     style = MaterialTheme.typography.titleMedium,
@@ -1434,7 +1434,7 @@ private fun AudioDialog(
                             ),
                             onClick = { touch(); onAudioChange(audio) }
                         ) {
-                            Text(
+                            TvText(
                                 modifier = Modifier.fillMaxWidth(),
                                 text = audio.getDisplayName(context),
                                 textAlign = TextAlign.Center,
@@ -1483,7 +1483,7 @@ private fun LiveLineDialog(
             shape = MaterialTheme.shapes.medium
         ) {
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Text(
+                TvText(
                     text = "直播线路",
                     color = Color.White,
                     style = MaterialTheme.typography.titleMedium,
@@ -1512,7 +1512,7 @@ private fun LiveLineDialog(
                                 onHideDialog()
                             }
                         ) {
-                            Text(
+                            TvText(
                                 modifier = Modifier.fillMaxWidth(),
                                 text = line.displayName,
                                 textAlign = TextAlign.Center,
@@ -1533,7 +1533,7 @@ private fun Clock(
     minute: Int,
     second: Int
 ) {
-    Text(
+    TvText(
         modifier = modifier,
         color = Color.White,
         fontWeight = FontWeight.Bold,
@@ -1600,7 +1600,7 @@ private fun ControllerVideoInfoPreview() {
                 contentAlignment = Alignment.Center
             ) {
                 Button(onClick = { show = !show }) {
-                    Text(text = "Switch")
+                    TvText(text = "Switch")
                 }
             }
             ControllerVideoInfo(

@@ -37,7 +37,7 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import coil.compose.AsyncImage
 import dev.aaa1115910.bv.ui.theme.BVTheme
 import dev.aaa1115910.bv.util.requestFocus
@@ -186,8 +186,8 @@ private fun UserPanelMyItem(
                     .padding(end = 40.dp),
                 verticalArrangement = Arrangement.SpaceAround
             ) {
-                Text(text = username)
-                Text(text = "")
+                TvText(text = username)
+                TvText(text = "")
             }
             AsyncImage(
                 modifier = Modifier
@@ -229,7 +229,7 @@ private fun UserPanelSmallItem(
                 imageVector = icon,
                 contentDescription = null
             )
-            Text(
+            TvText(
                 modifier = Modifier
                     .padding(12.dp)
                     .align(Alignment.BottomStart),

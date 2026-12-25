@@ -33,7 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.biliapi.entity.ApiType
 import dev.aaa1115910.biliapi.entity.season.Timeline
 import dev.aaa1115910.biliapi.entity.season.TimelineFilter
@@ -116,7 +116,7 @@ fun AnimeTimelineScreen(
             Box(
                 modifier = Modifier.padding(start = 48.dp, top = 24.dp, bottom = 8.dp, end = 48.dp)
             ) {
-                Text(
+                TvText(
                     text = stringResource(id = R.string.title_activity_anime_timeline),
                     fontSize = titleFontSize.sp,
                 )
@@ -192,7 +192,7 @@ fun TimelinePerDay(
             .onFocusChanged { hasFocus = it.hasFocus },
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
+        TvText(
             text = "${timeline.dateString} ${getWeekString(timeline.dayOfWeek)}",
             fontSize = titleFontSize.sp,
             color = titleColor

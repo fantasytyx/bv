@@ -19,7 +19,7 @@ import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.bv.R
 import dev.aaa1115910.bv.ui.theme.BVTheme
 
@@ -51,7 +51,7 @@ fun LikeButton(
                 contentDescription = null,
                 tint = if (isLike) Color(0xfffb7299) else LocalContentColor.current
             )
-            Text(
+            TvText(
                 text = stringResource(R.string.like_button_text)
             )
         }

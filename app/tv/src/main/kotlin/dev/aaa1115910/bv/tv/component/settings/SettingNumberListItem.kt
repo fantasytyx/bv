@@ -17,7 +17,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
@@ -71,10 +71,10 @@ fun SettingNumberListItem(
 
     ListItem(
         modifier = modifier.onFocusChanged { hasFocus = it.hasFocus },
-        headlineContent = { Text(text = title) },
-        supportingContent = { Text(text = supportText) },
+        headlineContent = { TvText(text = title) },
+        supportingContent = { TvText(text = supportText) },
         trailingContent = {
-            Text(
+            TvText(
                 modifier = Modifier
                     .widthIn(48.dp, 96.dp),
                 text = if (isInteger) currentValue.toInt().toString() else String.format(
@@ -133,7 +133,7 @@ private fun NumberDialog(
         TvAlertDialog(
             modifier = modifier,
             onDismissRequest = { onHideDialog() },
-            title = { Text(text = title ?: "") },
+            title = { TvText(text = title ?: "") },
             text = {
                 Column(
                     modifier = Modifier
@@ -160,7 +160,7 @@ private fun NumberDialog(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Icon(imageVector = Icons.Rounded.ArrowDropUp, contentDescription = null)
-                    Text(
+                    TvText(
                         text = if (isInteger) currentValue.toInt().toString() else String.format("%.2f", currentValue),
                         style = MaterialTheme.typography.headlineMedium
                     )

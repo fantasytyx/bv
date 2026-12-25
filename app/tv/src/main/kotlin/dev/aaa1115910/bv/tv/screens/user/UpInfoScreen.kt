@@ -67,7 +67,7 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
 import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.Surface
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import coil.compose.AsyncImage
 import dev.aaa1115910.biliapi.repositories.UserRepository
 import dev.aaa1115910.bv.R
@@ -300,154 +300,156 @@ fun UpSpaceScreen(
             },
         topBar = {
             Column {
-                Row(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 24.dp, top = 12.dp, bottom = 12.dp, end = 24.dp),
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.spacedBy(24.dp)
+                        .padding(start = 24.dp, top = 12.dp, bottom = 12.dp, end = 24.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(24.dp)
                     ) {
-                        // 头像与昵称/数据同一行，签名另起一行从最左边开始
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            // 接口给的头像可能已带 @ 后缀或 // 前缀，先归一化
-                            val face = userSpaceViewModel.upFace
-                            val originalAvatarUrl = remember(face) {
-                                face.takeIf { it.isNotBlank() }?.let {
-                                    if (it.startsWith("//")) "https:$it" else it
-                                }
-                            }
-                            // 缩略图优先；解不出来时退回原图，别让头像一直空着
-                            var useOriginalAvatar by remember(face) { mutableStateOf(false) }
-                            val avatarUrl = originalAvatarUrl?.let {
-                                if (useOriginalAvatar) it
-                                else it.substringBefore('@') + "@128w_128h_1c_1s.webp"
-                            }
-                            // 首字兜底垫在底层：图片没加载出来时头部也不会空一块
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-                                    ),
-                                contentAlignment = Alignment.Center
+                            // 头像与昵称/数据同一行，签名另起一行从最左边开始
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text(
-                                    text = userSpaceViewModel.upName.take(1),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
-                                )
-                                // model 为 null 时不发请求，只露出底下的首字
-                                AsyncImage(
-                                    modifier = Modifier.fillMaxSize(),
-                                    model = avatarUrl,
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    onError = { useOriginalAvatar = true }
-                                )
-                            }
-                            Column {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                // 接口给的头像可能已带 @ 后缀或 // 前缀，先归一化
+                                val face = userSpaceViewModel.upFace
+                                val originalAvatarUrl = remember(face) {
+                                    face.takeIf { it.isNotBlank() }?.let {
+                                        if (it.startsWith("//")) "https:$it" else it
+                                    }
+                                }
+                                // 缩略图优先；解不出来时退回原图，别让头像一直空着
+                                var useOriginalAvatar by remember(face) { mutableStateOf(false) }
+                                val avatarUrl = originalAvatarUrl?.let {
+                                    if (useOriginalAvatar) it
+                                    else it.substringBefore('@') + "@128w_128h_1c_1s.webp"
+                                }
+                                // 首字兜底垫在底层：图片没加载出来时头部也不会空一块
+                                Box(
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+                                        ),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Text(
-                                        text = userSpaceViewModel.upName,
-                                        style = MaterialTheme.typography.titleLarge.copy(
-                                            lineHeight = 28.sp
-                                        )
+                                    TvText(
+                                        text = userSpaceViewModel.upName.take(1),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
                                     )
-                                    // 关注按钮
-                                    if (showFollowButton) {
-                                        UpSpaceHeaderChip(
-                                            onClick = {
-                                                if (isFollowing) {
-                                                    delFollow { success ->
-                                                        scope.launch(Dispatchers.Main) {
-                                                            if (success) "已取消关注".toast(context)
-                                                            else "取消关注失败".toast(context)
+                                    // model 为 null 时不发请求，只露出底下的首字
+                                    AsyncImage(
+                                        modifier = Modifier.fillMaxSize(),
+                                        model = avatarUrl,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        onError = { useOriginalAvatar = true }
+                                    )
+                                }
+                                Column {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        TvText(
+                                            text = userSpaceViewModel.upName,
+                                            style = MaterialTheme.typography.titleLarge.copy(
+                                                lineHeight = 28.sp
+                                            )
+                                        )
+                                        // 关注按钮
+                                        if (showFollowButton) {
+                                            UpSpaceHeaderChip(
+                                                onClick = {
+                                                    if (isFollowing) {
+                                                        delFollow { success ->
+                                                            scope.launch(Dispatchers.Main) {
+                                                                if (success) "已取消关注".toast(context)
+                                                                else "取消关注失败".toast(context)
+                                                            }
                                                         }
-                                                    }
-                                                } else {
-                                                    addFollow { success ->
-                                                        scope.launch(Dispatchers.Main) {
-                                                            if (success) "关注成功".toast(context)
-                                                            else "关注失败".toast(context)
+                                                    } else {
+                                                        addFollow { success ->
+                                                            scope.launch(Dispatchers.Main) {
+                                                                if (success) "关注成功".toast(context)
+                                                                else "关注失败".toast(context)
+                                                            }
                                                         }
                                                     }
                                                 }
-                                            }
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(
-                                                    horizontal = 8.dp,
-                                                    vertical = 3.dp
-                                                ),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                                             ) {
-                                                Icon(
-                                                    modifier = Modifier.size(12.dp),
-                                                    imageVector = if (isFollowing) Icons.Rounded.Done else Icons.Rounded.Add,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.onSurface
-                                                )
-                                                Text(
-                                                    text = stringResource(
-                                                        if (isFollowing) R.string.video_info_followed
-                                                        else R.string.video_info_follow
+                                                Row(
+                                                    modifier = Modifier.padding(
+                                                        horizontal = 8.dp,
+                                                        vertical = 3.dp
                                                     ),
-                                                    color = MaterialTheme.colorScheme.onSurface,
-                                                    fontSize = 12.sp
-                                                )
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                ) {
+                                                    Icon(
+                                                        modifier = Modifier.size(12.dp),
+                                                        imageVector = if (isFollowing) Icons.Rounded.Done else Icons.Rounded.Add,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                    TvText(
+                                                        text = stringResource(
+                                                            if (isFollowing) R.string.video_info_followed
+                                                            else R.string.video_info_follow
+                                                        ),
+                                                        color = MaterialTheme.colorScheme.onSurface,
+                                                        fontSize = 12.sp
+                                                    )
+                                                }
                                             }
                                         }
                                     }
-                                }
-                                Text(
-                                    modifier = Modifier.offset(y = 1.dp),
-                                    text = listOf(
-                                        stringResource(
-                                            R.string.user_info_level,
-                                            userSpaceViewModel.currentLevel
-                                        ),
-                                        stringResource(
-                                            R.string.friend_count,
-                                            userSpaceViewModel.friend.toCountText()
-                                        ),
-                                        stringResource(
-                                            R.string.fans_count,
-                                            userSpaceViewModel.fans.toCountText()
-                                        ),
-                                        stringResource(
-                                            R.string.like_count,
-                                            userSpaceViewModel.likeNum.toCountText()
+                                    TvText(
+                                        modifier = Modifier.offset(y = 1.dp),
+                                        text = listOf(
+                                            stringResource(
+                                                R.string.user_info_level,
+                                                userSpaceViewModel.currentLevel
+                                            ),
+                                            stringResource(
+                                                R.string.friend_count,
+                                                userSpaceViewModel.friend.toCountText()
+                                            ),
+                                            stringResource(
+                                                R.string.fans_count,
+                                                userSpaceViewModel.fans.toCountText()
+                                            ),
+                                            stringResource(
+                                                R.string.like_count,
+                                                userSpaceViewModel.likeNum.toCountText()
+                                            )
+                                        ).joinToString(" · "),
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            lineHeight = 16.sp
                                         )
-                                    ).joinToString(" · "),
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                        lineHeight = 16.sp
                                     )
-                                )
+                                }
                             }
+                            TvText(
+                                text = userSpaceViewModel.sign,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+                                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 18.sp),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
-                        Text(
-                            text = userSpaceViewModel.sign,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
-                            style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 18.sp),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
+                        TvText(
                             text = stringResource(
                                 // 已经到底时右上角直接给出「已加载全部共 N 条数据」
                                 R.string.load_data_count,
@@ -459,7 +461,7 @@ fun UpSpaceScreen(
                     // up账号状态
                     if (userSpaceViewModel.spacestaText.isNotBlank()) {
                         Surface(
-                            modifier = Modifier.align(Alignment.Top),
+                            modifier = Modifier.align(Alignment.TopEnd),
                             colors = SurfaceDefaults.colors(
                                 containerColor = Color.Transparent,
                                 contentColor = Color.Yellow.copy(alpha = 0.8f)
@@ -476,7 +478,7 @@ fun UpSpaceScreen(
                                     contentDescription = null,
                                     tint = Color.Yellow
                                 )
-                                Text(text = userSpaceViewModel.spacestaText)
+                                TvText(text = userSpaceViewModel.spacestaText)
                             }
                         }
                     }
@@ -844,7 +846,7 @@ private fun ArchiveHeader(
                 contentDescription = "返回合集和系列"
             )
         }
-        Text(
+        TvText(
             modifier = Modifier.weight(1f, fill = false),
             text = title,
             style = MaterialTheme.typography.titleLarge,
@@ -868,7 +870,7 @@ private fun ArchiveHeader(
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurface
                     )
-                    Text(
+                    TvText(
                         text = if (subscribed) "已订阅" else "订阅",
                         color = MaterialTheme.colorScheme.onSurface,
                         fontSize = 15.sp

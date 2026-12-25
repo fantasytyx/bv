@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import androidx.tv.material3.darkColorScheme
 import dev.aaa1115910.bv.player.seekbar.SeekBar
 import dev.aaa1115910.bv.player.seekbar.SeekBarThumb
@@ -114,7 +114,7 @@ private fun VideoSeekBar(
                     }
             )
             if (showPosition) {
-                Text(
+                TvText(
                     text = position.formatHourMinSec(),
                     modifier = Modifier.constrainAs(positionText) {
                         start.linkTo(thumbIcon.start)

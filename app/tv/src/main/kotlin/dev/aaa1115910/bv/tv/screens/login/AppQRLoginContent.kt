@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.biliapi.entity.login.QrLoginState
 import dev.aaa1115910.bv.R
 import dev.aaa1115910.bv.component.QrImage
@@ -104,7 +104,7 @@ fun AppQRLoginContent(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Text(
+                    TvText(
                         text = when (appQrLoginViewModel.state) {
                             QrLoginState.Ready, QrLoginState.RequestingQRCode -> stringResource(R.string.login_requesting)
                             QrLoginState.WaitingForScan -> stringResource(R.string.login_wait_for_scan)
@@ -119,7 +119,7 @@ fun AppQRLoginContent(
                         visible = listOf(QrLoginState.Expired, QrLoginState.Error)
                             .contains(appQrLoginViewModel.state)
                     ) {
-                        Text(
+                        TvText(
                             text = stringResource(R.string.login_retry),
                             style = MaterialTheme.typography.displaySmall,
                             fontSize = 26.sp

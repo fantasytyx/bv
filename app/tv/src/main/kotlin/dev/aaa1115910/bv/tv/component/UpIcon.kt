@@ -9,7 +9,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.bv.R
 import dev.aaa1115910.bv.tv.util.rememberCachedVectorBitmapPainter
 import dev.aaa1115910.bv.ui.theme.BVTheme
@@ -36,7 +36,7 @@ fun UpIconPreview() {
             verticalAlignment = Alignment.CenterVertically
         ) {
             UpIcon()
-            Text(text = "bishi")
+            TvText(text = "bishi")
         }
     }
 }

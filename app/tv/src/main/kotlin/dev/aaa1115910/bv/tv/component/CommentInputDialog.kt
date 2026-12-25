@@ -41,7 +41,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.bv.util.toast
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -125,7 +125,7 @@ fun CommentInputDialog(
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
+                TvText(
                     text = title,
                     style = MaterialTheme.typography.titleLarge
                 )
@@ -150,7 +150,7 @@ fun CommentInputDialog(
                             if (error != null) error = null
                         }
                     },
-                    placeholder = { Text(text = "说点什么吧") },
+                    placeholder = { TvText(text = "说点什么吧") },
                     enabled = !sending,
                     maxLines = 5,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -165,7 +165,7 @@ fun CommentInputDialog(
                     )
                 )
                 if (error != null) {
-                    Text(
+                    TvText(
                         text = error.orEmpty(),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
@@ -176,7 +176,7 @@ fun CommentInputDialog(
                     horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
+                    TvText(
                         modifier = Modifier.weight(1f),
                         text = "${message.length}/$MaxCommentLength",
                         style = MaterialTheme.typography.bodySmall,
@@ -189,14 +189,14 @@ fun CommentInputDialog(
                             onDismiss()
                         }
                     ) {
-                        Text(text = "取消")
+                        TvText(text = "取消")
                     }
                     Button(
                         modifier = Modifier.focusRequester(sendFocusRequester),
                         enabled = !sending,
                         onClick = send
                     ) {
-                        Text(text = if (sending) "发送中" else "发送")
+                        TvText(text = if (sending) "发送中" else "发送")
                     }
                 }
             }

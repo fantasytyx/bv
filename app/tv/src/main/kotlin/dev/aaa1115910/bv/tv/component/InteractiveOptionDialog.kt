@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.bv.player.entity.VideoListInteractiveNode
 import kotlinx.coroutines.delay
 
@@ -45,7 +45,7 @@ fun InteractiveOptionDialog(
         modifier = modifier,
         onDismissRequest = onDismiss,
         title = {
-            Text(text = "互动选项")
+            TvText(text = "互动选项")
         },
         text = {
             Column(
@@ -54,7 +54,7 @@ fun InteractiveOptionDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
+                TvText(
                     text = "当前片段播放完成，请选择下一个互动分支",
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -68,7 +68,7 @@ fun InteractiveOptionDialog(
                             ),
                         onClick = { onSelectOption(option) }
                     ) {
-                        Text(
+                        TvText(
                             modifier = Modifier.padding(vertical = 2.dp),
                             text = option.partTitle.ifBlank { "选项 ${index + 1}" },
                         )
@@ -79,7 +79,7 @@ fun InteractiveOptionDialog(
         confirmButton = {},
         dismissButton = {
             OutlinedButton(onClick = onExit) {
-                Text(text = "退出播放")
+                TvText(text = "退出播放")
             }
         }
     )

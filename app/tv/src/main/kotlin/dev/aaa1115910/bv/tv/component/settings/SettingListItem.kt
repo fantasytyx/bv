@@ -19,7 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.RadioButton
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.bv.tv.component.TvAlertDialog
 
 @Composable
@@ -35,9 +35,9 @@ fun SettingListItem(
 
     ListItem(
         modifier = modifier.onFocusChanged { hasFocus = it.hasFocus },
-        headlineContent = { Text(text = title) },
-        supportingContent = { Text(text = supportText) },
-        trailingContent = { if (valueText?.isNotEmpty() == true) Text(modifier = Modifier.padding(start = 4.dp), text = valueText) },
+        headlineContent = { TvText(text = title) },
+        supportingContent = { TvText(text = supportText) },
+        trailingContent = { if (valueText?.isNotEmpty() == true) TvText(modifier = Modifier.padding(start = 4.dp), text = valueText) },
         onClick = onClick,
         selected = false
     )
@@ -97,7 +97,7 @@ fun <T> SelectionDialog(
         TvAlertDialog(
             modifier = modifier,
             onDismissRequest = { onHideDialog() },
-            title = { if (title.isNotEmpty()) Text(text = title) },
+            title = { if (title.isNotEmpty()) TvText(text = title) },
             text = {
                 Column(
                     modifier = Modifier
@@ -109,7 +109,7 @@ fun <T> SelectionDialog(
                             selected = value == it,
                             onClick = { onChange(it) },
                             headlineContent = {
-                                Text(text = getDisplayName(it, context))
+                                TvText(text = getDisplayName(it, context))
                             },
                             trailingContent = {
                                 RadioButton(

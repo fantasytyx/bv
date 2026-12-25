@@ -44,7 +44,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import coil.compose.AsyncImage
@@ -191,7 +191,7 @@ fun DrawerContent(
                 }
             },
             label = {
-                Text(
+                TvText(
                     modifier = Modifier.offset(y = (-3).dp),
                     text = if (isLogin) username
                     else DrawerItem.User.displayName,
@@ -259,7 +259,7 @@ fun DrawerContent(
                             )
                         },
                         label = {
-                            Text(
+                            TvText(
                                 modifier = Modifier.offset(y = (-4).dp),
                                 text = item.displayName,
                                 style = MaterialTheme.typography.bodySmall
@@ -310,7 +310,7 @@ fun DrawerContent(
                 )
             },
             label = {
-                Text(
+                TvText(
                     modifier = Modifier.offset(y = (-3).dp),
                     text = DrawerItem.Settings.displayName,
                     style = MaterialTheme.typography.bodySmall

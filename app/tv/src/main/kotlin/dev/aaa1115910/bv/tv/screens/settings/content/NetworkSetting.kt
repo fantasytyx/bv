@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.biliapi.http.BiliHttpProxyApi
 import dev.aaa1115910.biliapi.http.util.BiliDns
 import dev.aaa1115910.biliapi.repositories.ChannelRepository
@@ -70,7 +70,7 @@ fun NetworkSetting(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
+            TvText(
                 text = SettingsMenuNavItem.Network.getDisplayName(context),
                 style = MaterialTheme.typography.displaySmall
             )
@@ -230,7 +230,7 @@ fun UserAgentEditDialog(
     if (show) {
         TvAlertDialog(
             modifier = modifier,
-            title = { Text(text = stringResource(R.string.settings_network_custom_user_agent_title)) },
+            title = { TvText(text = stringResource(R.string.settings_network_custom_user_agent_title)) },
             text = {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -241,13 +241,13 @@ fun UserAgentEditDialog(
                         singleLine = true,
                         maxLines = 1,
                         shape = MaterialTheme.shapes.medium,
-                        placeholder = { Text(text = stringResource(R.string.user_agent_edit_dialog_input_field_label)) }
+                        placeholder = { TvText(text = stringResource(R.string.user_agent_edit_dialog_input_field_label)) }
                     )
                     Column(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Icon(imageVector = Icons.Outlined.Info, contentDescription = null)
-                        Text(
+                        TvText(
                             text = stringResource(R.string.user_agent_edit_dialog_warning),
                             style = MaterialTheme.typography.bodySmall
                         )
@@ -260,12 +260,12 @@ fun UserAgentEditDialog(
                     onUserAgentChange(userAgentString.trim())
                     onHideDialog()
                 }) {
-                    Text(text = stringResource(id = R.string.common_confirm))
+                    TvText(text = stringResource(id = R.string.common_confirm))
                 }
             },
             dismissButton = {
                 OutlinedButton(onClick = onHideDialog) {
-                    Text(text = stringResource(id = R.string.common_cancel))
+                    TvText(text = stringResource(id = R.string.common_cancel))
                 }
             }
         )
@@ -286,7 +286,7 @@ fun ProxyServerEditDialog(
     if (show) {
         TvAlertDialog(
             modifier = modifier,
-            title = { Text(text = title) },
+            title = { TvText(text = title) },
             text = {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -297,13 +297,13 @@ fun ProxyServerEditDialog(
                         singleLine = true,
                         maxLines = 1,
                         shape = MaterialTheme.shapes.medium,
-                        placeholder = { Text(text = stringResource(R.string.proxy_server_edit_dialog_input_field_label)) }
+                        placeholder = { TvText(text = stringResource(R.string.proxy_server_edit_dialog_input_field_label)) }
                     )
                     Column(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Icon(imageVector = Icons.Outlined.Info, contentDescription = null)
-                        Text(
+                        TvText(
                             text = stringResource(R.string.proxy_server_edit_dialog_warning),
                             style = MaterialTheme.typography.bodySmall
                         )
@@ -321,12 +321,12 @@ fun ProxyServerEditDialog(
                     )
                     onHideDialog()
                 }) {
-                    Text(text = stringResource(id = R.string.common_confirm))
+                    TvText(text = stringResource(id = R.string.common_confirm))
                 }
             },
             dismissButton = {
                 OutlinedButton(onClick = onHideDialog) {
-                    Text(text = stringResource(id = R.string.common_cancel))
+                    TvText(text = stringResource(id = R.string.common_cancel))
                 }
             }
         )

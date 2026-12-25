@@ -41,7 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.RadioButton
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.bv.R
 import dev.aaa1115910.bv.player.entity.Audio
 import dev.aaa1115910.bv.player.entity.AudioBalanceLevel
@@ -114,7 +114,7 @@ fun PlayerSetting(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(
+        TvText(
             text = SettingsMenuNavItem.Player.getDisplayName(context),
             style = MaterialTheme.typography.displaySmall
         )
@@ -227,7 +227,7 @@ fun PlayerSetting(
             item {
                 SettingSwitchListItem(
                     title = "按视频帧率调整屏幕刷新率",
-                    supportText = "视频画面掉帧时试下开启；低帧率视频的弹幕卡顿时试下关闭",
+                    supportText = "视频画面掉帧时建议开启；弹幕卡顿因设备而异，开启和关闭哪个流畅选哪个",
                     checked = enableScreenRefreshRateMatching,
                     onCheckedChange = {
                         enableScreenRefreshRateMatching = it
@@ -551,7 +551,7 @@ private fun OnlineViewerCountDialog(
         TvAlertDialog(
             modifier = modifier,
             onDismissRequest = { onHideDialog() },
-            title = { Text(text = "视频在线观看人数") },
+            title = { TvText(text = "视频在线观看人数") },
             text = {
                 Column {
                     val options = listOf(
@@ -563,7 +563,7 @@ private fun OnlineViewerCountDialog(
                         ListItem(
                             selected = showOnlineViewerCount == value,
                             onClick = { onShowOnlineViewerCountChange(value) },
-                            headlineContent = { Text(text = text) },
+                            headlineContent = { TvText(text = text) },
                             trailingContent = {
                                 RadioButton(
                                     selected = showOnlineViewerCount == value,
@@ -591,7 +591,7 @@ private fun LiveViewerCountTipDialog(
         TvAlertDialog(
             modifier = modifier,
             onDismissRequest = { onHideDialog() },
-            title = { Text(text = "直播人气&在线人数") },
+            title = { TvText(text = "直播人气&在线人数") },
             text = {
                 Column {
                     val options = listOf(
@@ -603,7 +603,7 @@ private fun LiveViewerCountTipDialog(
                         ListItem(
                             selected = showLiveViewerCountTip == value,
                             onClick = { onShowLiveViewerCountTipChange(value) },
-                            headlineContent = { Text(text = text) },
+                            headlineContent = { TvText(text = text) },
                             trailingContent = {
                                 RadioButton(
                                     selected = showLiveViewerCountTip == value,
@@ -631,7 +631,7 @@ private fun LongPressActionDialog(
         TvAlertDialog(
             modifier = modifier,
             onDismissRequest = { onHideDialog() },
-            title = { Text(text = "长按确认键行为") },
+            title = { TvText(text = "长按确认键行为") },
             text = {
                 Column {
                     val options = listOf(
@@ -642,7 +642,7 @@ private fun LongPressActionDialog(
                         ListItem(
                             selected = longPressAction == value,
                             onClick = { onLongPressActionChange(value) },
-                            headlineContent = { Text(text = text) },
+                            headlineContent = { TvText(text = text) },
                             trailingContent = {
                                 RadioButton(
                                     selected = longPressAction == value,
@@ -697,7 +697,7 @@ private fun PlayerControllerButtonDialog(
             Prefs.playerControllerButtonsOrder = serializeControllerButtonsOrder(buttonConfigs)
             onHideDialog()
         },
-        title = { Text(text = "控制栏按钮") },
+        title = { TvText(text = "控制栏按钮") },
         text = {
             Column(
                 modifier = Modifier
@@ -775,7 +775,7 @@ private fun PlayerControllerButtonDialog(
                         } else false
                     }
             ) {
-                Text(
+                TvText(
                     text = "左右键排序 · 短按确认键显示/隐藏 · 长按确认键设为默认焦点",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -823,7 +823,7 @@ private fun ControllerButtonEditRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(
+        TvText(
             text = title,
             textDecoration = if (hidden) TextDecoration.LineThrough else null,
             color = if (selected) {
@@ -839,20 +839,20 @@ private fun ControllerButtonEditRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (isDefaultFocus) {
-                Text(
+                TvText(
                     text = "默认焦点",
                     style = MaterialTheme.typography.bodySmall,
                     color = if (selected) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.primary
                 )
             }
             if (hidden) {
-                Text(
+                TvText(
                     text = "隐藏",
                     style = MaterialTheme.typography.bodySmall,
                     color = if (selected) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.error
                 )
             } else {
-                Text(
+                TvText(
                     text = "显示",
                     style = MaterialTheme.typography.bodySmall,
                     color = if (selected) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurfaceVariant
@@ -974,7 +974,7 @@ private fun NextVideoStrategyEditDialog(
             }
             onHideDialog()
         },
-        title = { Text(text = stringResource(R.string.settings_player_load_next_action_title)) },
+        title = { TvText(text = stringResource(R.string.settings_player_load_next_action_title)) },
         text = {
             Column(
                 modifier = Modifier
@@ -1042,7 +1042,7 @@ private fun NextVideoStrategyEditDialog(
                         } else false
                     }
             ) {
-                Text(
+                TvText(
                     text = "左右键排序 · 短按确认键禁用/启用",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1088,7 +1088,7 @@ private fun NextVideoStrategyEditRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(
+        TvText(
             text = title,
             textDecoration = if (hidden) TextDecoration.LineThrough else null,
             color = if (selected) {
@@ -1104,13 +1104,13 @@ private fun NextVideoStrategyEditRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (hidden) {
-                Text(
+                TvText(
                     text = "禁用",
                     style = MaterialTheme.typography.bodySmall,
                     color = if (selected) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.error
                 )
             } else {
-                Text(
+                TvText(
                     text = "启用",
                     style = MaterialTheme.typography.bodySmall,
                     color = if (selected) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurfaceVariant

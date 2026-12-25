@@ -41,7 +41,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
+import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.biliapi.entity.Picture
 import dev.aaa1115910.biliapi.entity.user.ArticleViewData
 import dev.aaa1115910.biliapi.repositories.FavoriteRepository
@@ -572,7 +572,7 @@ fun ArticleDetailScreen(
 
             when {
                 error != null -> ArticleStatusBox(focusRequester = errorFocusRequester) {
-                    Text(
+                    TvText(
                         text = error.orEmpty(),
                         color = MaterialTheme.colorScheme.error,
                         fontSize = 18.sp
@@ -588,7 +588,7 @@ fun ArticleDetailScreen(
                 article == null -> ArticleStatusBox(focusRequester = loadingFocusRequester) {
                     CircularProgressIndicator(modifier = Modifier.size(40.dp))
                     Spacer(Modifier.height(16.dp))
-                    Text(text = "加载中…", fontSize = 18.sp)
+                    TvText(text = "加载中…", fontSize = 18.sp)
                 }
             }
 
