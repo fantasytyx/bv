@@ -105,4 +105,7 @@
     <string name="pvf_mode_none">不做处理</string>
     <string name="pvf_mode_limit_1080p">自动限制到 ≤1080P</string>
     <string name="pvf_mode_use_texture_view">使用 TextureView 渲染</string>
+    <string name="time_stretch_engine_sonic">Sonic\n（默认 · 占用最低）</string>
+    <string name="time_stretch_engine_signalsmith">Signalsmith Stretch\n（音质最好 · 占用最高）</string>
+    <string name="time_stretch_engine_signalsmith_cheaper">Signalsmith 省电\n（音质较好 · 占用适中）</string>
 </resources>

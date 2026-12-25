@@ -171,13 +171,14 @@ fun <T> PreferenceGroupScope.radioPreference(
     enabled: Boolean = true,
     value: T,
     values: Map<T, String>,
+    summaryProvider: (T) -> String? = { values[it] },
     onValueChange: (T) -> Unit
 ) {
     preferences += { shape, modifier ->
         RadioPreference(
             modifier = modifier,
             title = title,
-            summary = values[value],
+            summary = summaryProvider(value),
             leadingContent = leadingContent,
             selected = onSelected,
             shape = shape,
@@ -196,6 +197,7 @@ fun <T> PreferenceGroupScope.radioPreference(
     enabled: Boolean = true,
     prefReq: PreferenceRequest<T>,
     values: Map<T, String>,
+    summaryProvider: (T) -> String? = { values[it] },
     onValueChange: (T) -> Boolean = { true }
 ) {
     preferences += { shape, modifier ->
@@ -213,7 +215,7 @@ fun <T> PreferenceGroupScope.radioPreference(
         RadioPreference(
             modifier = modifier,
             title = title,
-            summary = values[value],
+            summary = summaryProvider(value),
             leadingContent = leadingContent,
             selected = onSelected,
             shape = shape,

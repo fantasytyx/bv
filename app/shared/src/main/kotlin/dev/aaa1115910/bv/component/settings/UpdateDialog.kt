@@ -3,6 +3,8 @@ package dev.aaa1115910.bv.component.settings
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.res.Configuration
+import android.net.Uri
+import android.os.Build
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -125,8 +127,22 @@ fun UpdateDialog(
     val installUpdate: (File) -> Unit = { file ->
         updateStatus = UpdateStatus.Installing
         runCatching {
-            val uri =
-                FileProvider.getUriForFile(context, "${BuildConfig.APPLICATION_ID}.provider", file)
+            val uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
+            } else {
+                // Android 6 及以下的系统安装器不识别 content://，只能传 file://，
+                // 且读不到应用私有目录，需要转存到外部缓存并放开读权限
+                val externalDir = context.externalCacheDir?.let {
+                    File(it, "update_downloader").apply { mkdirs() }
+                }
+                val installFile = if (externalDir != null) {
+                    File(externalDir, file.name).also { file.copyTo(it, overwrite = true) }
+                } else {
+                    file
+                }
+                installFile.setReadable(true, false)
+                Uri.fromFile(installFile)
+            }
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 addCategory(Intent.CATEGORY_DEFAULT)
                 setDataAndType(uri, "application/vnd.android.package-archive")
@@ -135,6 +151,7 @@ fun UpdateDialog(
             }
             context.startActivity(intent)
         }.onFailure {
+            logger.fException(it) { "Failed to install update" }
             updateStatus = UpdateStatus.InstallError
         }
     }
@@ -158,10 +175,12 @@ fun UpdateDialog(
                     object : ProgressListener {
                         override suspend fun onProgress(downloaded: Long, total: Long?) {
                             bytesSentTotal = downloaded
-                            contentLength = total ?: 0
-                            targetProgress =
-                                runCatching { bytesSentTotal.toFloat() / contentLength }
-                                    .getOrDefault(0f)
+                            if (total != null && total > 0L) contentLength = total
+                            targetProgress = if (contentLength > 0L) {
+                                (bytesSentTotal.toFloat() / contentLength).coerceIn(0f, 1f)
+                            } else {
+                                0f
+                            }
                         }
                     })
                 if (currentShow) installUpdate(tempFile)

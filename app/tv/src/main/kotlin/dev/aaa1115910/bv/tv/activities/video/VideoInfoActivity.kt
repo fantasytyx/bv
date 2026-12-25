@@ -3,8 +3,10 @@ package dev.aaa1115910.bv.tv.activities.video
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import dev.aaa1115910.bv.player.entity.PlayerKeyEventSuppressor
 import dev.aaa1115910.bv.entity.proxy.ProxyArea
 import dev.aaa1115910.bv.tv.screens.VideoInfoScreen
 import dev.aaa1115910.bv.ui.theme.BVTheme
@@ -46,6 +48,11 @@ class VideoInfoActivity : ComponentActivity() {
         val aid = intent.getLongExtra("aid", 0L)
         val cid = intent.getLongExtra("cid", 0L)
         "${aid}_${cid}"
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (PlayerKeyEventSuppressor.consumeIfSuppressed(event.keyCode, event.action, event.repeatCount)) return true
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

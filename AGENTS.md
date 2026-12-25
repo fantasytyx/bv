@@ -84,6 +84,7 @@ BV（B 站第三方 Android 客户端），fork 自 [aaa1115910/bv](https://gith
 3. **compileSdk = 37**、**minSdk = 23**、**targetSdk = 36**（见 `AppConfiguration`）
 4. **Release/Alpha/R8Test 构建**：根目录需 `signing.properties`（含 `keystore.path`、`keystore.pwd`、`keystore.alias`、`keystore.alias_pwd`）
 5. **blacklist.bin**：preBuild 任务从 `blacklistUrl` 自动下载到 `app/shared/src/main/res/raw/`
+6. **NDK `27.3.13750724` + CMake `3.22.1`**：`player/core` 的 `src/main/cpp` 用它们编译 signalsmith-stretch 的 JNI 库（见 `player/core/build.gradle.kts` 的 `ndkVersion` / `externalNativeBuild`）
 
 **单模块快速验证**（只改接口层/播放逻辑时不必打 APK）：
 
@@ -163,6 +164,7 @@ B 站对**未登录 Web 请求**风控最严。改 `bili-api` 的请求形态或
 - Compose Compiler Reports 输出到 `build/compose_build_reports`
 - ProGuard 规则集中在各模块 `proguard-rules.pro` / `consumer-rules.pro`
 - **音量均衡是「服务端响度元数据驱动的静态增益」**（`player/core/src/main/kotlin/dev/aaa1115910/bv/player/audio/`）。增益只由 `AudioBalanceGain.gainDb()` 一处决定（纯函数、有单测），公式固定为「档位目标 − `measured_i`」；**不要改去读服务端的 `target_offset`**——它是单值、不随档位变化，读它会让标准/影音算出同一增益、三挡失效（`AudioLoudness` 已刻意不带该字段，`VolumeInfo` 仍留档）。处理器只做「乘增益 + 50ms 线性斜坡」——没有响度测量、没有统计窗口、没有限幅器，所以不会抽吸也不改音色。**没有元数据就整体旁路**：gRPC UGC 会映射 `playershared.VodInfo.volume`（只是没有 `multi_scene_args`，两挡会退化成同一个目标），而 gRPC PGC 的 proto 里根本没有 `volume` 字段，所以走 App(gRPC) 接口的 PGC 稿件拿不到元数据、均衡不生效。挡位三挡「关闭 / 标准模式（`normal_target_i`）/ 影音模式（`high_dynamic_target_i`）」，挡位自身不带目标响度。元数据来自 `playurl` 的 `video_info.volume`（`bili-api` 的 `VolumeInfo` → `player/shared` 的 `AudioLoudness`），由 `VideoPlayerV3ViewModel` 在换集与播放器重建时推送（漏推会让下一集沿用上一集的增益）。**验收标准仍是真机试听**，汇报时把「单测结论 / 真机结论」分开写；单测只覆盖增益判定与处理器算术
+- **播放器的时间伸缩引擎可选 Sonic / signalsmith-stretch**（`player/core/src/main/cpp/`，JNI 库 `libsignalsmith_stretch.so`）：`BvAudioProcessorChain` 把「音量均衡 → 跳过静音 → 时间伸缩」串起来，引擎通过 `Prefs.playerTimeStretchEngine` → `VideoPlayerOptions.timeStretchEngine` 选择，默认 `Sonic`（media3 自带，CPU 占用低），可选 `Signalsmith`（`SignalsmithStretchAudioProcessor`，signalsmith-stretch `presetDefault`，音质更好但 CPU 占用约为 Sonic 的数倍）与 `SignalsmithCheaper`（同引擎的 `presetCheaper`：分析窗更短且默认 `splitComputation=true`，CPU 占用更低、音质略逊）；`TimeStretchEngine` 按 ordinal 持久化，新增档位只能追加在末尾。CMake 参数带 `-DANDROID_STL=c++_shared`（AGP 要据此把 `libc++_shared.so` 打进 APK；不传 `ANDROID_STL` 时 CMake 不会链上 STL）。JNI 的输入 / 输出都走 direct `ByteBuffer`（C++ 用 `GetDirectBufferAddress` 直接读写，稳态不再有 Java 堆字节数组的额外拷贝；非 direct 输入会拷进复用的 direct 缓冲兜底，seek 的预卷也攒在 direct 缓冲里）。处理器用「流开头 `seek` 前 `inputLatency()` 帧 + 丢掉 `outputLatency()` 帧预卷」对齐时间轴，`onQueueEndOfStream` 必须**幂等**（`AudioProcessingPipeline` 在上游处理器已 ended 时会在每轮 `processData` 反复调用下游的 `queueEndOfStream()`；不幂等会无限重复吐尾部，每次改倍速的排空阶段卡死，表现是无声且改回 1x 也无法恢复）。改这块除了要保住「补 `inputLatency()` 帧零输入再 flush」的计数关系，还要保住只生效一次的语义。`applyPlaybackParameters` 同时把 `speed` 与 `pitch`（`setTransposeFactor`）转给处理器；`buildAudioSink` 固定 `setEnableFloatOutput(false)`——DefaultAudioSink 的 float 输出分支不挂 audioProcessorChain，打开会让整条链静默失效。支持多声道 PCM（`kMaxChannels=32`，7.1.4 的 12 声道 / 9.1.6 的 16 声道）；杜比音效/全景声走 bitstream 直通时 media3 会绕过整条 AudioProcessor 链（变速、音量均衡、跳过静音都不生效，属 media3 的 by design），只有解码成 PCM 时才走这条链
 - 偏好设置统一在 [app/shared/.../util/Prefs.kt](app/shared/src/main/kotlin/dev/aaa1115910/bv/util/Prefs.kt)
 
 ## 常见坑

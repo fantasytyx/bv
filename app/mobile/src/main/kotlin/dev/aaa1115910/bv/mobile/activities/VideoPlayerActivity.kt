@@ -85,6 +85,7 @@ class VideoPlayerActivity : ComponentActivity() {
             },
             enableSkipSilence = Prefs.playerSkipSilence,
             enableSwitchCdnOnBuffering = Prefs.playerSwitchCdnOnBuffering,
+            timeStretchEngine = Prefs.playerTimeStretchEngine,
             audioBalanceLevel = Prefs.playerAudioBalanceLevel,
             cdnSpeedRecorder = CdnSpeedStore
         )

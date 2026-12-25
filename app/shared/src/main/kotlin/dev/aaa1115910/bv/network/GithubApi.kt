@@ -15,11 +15,11 @@ import io.ktor.client.request.prepareRequest
 import io.ktor.client.request.url
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.isSuccess
 import io.ktor.util.cio.writeChannel
 import io.ktor.utils.io.copyAndClose
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.Request
 import java.io.File
@@ -30,12 +30,19 @@ object GithubApi {
     private const val REPO = "bv"
     private const val API_URL = "https://api.github.com"
 
-    /** 更新文件下载代理列表，每次随机选一个 */
+    /** 更新文件下载代理列表，每次按随机顺序逐个尝试 */
     private val PROXY_URLS = listOf(
         "https://gh-proxy.com/",
         "https://gh.monlor.com/",
         "https://wget.la/",
         "https://gh-proxy.org/",
+    )
+
+    /** 可代理 api.github.com 的镜像；直连被限流/失败时换出口重试 */
+    private val API_PROXY_URLS = listOf(
+        "https://gh-proxy.com/",
+        "https://gh-proxy.org/",
+        "https://wget.la/",
     )
 
     /** 分页拉取 release 的最大页数，避免服务端/代理异常时无限发包 */
@@ -51,22 +58,43 @@ object GithubApi {
         repo: String = REPO,
         pageSize: Int = 30,
         page: Int = 1
-    ): List<Release> {
-        val response = client.get("$API_URL/repos/$owner/$repo/releases") {
+    ): List<Release> = requestFromAnySource { apiUrl ->
+        val response = client.get("$apiUrl/repos/$owner/$repo/releases") {
             parameter("per_page", pageSize)
             parameter("page", page)
         }.bodyAsText()
         checkErrorMessage(response)
-        return json.decodeFromString<List<Release>>(response)
+        json.decodeFromString<List<Release>>(response)
     }
 
     private suspend fun getLatestRelease(
         owner: String = OWNER,
         repo: String = REPO
-    ): Release {
-        val response = client.get("$API_URL/repos/$owner/$repo/releases/latest").bodyAsText()
+    ): Release = requestFromAnySource { apiUrl ->
+        val response = client.get("$apiUrl/repos/$owner/$repo/releases/latest").bodyAsText()
         checkErrorMessage(response)
-        return json.decodeFromString<Release>(response)
+        json.decodeFromString<Release>(response)
+    }
+
+    /**
+     * 依次尝试 GitHub API 直连与镜像代理。
+     * 未登录调用 api.github.com 限 60 次/小时/IP，共享出口很容易 403 限流，
+     * 直连被限流或网络失败时改走代理换出口继续请求。
+     */
+    private suspend fun <T> requestFromAnySource(block: suspend (apiUrl: String) -> T): T {
+        val sources = listOf(API_URL) + API_PROXY_URLS.map { it + API_URL }
+        var lastError: Throwable? = null
+        for (apiUrl in sources) {
+            try {
+                return block(apiUrl)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                lastError = e
+                logger.warn(e) { "GitHub API request failed via $apiUrl" }
+            }
+        }
+        throw lastError ?: IllegalStateException("No GitHub API source available")
     }
 
     suspend fun getLatestPreReleaseBuild(): Release {
@@ -145,15 +173,16 @@ object GithubApi {
     }
 
     private fun checkErrorMessage(data: String) {
-        val responseElement = json.parseToJsonElement(data)
-        if (responseElement !is JsonObject) return
-        val responseObject = responseElement.jsonObject
-        check(responseObject.size != 2 && responseObject["message"] == null) { responseObject["message"]!!.jsonPrimitive.content }
+        val responseObject = json.parseToJsonElement(data) as? JsonObject ?: return
+        val message = responseObject["message"]?.let {
+            runCatching { it.jsonPrimitive.content }.getOrNull()
+        }
+        check(message == null) { message!! }
     }
 
     /**
      * 下载更新文件
-     * 策略：大陆用户优先使用随机代理，非大陆用户优先使用直连
+     * 策略：大陆用户优先使用代理（代理随机排序后逐个尝试），非大陆用户优先使用直连
      * 代理格式：{代理地址}{原下载地址}
      */
     suspend fun downloadUpdate(
@@ -161,22 +190,40 @@ object GithubApi {
         file: File,
         downloadListener: ProgressListener
     ) {
-        val downloadUrl =
-            if (isDebug) release.assets.firstOrNull { it.name.contains("debug") }?.browserDownloadUrl
-            else release.assets.firstOrNull { it.name.contains("alpha") || it.name.contains("release") }?.browserDownloadUrl
-        downloadUrl ?: throw IllegalStateException("Didn't find download url")
+        val asset =
+            (if (isDebug) release.assets.firstOrNull { it.name.contains("debug") }
+            else release.assets.firstOrNull { it.name.contains("alpha") || it.name.contains("release") })
+                // debug 构建没有单独发布 debug 包时，退回发布里的 apk
+                ?: release.assets.firstOrNull { it.name.endsWith(".apk") }
+                ?: throw IllegalStateException("Didn't find download url")
+        val downloadUrl = asset.browserDownloadUrl
         val isMainlandChina = NetworkUtil.isMainlandChina()
-        val proxyUrl = PROXY_URLS.random() + downloadUrl
+        // 代理常以 chunked 传输，不带 Content-Length，此时回退到 release 资产大小
+        val expectedSize = asset.size.toLong().takeIf { it > 0L }
+        val progressListener = object : ProgressListener {
+            override suspend fun onProgress(downloaded: Long, total: Long?) {
+                downloadListener.onProgress(downloaded, total?.takeIf { it > 0L } ?: expectedSize)
+            }
+        }
 
+        val proxyAttempts = PROXY_URLS.shuffled().map { proxyUrl ->
+            proxyUrl + downloadUrl to "proxy $proxyUrl"
+        }
+        val directAttempt = downloadUrl to "direct connection"
         val attempts = if (isMainlandChina) {
-            listOf(proxyUrl to "proxy", downloadUrl to "direct connection")
+            proxyAttempts + directAttempt
         } else {
-            listOf(downloadUrl to "direct connection", proxyUrl to "proxy")
+            listOf(directAttempt) + proxyAttempts
         }
         var lastError: Throwable? = null
         for ((url, label) in attempts) {
             try {
-                downloadFile(url, file, downloadListener)
+                downloadFile(url, file, progressListener)
+                if (file.length() <= 0L || (asset.size > 0 && file.length() != asset.size.toLong())) {
+                    throw IllegalStateException(
+                        "Downloaded file size mismatch: ${file.length()} != ${asset.size}"
+                    )
+                }
                 logger.info { "Download successful via $label" }
                 return
             } catch (e: CancellationException) {
@@ -202,6 +249,9 @@ object GithubApi {
             url(url)
             onDownload(downloadListener)
         }.execute { response ->
+            if (!response.status.isSuccess()) {
+                throw IllegalStateException("HTTP ${response.status.value} from $url")
+            }
             response.bodyAsChannel().copyAndClose(file.writeChannel())
         }
     }

@@ -51,6 +51,7 @@ import dev.aaa1115910.bv.player.entity.PlayerDefaultStartPosition
 import dev.aaa1115910.bv.player.entity.NextVideoStrategy
 import dev.aaa1115910.bv.player.entity.NextVideoStrategyConfig
 import dev.aaa1115910.bv.player.entity.Resolution
+import dev.aaa1115910.bv.player.entity.TimeStretchEngine
 import dev.aaa1115910.bv.player.entity.VideoCodec
 import dev.aaa1115910.bv.player.entity.ControllerButtonConfig
 import dev.aaa1115910.bv.player.entity.DefaultSubtitle
@@ -97,16 +98,16 @@ fun PlayerSetting(
     var playerSkipSilence by remember { mutableStateOf(Prefs.playerSkipSilence) }
     var playerSwitchCdnOnBuffering by remember { mutableStateOf(Prefs.playerSwitchCdnOnBuffering) }
     var playerAudioBalanceLevel by remember { mutableStateOf(Prefs.playerAudioBalanceLevel) }
+    var playerTimeStretchEngine by remember { mutableStateOf(Prefs.playerTimeStretchEngine) }
     var skipPgcIntroOutro by remember { mutableStateOf(Prefs.skipPgcIntroOutro) }
     var showControllerButtonDialog by remember { mutableStateOf(false) }
     var defaultSubtitle by remember { mutableStateOf(Prefs.defaultSubtitle) }
     var defaultLiveCodec by remember { mutableStateOf(Prefs.defaultLiveCodec) }
     var defaultDanmakuFilterLevel by remember { mutableStateOf(Prefs.defaultDanmakuFilterLevel) }
     var defaultLiveDanmakuFilterLevel by remember { mutableStateOf(Prefs.defaultLiveDanmakuFilterLevel) }
-    var showLongPressActionDialog by remember { mutableStateOf(false) }
-    var playerLongPressAction by remember { mutableIntStateOf(Prefs.playerLongPressAction) }
     var playerLongPressSpeed by remember { mutableDoubleStateOf(Prefs.playerLongPressSpeed.toDouble()) }
     var playerDoubleBackToExit by remember { mutableStateOf(Prefs.playerDoubleBackToExit) }
+    var showPlayerKeyShortcutDialog by remember { mutableStateOf(false) }
 
 
     Column(
@@ -192,7 +193,7 @@ fun PlayerSetting(
             item {
                 SettingSwitchListItem(
                     title = "跳过静音",
-                    supportText = "自动跳过音频中的静音段，2.5 倍速及以上时减少语音失真；对连续说话或无静音的视频无效",
+                    supportText = "自动跳过音轨中的静音/停顿段；适合网课、讲座等有大段空白的视频，音乐或有持续背景声的视频通常无效",
                     checked = playerSkipSilence,
                     onCheckedChange = {
                         playerSkipSilence = it
@@ -210,6 +211,23 @@ fun PlayerSetting(
                     onValueChange = {
                         Prefs.playerAudioBalanceLevel = it
                         playerAudioBalanceLevel = it
+                    }
+                )
+            }
+            item {
+                SettingListItemWithDialog(
+                    title = "倍速播放音质",
+                    supportText = "倍速播放（如 1.5x、2x）时声音不变调的音频处理方式，修改后下次播放生效。" +
+                            "Sonic：CPU 占用最低、最省电，适合大多数设备（默认），但音质一般；" +
+                            "Signalsmith Stretch：音质最好、支持多声道（7.1.4/9.1.6），" +
+                            "但 CPU 占用约为 Sonic 的数倍，低配设备可能卡顿；" +
+                            "Signalsmith 省电：音质优于 Sonic、略逊于完整档，CPU 占用介于两者之间，适合想兼顾音质与性能的设备",
+                    options = TimeStretchEngine.entries,
+                    getDisplayName = { item, ctx -> item.getDisplayName(ctx) },
+                    value = playerTimeStretchEngine,
+                    onValueChange = {
+                        playerTimeStretchEngine = it
+                        Prefs.playerTimeStretchEngine = it
                     }
                 )
             }
@@ -305,33 +323,19 @@ fun PlayerSetting(
                 )
             }
             item {
-                SettingListItem(
-                    title = "长按确认键行为",
-                    supportText = "设置播放器中长按确认键的行为",
-                    valueText = when (playerLongPressAction) {
-                        0 -> "打开菜单"
-                        1 -> "加速播放"
-                        else -> "打开菜单"
-                    },
-                    onClick = { showLongPressActionDialog = true }
+                SettingNumberListItem(
+                    title = "加速播放速度",
+                    supportText = "触发「加速播放」快捷键时的播放速度",
+                    value = playerLongPressSpeed,
+                    minValue = 1.25,
+                    maxValue = 3.0,
+                    isInteger = false,
+                    step = 0.25,
+                    onValueChange = {
+                        playerLongPressSpeed = it
+                        Prefs.playerLongPressSpeed = it.toFloat()
+                    }
                 )
-            }
-            if (playerLongPressAction == 1) {
-                item {
-                    SettingNumberListItem(
-                        title = "长按加速速度",
-                        supportText = "长按确认键时的播放速度",
-                        value = playerLongPressSpeed,
-                        minValue = 1.25,
-                        maxValue = 3.0,
-                        isInteger = false,
-                        step = 0.25,
-                        onValueChange = {
-                            playerLongPressSpeed = it
-                            Prefs.playerLongPressSpeed = it.toFloat()
-                        }
-                    )
-                }
             }
             item {
                 SettingListItemWithDialog(
@@ -490,6 +494,13 @@ fun PlayerSetting(
                 )
             }
             item {
+                SettingListItem(
+                    title = "播放器操作快捷键",
+                    supportText = "自定义播放器各操作的遥控器按键（短按、长按、双击）",
+                    onClick = { showPlayerKeyShortcutDialog = true }
+                )
+            }
+            item {
                 SettingSwitchListItem(
                     title = stringResource(R.string.settings_player_show_bottom_progress_bar_title),
                     supportText = stringResource(R.string.settings_player_show_bottom_progress_bar_text),
@@ -527,14 +538,9 @@ fun PlayerSetting(
             onHideDialog = { showNextVideoStrategyDialog = false }
         )
 
-        LongPressActionDialog(
-            show = showLongPressActionDialog,
-            onHideDialog = { showLongPressActionDialog = false },
-            longPressAction = playerLongPressAction,
-            onLongPressActionChange = {
-                playerLongPressAction = it
-                Prefs.playerLongPressAction = it
-            }
+        PlayerKeyShortcutDialog(
+            show = showPlayerKeyShortcutDialog,
+            onHideDialog = { showPlayerKeyShortcutDialog = false }
         )
     }
 }
@@ -607,45 +613,6 @@ private fun LiveViewerCountTipDialog(
                             trailingContent = {
                                 RadioButton(
                                     selected = showLiveViewerCountTip == value,
-                                    onClick = null
-                                )
-                            }
-                        )
-                    }
-                }
-            },
-            confirmButton = {}
-        )
-    }
-}
-
-@Composable
-private fun LongPressActionDialog(
-    modifier: Modifier = Modifier,
-    show: Boolean,
-    onHideDialog: () -> Unit,
-    longPressAction: Int,
-    onLongPressActionChange: (Int) -> Unit
-) {
-    if (show) {
-        TvAlertDialog(
-            modifier = modifier,
-            onDismissRequest = { onHideDialog() },
-            title = { TvText(text = "长按确认键行为") },
-            text = {
-                Column {
-                    val options = listOf(
-                        "打开菜单" to 0,
-                        "加速播放" to 1
-                    )
-                    options.forEach { (text, value) ->
-                        ListItem(
-                            selected = longPressAction == value,
-                            onClick = { onLongPressActionChange(value) },
-                            headlineContent = { TvText(text = text) },
-                            trailingContent = {
-                                RadioButton(
-                                    selected = longPressAction == value,
                                     onClick = null
                                 )
                             }

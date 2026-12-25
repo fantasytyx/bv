@@ -95,7 +95,7 @@ fun SettingsScreen(
             }
             SettingContent(
                 modifier = Modifier
-                    .weight(5f)
+                    .weight(7f)
                     .fillMaxSize()
                     .padding(top = 48.dp),
                 onBackNav = { focusInNav = true },

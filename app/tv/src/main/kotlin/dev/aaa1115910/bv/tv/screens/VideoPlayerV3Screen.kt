@@ -62,6 +62,7 @@ import dev.aaa1115910.bv.player.entity.LocalVideoPlayerSeekThumbData
 import dev.aaa1115910.bv.player.entity.LocalVideoPlayerVideoInfoData
 import dev.aaa1115910.bv.player.entity.LocalVideoPlayerVideoShotData
 import dev.aaa1115910.bv.player.entity.PortraitVideoFixMode
+import dev.aaa1115910.bv.player.entity.PlayerKeyEventSuppressor
 import dev.aaa1115910.bv.player.entity.PlayMode
 import dev.aaa1115910.bv.player.entity.Resolution
 import dev.aaa1115910.bv.player.entity.VideoListInteractiveNode
@@ -134,7 +135,7 @@ private data class VideoPlayerScreenPrefsSnapshot(
     val playerDoubleBackToExit: Boolean,
     val portraitVideoFixMode: PortraitVideoFixMode,
     val exitWhenAllPlayed: Boolean,
-    val longPressAction: Int,
+    val playerKeyBindings: String,
     val longPressSpeed: Float,
     val nextTipDuration: Float,
 )
@@ -169,7 +170,7 @@ fun VideoPlayerV3Screen(
             playerDoubleBackToExit = Prefs.playerDoubleBackToExit,
             portraitVideoFixMode = Prefs.portraitVideoFixMode,
             exitWhenAllPlayed = Prefs.playerExitWhenAllIsPlayed,
-            longPressAction = Prefs.playerLongPressAction,
+            playerKeyBindings = Prefs.playerKeyBindings,
             longPressSpeed = Prefs.playerLongPressSpeed,
             nextTipDuration = Prefs.playerNextTipDuration,
         )
@@ -459,8 +460,8 @@ fun VideoPlayerV3Screen(
             showDebugInfo = showDebugInfo,
             audioBalanceLevel = audioBalanceLevel,
             hasAudioLoudness = playerViewModel.hasAudioLoudness,
-            longPressAction = prefsSnapshot.longPressAction,
-            longPressSpeed = prefsSnapshot.longPressSpeed
+            longPressSpeed = prefsSnapshot.longPressSpeed,
+            playerKeyBindings = prefsSnapshot.playerKeyBindings
         ),
         LocalVideoPlayerDanmakuMasksData provides VideoPlayerDanmakuMasksData(
             danmakuMasks = playerViewModel.danmakuMasks,
@@ -472,6 +473,16 @@ fun VideoPlayerV3Screen(
         Box(
             modifier = Modifier
                 .onPreviewKeyEvent { keyEvent ->
+                    // 长按快捷键在 KeyDown 已执行动作；其后的重复按键/松手不能落到新聚焦的界面上
+                    if (PlayerKeyEventSuppressor.consumeIfSuppressed(
+                            keyEvent.nativeKeyEvent.keyCode,
+                            keyEvent.nativeKeyEvent.action,
+                            keyEvent.nativeKeyEvent.repeatCount
+                        )
+                    ) {
+                        if (keyEvent.type == KeyEventType.KeyUp) skipNextKeyUpCancel = null
+                        return@onPreviewKeyEvent true
+                    }
                     // 长按的 KeyUp 不能当成倒计时的确认或取消：长按下键会立即播放下一个，
                     // 长按中间键（加速播放）到片尾弹出提示后松手也应保持提示
                     if (keyEvent.type == KeyEventType.KeyDown

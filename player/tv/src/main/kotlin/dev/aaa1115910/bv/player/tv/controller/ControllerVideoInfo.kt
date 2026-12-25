@@ -82,6 +82,7 @@ import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.biliapi.entity.video.Subtitle
 import dev.aaa1115910.bv.player.entity.Audio
 import dev.aaa1115910.bv.player.entity.LiveStreamLine
+import dev.aaa1115910.bv.player.entity.PlayerKeyEventSuppressor
 import dev.aaa1115910.bv.player.entity.LocalVideoPlayerClockState
 import dev.aaa1115910.bv.player.entity.LocalVideoPlayerConfigData
 import dev.aaa1115910.bv.player.entity.PlayMode
@@ -117,6 +118,24 @@ private fun formatSpeed(speed: Float): String {
     return "${(speed * 100).roundToInt() / 100f}x"
 }
 
+private fun Modifier.consumeSuppressedShortcutRelease(): Modifier = onPreviewKeyEvent { event ->
+    PlayerKeyEventSuppressor.consumeIfSuppressed(
+        event.nativeKeyEvent.keyCode,
+        event.nativeKeyEvent.action,
+        event.nativeKeyEvent.repeatCount
+    )
+}
+
+enum class VideoPlayerInfoPanel {
+    PlaySpeed,
+    Rotation,
+    Subtitle,
+    Resolution,
+    Audio,
+    PlayMode,
+    LiveLine
+}
+
 @Composable
 fun ControllerVideoInfo(
     modifier: Modifier = Modifier,
@@ -148,6 +167,8 @@ fun ControllerVideoInfo(
     onLiveQualityChange: (Int) -> Unit = {},
     onLiveLineChange: (Int) -> Unit = {},
     viewerCountText: String = "",
+    requestedPanel: VideoPlayerInfoPanel? = null,
+    onPanelRequestHandled: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val videoPlayerClockState = LocalVideoPlayerClockState.current
@@ -249,7 +270,9 @@ fun ControllerVideoInfo(
                 viewerCountText = viewerCountText,
                 liveTime = videoPlayerVideoInfoData.liveTime,
                 availableLiveLines = videoPlayerConfigData.availableLiveLines,
-                currentLiveLineIndex = videoPlayerConfigData.currentLiveLineIndex
+                currentLiveLineIndex = videoPlayerConfigData.currentLiveLineIndex,
+                requestedPanel = requestedPanel,
+                onPanelRequestHandled = onPanelRequestHandled
             )
         }
     }
@@ -348,7 +371,9 @@ fun ControllerVideoInfoBottom(
     viewerCountText: String = "",
     liveTime: Long = 0L,
     availableLiveLines: List<LiveStreamLine> = emptyList(),
-    currentLiveLineIndex: Int = 0
+    currentLiveLineIndex: Int = 0,
+    requestedPanel: VideoPlayerInfoPanel? = null,
+    onPanelRequestHandled: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -361,6 +386,20 @@ fun ControllerVideoInfoBottom(
     var showAudioDialog by remember { mutableStateOf(false) }
     var showPlayModeDialog by remember { mutableStateOf(false) }
     var showLiveLineDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(requestedPanel) {
+        when (requestedPanel) {
+            VideoPlayerInfoPanel.PlaySpeed -> showSpeedDialog = true
+            VideoPlayerInfoPanel.Rotation -> showRotationDialog = true
+            VideoPlayerInfoPanel.Subtitle -> showSubtitleDialog = true
+            VideoPlayerInfoPanel.Resolution -> showQualityDialog = true
+            VideoPlayerInfoPanel.Audio -> showAudioDialog = true
+            VideoPlayerInfoPanel.PlayMode -> showPlayModeDialog = true
+            VideoPlayerInfoPanel.LiveLine -> showLiveLineDialog = true
+            null -> return@LaunchedEffect
+        }
+        onPanelRequestHandled()
+    }
     var speed by remember { mutableFloatStateOf(playSpeed) }
     val danmakuIconId = if (showDanmaku) R.drawable.ic_danmaku_on else R.drawable.ic_danmaku_hide
     val subtitleIconId = if (currentSubtitleId > -1) R.drawable.ic_subtitle_on else R.drawable.ic_subtitle_off
@@ -937,6 +976,7 @@ private fun PlayModeDialog(
     Dialog(onDismissRequest = { onHideDialog() }) {
         Surface(
             modifier = modifier
+                .consumeSuppressedShortcutRelease()
                 .width(240.dp)
                 .heightIn(max = 300.dp),
             color = Color.Black.copy(alpha = 0.5f),
@@ -1021,6 +1061,7 @@ private fun SpeedDialog(
     Dialog(onDismissRequest = { onHideDialog() }) {
         Surface(
             modifier = modifier
+                .consumeSuppressedShortcutRelease()
                 .width(240.dp),
             color = Color.Black.copy(alpha = 0.5f),
             shape = MaterialTheme.shapes.medium
@@ -1101,6 +1142,7 @@ private fun RotationDialog(
     Dialog(onDismissRequest = { onHideDialog() }) {
         Surface(
             modifier = modifier
+                .consumeSuppressedShortcutRelease()
                 .width(240.dp),
             color = Color.Black.copy(alpha = 0.5f),
             shape = MaterialTheme.shapes.medium
@@ -1175,6 +1217,7 @@ private fun SubtitleDialog(
     Dialog(onDismissRequest = { onHideDialog() }) {
         Surface(
             modifier = modifier
+                .consumeSuppressedShortcutRelease()
                 .width(240.dp),
             color = Color.Black.copy(alpha = 0.5f),
             shape = MaterialTheme.shapes.medium
@@ -1248,6 +1291,7 @@ private fun LiveQualityDialog(
     Dialog(onDismissRequest = { onHideDialog() }) {
         Surface(
             modifier = modifier
+                .consumeSuppressedShortcutRelease()
                 .width(240.dp),
             color = Color.Black.copy(alpha = 0.5f),
             shape = MaterialTheme.shapes.medium
@@ -1322,6 +1366,7 @@ private fun ResolutionDialog(
     Dialog(onDismissRequest = { onHideDialog() }) {
         Surface(
             modifier = modifier
+                .consumeSuppressedShortcutRelease()
                 .width(240.dp),
             color = Color.Black.copy(alpha = 0.5f),
             shape = MaterialTheme.shapes.medium
@@ -1402,6 +1447,7 @@ private fun AudioDialog(
     Dialog(onDismissRequest = { onHideDialog() }) {
         Surface(
             modifier = modifier
+                .consumeSuppressedShortcutRelease()
                 .width(240.dp),
             color = Color.Black.copy(alpha = 0.5f),
             shape = MaterialTheme.shapes.medium
@@ -1478,7 +1524,7 @@ private fun LiveLineDialog(
 
     Dialog(onDismissRequest = { onHideDialog() }) {
         Surface(
-            modifier = modifier.width(240.dp),
+            modifier = modifier.width(240.dp).consumeSuppressedShortcutRelease(),
             color = Color.Black.copy(alpha = 0.5f),
             shape = MaterialTheme.shapes.medium
         ) {

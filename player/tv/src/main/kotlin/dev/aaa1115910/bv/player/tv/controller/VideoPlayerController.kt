@@ -50,17 +50,26 @@ import dev.aaa1115910.bv.player.entity.LocalVideoPlayerSeekState
 import dev.aaa1115910.bv.player.entity.LocalVideoPlayerStateData
 import dev.aaa1115910.bv.player.entity.LocalVideoPlayerVideoInfoData
 import dev.aaa1115910.bv.player.entity.PlayMode
+import dev.aaa1115910.bv.player.entity.PlayerKeyBindings
+import dev.aaa1115910.bv.player.entity.PlayerKeyGesture
+import dev.aaa1115910.bv.player.entity.PlayerKeyEventSuppressor
+import dev.aaa1115910.bv.player.entity.PlayerShortcutAction
 import dev.aaa1115910.bv.player.entity.Resolution
 import dev.aaa1115910.bv.player.entity.VideoAspectRatio
 import dev.aaa1115910.bv.player.entity.VideoCodec
 import dev.aaa1115910.bv.player.entity.VideoListItem
 import dev.aaa1115910.bv.player.entity.VideoRotation
+import dev.aaa1115910.bv.player.entity.canonicalPlayerKeyCode
+import dev.aaa1115910.bv.player.entity.KEYCODE_CENTER_LONG
+import dev.aaa1115910.bv.player.entity.isBackPlayerKey
+import dev.aaa1115910.bv.player.entity.isConfirmPlayerKey
 import dev.aaa1115910.bv.player.seekbar.SeekMoveState
 import dev.aaa1115910.bv.player.shared.R
 import dev.aaa1115910.bv.util.fInfo
 import dev.aaa1115910.bv.util.toast
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -151,12 +160,20 @@ fun VideoPlayerController(
     val showClickableControllers by remember { derivedStateOf { showInfo || showListController || showMenuController } }
 
     var lastPressBack by remember { mutableLongStateOf(0L) }
-    var lastPressDown by remember { mutableLongStateOf(0L) }
-    var longPressDownTriggered by remember { mutableStateOf(false) }
     var hasFocus by remember { mutableStateOf(false) }
     // 长按加速播放状态
     var isLongPressSpeedUp by remember { mutableStateOf(false) }
     var savedSpeedBeforeLongPress by remember { mutableStateOf(1f) }
+    var panelRequest by remember { mutableStateOf<VideoPlayerInfoPanel?>(null) }
+
+    val playerKeyBindings = remember(videoPlayerConfigData.playerKeyBindings) {
+        PlayerKeyBindings.parse(videoPlayerConfigData.playerKeyBindings)
+    }
+    var shortcutLongPressedKey by remember { mutableIntStateOf(0) }
+    var shortcutAwaitingDoubleKey by remember { mutableIntStateOf(0) }
+    var shortcutAwaitingDoubleTime by remember { mutableLongStateOf(0L) }
+    var shortcutPendingShortJob by remember { mutableStateOf<Job?>(null) }
+    var shortcutDeferredBuiltInKey by remember { mutableIntStateOf(0) }
 
     var goTime by remember { mutableLongStateOf(0L) }
     var seekChangeCount by remember { mutableIntStateOf(0) }
@@ -164,9 +181,8 @@ fun VideoPlayerController(
     var moveState by remember { mutableStateOf(SeekMoveState.Idle) }
 
     // 使用协程Job来替代CountDownTimer以确保线程安全
-    var hideVideoInfoJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
-    var autoSeekConfirmJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
-    var doublePressDownJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var hideVideoInfoJob by remember { mutableStateOf<Job?>(null) }
+    var autoSeekConfirmJob by remember { mutableStateOf<Job?>(null) }
     val isSeekToVideoEnd = {
         val duration = videoPlayerSeekState.duration
         duration > 0L && goTime >= (duration - 1000L).coerceAtLeast(0L)
@@ -235,6 +251,354 @@ fun VideoPlayerController(
         }
     }
 
+    val startSpeedUp = {
+        if (!isLongPressSpeedUp) {
+            savedSpeedBeforeLongPress = videoPlayer.speed
+            videoPlayer.speed = videoPlayerConfigData.longPressSpeed
+            isLongPressSpeedUp = true
+            logger.fInfo { "Speed up: ${videoPlayerConfigData.longPressSpeed}x" }
+        }
+    }
+    val stopSpeedUp = {
+        if (isLongPressSpeedUp) {
+            videoPlayer.speed = savedSpeedBeforeLongPress
+            isLongPressSpeedUp = false
+            logger.fInfo { "Speed restored: ${savedSpeedBeforeLongPress}x" }
+        }
+    }
+    val openInfoPanel = { panel: VideoPlayerInfoPanel ->
+        showListController = false
+        showSeekController = false
+        showMenuController = false
+        showInfo = true
+        panelRequest = panel
+    }
+    val performPlayerShortcut = { action: PlayerShortcutAction, fromLongPress: Boolean ->
+        logger.fInfo { "Shortcut action: $action (longPress=$fromLongPress)" }
+        when (action) {
+            PlayerShortcutAction.ShowPlayList -> {
+                if (!videoPlayerConfigData.isLive) {
+                    showInfo = false
+                    showMenuController = false
+                    showSeekController = false
+                    showListController = true
+                }
+            }
+
+            PlayerShortcutAction.ShowControlBar -> {
+                showListController = false
+                showMenuController = false
+                showSeekController = false
+                showInfo = true
+            }
+
+            PlayerShortcutAction.ShowRelated -> {
+                showInfo = false
+                if (videoPlayerConfigData.isLive) {
+                    if (!showRelatedRooms) onToggleRelatedRooms(true)
+                } else {
+                    if (!showRelatedVideos) onToggleRelatedVideos(true)
+                }
+            }
+
+            PlayerShortcutAction.ShowPlayerSettings -> {
+                showInfo = false
+                showListController = false
+                showSeekController = false
+                showMenuController = true
+            }
+
+            PlayerShortcutAction.SpeedUp -> {
+                if (fromLongPress) startSpeedUp()
+                else if (isLongPressSpeedUp) stopSpeedUp()
+                else startSpeedUp()
+            }
+
+            PlayerShortcutAction.NextVideo -> {
+                if (videoPlayerConfigData.isLive) onSwitchNextRoom() else onLoadNextVideo(false)
+            }
+
+            PlayerShortcutAction.Refresh -> onRefreshVideo()
+            PlayerShortcutAction.PlaySpeed -> {
+                if (!videoPlayerConfigData.isLive) openInfoPanel(VideoPlayerInfoPanel.PlaySpeed)
+            }
+
+            PlayerShortcutAction.LiveLine -> {
+                if (videoPlayerConfigData.isLive && videoPlayerConfigData.availableLiveLines.isNotEmpty()) {
+                    openInfoPanel(VideoPlayerInfoPanel.LiveLine)
+                }
+            }
+
+            PlayerShortcutAction.OpenUpSpace -> onOpenUpSpace()
+            PlayerShortcutAction.Rotation -> openInfoPanel(VideoPlayerInfoPanel.Rotation)
+            PlayerShortcutAction.Comment -> {
+                if (!videoPlayerConfigData.isLive) {
+                    showInfo = false
+                    onShowComment()
+                }
+            }
+
+            PlayerShortcutAction.Subtitle -> {
+                if (!videoPlayerConfigData.isLive && videoPlayerConfigData.availableSubtitleTracks.isNotEmpty()) {
+                    openInfoPanel(VideoPlayerInfoPanel.Subtitle)
+                }
+            }
+
+            PlayerShortcutAction.ToggleDanmaku -> {
+                if (videoPlayerConfigData.showDanmaku) onHideDanmaku() else onOpenDanmaku()
+            }
+
+            PlayerShortcutAction.PlayMode -> {
+                if (!videoPlayerConfigData.isLive) openInfoPanel(VideoPlayerInfoPanel.PlayMode)
+            }
+
+            PlayerShortcutAction.VideoDetail -> {
+                if (!videoPlayerConfigData.isLive && !videoPlayerConfigData.fromSeason) {
+                    showInfo = false
+                    onShowVideoDetail()
+                }
+            }
+
+            PlayerShortcutAction.Description -> {
+                if (!videoPlayerConfigData.isLive) {
+                    showInfo = false
+                    onShowDescription()
+                }
+            }
+
+            PlayerShortcutAction.Resolution -> {
+                val available = if (videoPlayerConfigData.isLive) {
+                    videoPlayerConfigData.availableLiveQualities.isNotEmpty()
+                } else {
+                    videoPlayerConfigData.availableResolutions.isNotEmpty()
+                }
+                if (available) openInfoPanel(VideoPlayerInfoPanel.Resolution)
+            }
+
+            PlayerShortcutAction.AudioCodec -> {
+                if (!videoPlayerConfigData.isLive && videoPlayerConfigData.availableAudio.isNotEmpty()) {
+                    openInfoPanel(VideoPlayerInfoPanel.Audio)
+                }
+            }
+        }
+    }
+    val performBackPress = {
+        // 有任何控制器显示中，先隐藏控制器
+        if (showSeekController || showListController || showMenuController || showInfo || showRelatedVideos || showRelatedRooms) {
+            logger.fInfo { "隐藏控制器" }
+            scope.launch(Dispatchers.Main) {
+                showSeekController = false
+                showListController = false
+                showMenuController = false
+                showInfo = false
+                onToggleRelatedVideos(false)
+                onToggleRelatedRooms(false)
+                hideVideoInfoJob?.cancel()
+            }
+        } else if (!videoPlayer.isPlaying || !doubleBackToExit) {
+            logger.fInfo { "Exiting video player" }
+            onExit()
+        } else {
+            val currentTime = System.currentTimeMillis()
+            if (currentTime - lastPressBack < 1000 * 3) {
+                logger.fInfo { "Exiting video player" }
+                onExit()
+            } else {
+                lastPressBack = currentTime
+                R.string.video_player_press_back_again_to_exit.toast(context)
+            }
+        }
+    }
+    val performConfirmShortPress = {
+        @Suppress("KotlinConstantConditions")
+        if (!showClickableControllers && videoPlayerStateData.showBackToHistory) {
+            onBackToHistory()
+        } else if (showSeekController) {
+            if (isSeekToVideoEnd()) {
+                onSeekToVideoEnd()
+            } else {
+                onGoTime(goTime)
+                if (!videoPlayer.isPlaying) onPlay()
+            }
+            scope.launch(Dispatchers.Main) {
+                moveState = SeekMoveState.Idle
+                showSeekController = false
+            }
+        } else {
+            if (videoPlayer.isPlaying)
+                onPause()
+            else if (videoPlayer.currentPosition >= videoPlayer.duration) {
+                goTime = 0
+                onGoTime(0)
+            } else
+                onPlay()
+        }
+    }
+    val performSingleTapFallback = { keyCode: Int, shortAction: PlayerShortcutAction? ->
+        when {
+            shortAction != null -> performPlayerShortcut(shortAction, false)
+            isBackPlayerKey(keyCode) -> performBackPress()
+            keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER ||
+                keyCode == android.view.KeyEvent.KEYCODE_SPACE -> performConfirmShortPress()
+            keyCode == android.view.KeyEvent.KEYCODE_DPAD_LEFT -> {
+                openSeekController()
+                onTimeBack()
+            }
+
+            keyCode == android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                openSeekController()
+                onTimeForward()
+            }
+
+            keyCode == android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
+                openSeekController()
+                onTimeForward()
+            }
+
+            keyCode == android.view.KeyEvent.KEYCODE_MEDIA_REWIND -> {
+                openSeekController()
+                onTimeBack()
+            }
+
+            keyCode == android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
+                if (videoPlayer.isPlaying) onPause() else onPlay()
+            }
+
+            keyCode == android.view.KeyEvent.KEYCODE_MEDIA_PLAY -> {
+                if (!videoPlayer.isPlaying) onPlay()
+            }
+
+            keyCode == android.view.KeyEvent.KEYCODE_MEDIA_PAUSE -> {
+                if (videoPlayer.isPlaying) onPause()
+            }
+        }
+    }
+
+    fun handleShortcutKeyEvent(event: androidx.compose.ui.input.key.KeyEvent): Boolean {
+        val native = event.nativeKeyEvent
+        val rawKey = native.keyCode
+        val isDown = event.type == KeyEventType.KeyDown
+        val isUp = event.type == KeyEventType.KeyUp
+        if (!isDown && !isUp) return false
+
+        // 上一次长按的 KeyUp 可能已被新界面消费，这里是全新按下时清理残留状态
+        if (isDown && native.repeatCount == 0) {
+            shortcutLongPressedKey = 0
+        }
+        if (PlayerKeyEventSuppressor.consumeIfSuppressed(rawKey, native.action, native.repeatCount)) return true
+
+        val canonicalKey = canonicalPlayerKeyCode(rawKey)
+        // 等待双击判定的期间按下了其他按键：取消延迟的短按动作，避免之后误弹出界面
+        if (shortcutAwaitingDoubleKey != 0 && shortcutAwaitingDoubleKey != canonicalKey) {
+            shortcutPendingShortJob?.cancel()
+            shortcutPendingShortJob = null
+            shortcutAwaitingDoubleKey = 0
+        }
+        val shortAction = playerKeyBindings.actionOf(canonicalKey, PlayerKeyGesture.Short)
+        val longAction = playerKeyBindings.actionOf(canonicalKey, PlayerKeyGesture.Long)
+        val doubleAction = playerKeyBindings.actionOf(canonicalKey, PlayerKeyGesture.Double)
+        val managed = shortAction != null || longAction != null || doubleAction != null
+        val isConfirm = isConfirmPlayerKey(rawKey)
+        val isPlayPauseBuiltIn = isConfirm || rawKey == android.view.KeyEvent.KEYCODE_SPACE
+        val isRepeatBuiltIn = rawKey == android.view.KeyEvent.KEYCODE_DPAD_LEFT ||
+            rawKey == android.view.KeyEvent.KEYCODE_DPAD_RIGHT ||
+            rawKey == android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD ||
+            rawKey == android.view.KeyEvent.KEYCODE_MEDIA_REWIND
+
+        if (isDown) {
+            // 长按动作在识别到长按的 KeyDown 立即执行（保证界面即时响应），
+            // 同时登记吞掉这次按下剩余的 KeyDown 重复和 KeyUp，避免焦点已移到新界面时误触发
+            // KEYCODE_CENTER_LONG：部分设备长按确认键时下发的事件
+            if (rawKey == KEYCODE_CENTER_LONG) {
+                if (shortcutLongPressedKey != canonicalKey) {
+                    shortcutLongPressedKey = canonicalKey
+                    shortcutDeferredBuiltInKey = 0
+                    shortcutPendingShortJob?.cancel()
+                    shortcutAwaitingDoubleKey = 0
+                    if (longAction != null) {
+                        if (longAction != PlayerShortcutAction.SpeedUp) {
+                            PlayerKeyEventSuppressor.suppressRelease(rawKey)
+                        }
+                        performPlayerShortcut(longAction, true)
+                    }
+                }
+                return true
+            }
+            if (native.isLongPress) {
+                if (shortcutLongPressedKey == canonicalKey) {
+                    return longAction != null || managed || isPlayPauseBuiltIn
+                }
+                shortcutLongPressedKey = canonicalKey
+                shortcutDeferredBuiltInKey = 0
+                shortcutPendingShortJob?.cancel()
+                shortcutAwaitingDoubleKey = 0
+                if (longAction != null) {
+                    if (longAction != PlayerShortcutAction.SpeedUp) {
+                        PlayerKeyEventSuppressor.suppressRelease(rawKey)
+                    }
+                    performPlayerShortcut(longAction, true)
+                    return true
+                }
+                return isPlayPauseBuiltIn || shortAction != null || doubleAction != null
+            }
+            // 首次按下：短按/双击绑定的按键直接吞掉；仅长按绑定且原本在按下时触发动作的按键
+            // （左/右键快退快进等）先吞掉按下，短按行为延迟到 KeyUp 执行，避免长按动作附带触发一次原动作
+            if (shortAction != null || doubleAction != null) return true
+            if (longAction != null && isRepeatBuiltIn) {
+                shortcutDeferredBuiltInKey = canonicalKey
+                return true
+            }
+            return false
+        }
+
+        // KeyUp
+        if (shortcutLongPressedKey == canonicalKey) {
+            shortcutLongPressedKey = 0
+            shortcutDeferredBuiltInKey = 0
+            if (longAction == PlayerShortcutAction.SpeedUp) stopSpeedUp()
+            return longAction != null || managed || isPlayPauseBuiltIn || isRepeatBuiltIn
+        }
+        if (shortcutDeferredBuiltInKey == canonicalKey) {
+            shortcutDeferredBuiltInKey = 0
+            if (shortAction == null && doubleAction == null) {
+                performSingleTapFallback(canonicalKey, null)
+                return true
+            }
+        }
+        if (shortAction == null && doubleAction == null) return false
+
+        if (doubleAction != null) {
+            val now = System.currentTimeMillis()
+            if (shortcutAwaitingDoubleKey == canonicalKey && now - shortcutAwaitingDoubleTime < 300) {
+                shortcutPendingShortJob?.cancel()
+                shortcutPendingShortJob = null
+                shortcutAwaitingDoubleKey = 0
+                performPlayerShortcut(doubleAction, false)
+                return true
+            }
+            if (shortcutAwaitingDoubleKey != 0 && shortcutAwaitingDoubleKey != canonicalKey) {
+                val pendingKey = shortcutAwaitingDoubleKey
+                val pendingShortAction = playerKeyBindings.actionOf(pendingKey, PlayerKeyGesture.Short)
+                shortcutPendingShortJob?.cancel()
+                shortcutAwaitingDoubleKey = 0
+                performSingleTapFallback(pendingKey, pendingShortAction)
+            }
+            shortcutAwaitingDoubleKey = canonicalKey
+            shortcutAwaitingDoubleTime = now
+            shortcutPendingShortJob = scope.launch {
+                delay(300)
+                if (shortcutAwaitingDoubleKey == canonicalKey) {
+                    shortcutAwaitingDoubleKey = 0
+                    performSingleTapFallback(canonicalKey, shortAction)
+                }
+            }
+            return true
+        }
+
+        performPlayerShortcut(shortAction ?: return false, false)
+        return true
+    }
+
     // 对外暴露 showInfo / showVideoList
     LaunchedEffect(Unit) {
         registerShowInfoProvider { showInfo }
@@ -297,187 +661,22 @@ fun VideoPlayerController(
                     }
                 }
 
+                // 控制条/播放列表/播放器设置/推荐列表显示时已在上方直接放行给界面自身；
+                // SeekController 显示期间同样忽略快捷键绑定，避免占用左右键等操作
+                if (!showSeekController && handleShortcutKeyEvent(it)) return@onPreviewKeyEvent true
+
                 when (it.key) {
                     Key.DirectionCenter, Key.Enter, Key.Spacebar -> {
-                        @Suppress("KotlinConstantConditions")
-                        if (!showClickableControllers && videoPlayerStateData.showBackToHistory) {
-                            if (it.type == KeyEventType.KeyDown) return@onPreviewKeyEvent true
-                            onBackToHistory()
-                            return@onPreviewKeyEvent true
-                        }
-
-                        if (showSeekController) {
-                            if (it.type == KeyEventType.KeyDown) return@onPreviewKeyEvent true
-                            if (isSeekToVideoEnd()) {
-                                onSeekToVideoEnd()
-                            } else {
-                                onGoTime(goTime)
-                                if (!videoPlayer.isPlaying) onPlay()
-                            }
-                            scope.launch(Dispatchers.Main) {
-                                moveState = SeekMoveState.Idle
-                                showSeekController = false
-                            }
-                            return@onPreviewKeyEvent true
-                        }
-
-                        if (it.nativeKeyEvent.isLongPress) {
-                            logger.fInfo { "[${it.key}] long press" }
-                            if (videoPlayerConfigData.longPressAction == 1) {
-                                // 加速播放模式
-                                if (!isLongPressSpeedUp) {
-                                    savedSpeedBeforeLongPress = videoPlayer.speed
-                                    videoPlayer.speed = videoPlayerConfigData.longPressSpeed
-                                    isLongPressSpeedUp = true
-                                    logger.fInfo { "Long press speed up: ${videoPlayerConfigData.longPressSpeed}x" }
-                                }
-                            } else {
-                                scope.launch(Dispatchers.Main) {
-                                    showMenuController = true
-                                }
-                            }
-                            return@onPreviewKeyEvent true
-                        }
-
+                        if (it.type == KeyEventType.KeyDown) return@onPreviewKeyEvent true
                         logger.fInfo { "[${it.key}] short press" }
-                        if (it.type == KeyEventType.KeyDown) return@onPreviewKeyEvent true
-                        // 长按加速松手恢复
-                        if (isLongPressSpeedUp) {
-                            videoPlayer.speed = savedSpeedBeforeLongPress
-                            isLongPressSpeedUp = false
-                            logger.fInfo { "Long press speed restored: ${savedSpeedBeforeLongPress}x" }
-                            return@onPreviewKeyEvent true
-                        }
-                        if (videoPlayer.isPlaying)
-                            onPause()
-                        else if (videoPlayer.currentPosition >= videoPlayer.duration) {
-                            goTime = 0
-                            onGoTime(0)
-                        } else
-                            onPlay()
+                        performConfirmShortPress()
                         return@onPreviewKeyEvent false
-                    }
-
-                    // KEYCODE_CENTER_LONG
-                    // 一切设备上长按 DirectionCenter 键会是这个按键事件
-                    Key(763) -> {
-                        if (videoPlayerConfigData.longPressAction == 1) {
-                            if (it.type == KeyEventType.KeyDown && !isLongPressSpeedUp) {
-                                savedSpeedBeforeLongPress = videoPlayer.speed
-                                videoPlayer.speed = videoPlayerConfigData.longPressSpeed
-                                isLongPressSpeedUp = true
-                                logger.fInfo { "KEYCODE_CENTER_LONG speed up: ${videoPlayerConfigData.longPressSpeed}x" }
-                            } else if (it.type == KeyEventType.KeyUp && isLongPressSpeedUp) {
-                                videoPlayer.speed = savedSpeedBeforeLongPress
-                                isLongPressSpeedUp = false
-                                logger.fInfo { "KEYCODE_CENTER_LONG speed restored: ${savedSpeedBeforeLongPress}x" }
-                            }
-                        } else {
-                            scope.launch(Dispatchers.Main) {
-                                showMenuController = true
-                            }
-                        }
-                        return@onPreviewKeyEvent true
-                    }
-
-                    Key.DirectionUp -> {
-                        if (it.type == KeyEventType.KeyDown) return@onPreviewKeyEvent true
-                        if (videoPlayerConfigData.isLive) return@onPreviewKeyEvent true
-                        logger.info { "[${it.key} press]" }
-                        scope.launch(Dispatchers.Main) {
-                            showListController = true
-                        }
-                        return@onPreviewKeyEvent true
-                    }
-
-                    Key.DirectionDown -> {
-                        if (it.type == KeyEventType.KeyDown) {
-                            if (it.nativeKeyEvent.isLongPress) {
-                                logger.info { "[${it.key} long press]" }
-                                longPressDownTriggered = true
-                                doublePressDownJob?.cancel()
-                                lastPressDown = 0L
-                                if (videoPlayerConfigData.isLive) {
-                                    onSwitchNextRoom()
-                                } else {
-                                    onLoadNextVideo(false)
-                                }
-                            }
-                            return@onPreviewKeyEvent true
-                        }
-                        // KeyUp 阶段
-                        // 如果之前触发过长按事件，则不执行后续逻辑
-                        if (longPressDownTriggered) {
-                            longPressDownTriggered = false
-                            return@onPreviewKeyEvent true
-                        }
-                        logger.info { "[${it.key} press]" }
-
-                        // 检查是否为连按两次（间隔小于300ms且上次按键时间不为0）
-                        val isLive = videoPlayerConfigData.isLive
-                        val currentTime = System.currentTimeMillis()
-                        val isDoublePress = lastPressDown != 0L && currentTime - lastPressDown < 300
-                        lastPressDown = currentTime
-
-                        doublePressDownJob?.cancel()
-                        doublePressDownJob = scope.launch(Dispatchers.Main) {
-                            delay(300)
-                            lastPressDown = 0L // 重置时间，避免第三次按下时误判
-                            val (relatedShown, toggleRelated) = if (isLive)
-                                showRelatedRooms to { b: Boolean -> onToggleRelatedRooms(b) }
-                            else
-                                showRelatedVideos to { b: Boolean -> onToggleRelatedVideos(b) }
-                            if ((isDoublePress || showInfo) && !relatedShown) {
-                                showInfo = false
-                                toggleRelated(true)
-                            } else if (!showInfo && !relatedShown) {
-                                showInfo = true
-                            }
-                        }
-                        return@onPreviewKeyEvent true
-                    }
-
-                    Key.Menu -> {
-                        if (it.type == KeyEventType.KeyDown) return@onPreviewKeyEvent true
-                        logger.info { "[${it.key} press]" }
-                        showMenuController = !showMenuController
-                        if(!showMenuController) onRequestFocus()
-                        return@onPreviewKeyEvent true
                     }
 
                     Key.Back -> {
                         if (it.type == KeyEventType.KeyDown) return@onPreviewKeyEvent true
                         logger.info { "[${it.key} press]" }
-
-                        // 有任何控制器显示中，先隐藏控制器
-                        if (showSeekController || showListController || showMenuController || showInfo || showRelatedVideos || showRelatedRooms) {
-                            logger.fInfo { "隐藏控制器" }
-                            scope.launch(Dispatchers.Main) {
-                                showSeekController = false
-                                showListController = false
-                                showMenuController = false
-                                showInfo = false
-                                onToggleRelatedVideos(false)
-                                onToggleRelatedRooms(false)
-                                hideVideoInfoJob?.cancel()
-                            }
-                            return@onPreviewKeyEvent true
-                        }
-
-                        if (!videoPlayer.isPlaying || !doubleBackToExit) {
-                            logger.fInfo { "Exiting video player" }
-                            onExit()
-                            return@onPreviewKeyEvent true
-                        }
-
-                        val currentTime = System.currentTimeMillis()
-                        if (currentTime - lastPressBack < 1000 * 3) {
-                            logger.fInfo { "Exiting video player" }
-                            onExit()
-                        } else {
-                            lastPressBack = currentTime
-                            R.string.video_player_press_back_again_to_exit.toast(context)
-                        }
+                        performBackPress()
                         return@onPreviewKeyEvent true
                     }
 
@@ -654,7 +853,9 @@ fun VideoPlayerController(
             onAudioChange = onAudioChange,
             onLiveQualityChange = onLiveQualityChange,
             onLiveLineChange = onLiveLineChange,
-            viewerCountText = viewerCountText
+            viewerCountText = viewerCountText,
+            requestedPanel = panelRequest,
+            onPanelRequestHandled = { panelRequest = null }
         )
         SeekController(
             show = showSeekController,

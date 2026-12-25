@@ -241,6 +241,7 @@ class VideoPlayerV3Activity : ComponentActivity() {
             enableScreenRefreshRateMatching = Prefs.enableScreenRefreshRateMatching,
             enableSkipSilence = Prefs.playerSkipSilence,
             enableSwitchCdnOnBuffering = Prefs.playerSwitchCdnOnBuffering,
+            timeStretchEngine = Prefs.playerTimeStretchEngine,
             audioBalanceLevel = Prefs.playerAudioBalanceLevel,
             cdnSpeedRecorder = CdnSpeedStore
         )

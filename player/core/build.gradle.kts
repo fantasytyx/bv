@@ -8,12 +8,30 @@ plugins {
 android {
     namespace = "${AppConfiguration.appId}.player.core"
     compileSdk = AppConfiguration.compileSdk
+    ndkVersion = "27.3.13750724"
 
     defaultConfig {
         minSdk = AppConfiguration.minSdk
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         consumerProguardFiles("consumer-rules.pro")
+
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+        }
+
+        externalNativeBuild {
+            cmake {
+                arguments += "-DANDROID_STL=c++_shared"
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
     }
 
     buildTypes {
@@ -75,6 +93,9 @@ dependencies {
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     androidTestImplementation(androidx.compose.ui.test.junit4)
+    androidTestImplementation(androidx.test.ext.junit)
+    androidTestImplementation(androidx.test.runner)
+    androidTestImplementation(libs.kotlin.test)
     debugImplementation(androidx.compose.ui.test.manifest)
     debugImplementation(androidx.compose.ui.tooling)
 }

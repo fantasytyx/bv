@@ -11,6 +11,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.audio.AudioProcessorChain
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
@@ -29,6 +30,7 @@ import androidx.media3.exoplayer.video.VideoRendererEventListener
 import dev.aaa1115910.bv.player.AbstractVideoPlayer
 import dev.aaa1115910.bv.player.OkHttpUtil
 import dev.aaa1115910.bv.player.VideoPlayerOptions
+import dev.aaa1115910.bv.player.audio.BvAudioProcessorChain
 import dev.aaa1115910.bv.player.audio.VolumeBalanceAudioProcessor
 import dev.aaa1115910.bv.player.cdn.BufferingAction
 import dev.aaa1115910.bv.player.cdn.CdnFailoverDataSourceFactory
@@ -50,9 +52,6 @@ private data class BufferConfig(
     val targetBufferBytes: Int,
     val prioritizeTime: Boolean // 是否优先考虑时间阈值
 )
-
-/** 低于该倍速不启用跳过静音：压缩音频时间轴会让作为主时钟的音频位置快进，画面跟着跳帧 */
-private const val SKIP_SILENCE_MIN_SPEED = 2.5f
 
 private const val TAG = "ExoMediaPlayer"
 
@@ -115,13 +114,18 @@ class ExoMediaPlayer(
 
     private val volumeBalanceProcessor = VolumeBalanceAudioProcessor(options.audioBalanceLevel)
 
+    private val audioProcessorChain = BvAudioProcessorChain(
+        volumeBalanceProcessor = volumeBalanceProcessor,
+        timeStretchEngine = options.timeStretchEngine,
+    )
+
     init {
         initPlayer()
     }
 
     @OptIn(UnstableApi::class)
     override fun initPlayer() {
-        val renderersFactory = BvRenderersFactory(context, volumeBalanceProcessor).apply {
+        val renderersFactory = BvRenderersFactory(context, audioProcessorChain).apply {
             setExtensionRendererMode(
                 when (options.enableFfmpegAudioRenderer) {
                     true -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
@@ -315,9 +319,7 @@ class ExoMediaPlayer(
         get() = mPlayer?.playbackParameters?.speed ?: 1f
         set(value) {
             mPlayer?.setPlaybackSpeed(value)
-            mPlayer?.setSkipSilenceEnabled(
-                options.enableSkipSilence && value >= SKIP_SILENCE_MIN_SPEED
-            )
+            mPlayer?.setSkipSilenceEnabled(options.enableSkipSilence)
         }
 
     override fun setAudioBalanceLevel(level: AudioBalanceLevel) {
@@ -724,17 +726,22 @@ class ExoMediaPlayer(
 @OptIn(UnstableApi::class)
 private class BvRenderersFactory(
     context: Context,
-    private val volumeBalanceProcessor: VolumeBalanceAudioProcessor
+    private val audioProcessorChain: AudioProcessorChain
 ) : DefaultRenderersFactory(context) {
+    // enableFloatOutput 是 DefaultRenderersFactory 方法签名的一部分，无法删除；这里刻意不用它
+    @Suppress("UNUSED_PARAMETER")
     override fun buildAudioSink(
         context: Context,
         enableFloatOutput: Boolean,
         enableAudioTrackPlaybackParams: Boolean
     ): AudioSink {
         return DefaultAudioSink.Builder(context)
-            .setEnableFloatOutput(enableFloatOutput)
+            // 自定义 AudioProcessorChain 只挂在 16-bit 整数 PCM 分支上：DefaultAudioSink 在
+            // shouldUseFloatOutput 的分支里不会添加 audioProcessorChain（音量均衡/跳过静音/
+            // 时间伸缩会整体失效）。所以固定关闭 float 输出。
+            .setEnableFloatOutput(false)
             .setEnableAudioOutputPlaybackParameters(enableAudioTrackPlaybackParams)
-            .setAudioProcessors(arrayOf(volumeBalanceProcessor))
+            .setAudioProcessorChain(audioProcessorChain)
             .build()
     }
 

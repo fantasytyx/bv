@@ -28,6 +28,7 @@ import dev.aaa1115910.bv.player.entity.LiveCodec
 import dev.aaa1115910.bv.player.entity.PlayMode
 import dev.aaa1115910.bv.player.entity.PortraitVideoFixMode
 import dev.aaa1115910.bv.player.entity.Resolution
+import dev.aaa1115910.bv.player.entity.TimeStretchEngine
 import dev.aaa1115910.bv.player.entity.VideoCodec
 import dev.aaa1115910.bv.player.entity.DefaultSubtitle
 import dev.aaa1115910.bv.player.entity.PlayerLoadNextAction
@@ -619,6 +620,15 @@ object Prefs {
             dsm.editPreference(PrefKeys.prefPlayerAudioBalanceLevelKey, value.ordinal)
         }
 
+    var playerTimeStretchEngine: TimeStretchEngine
+        get() = runBlocking {
+            val ordinal = dsm.getPreferenceFlow(PrefKeys.prefPlayerTimeStretchEngineRequest).first()
+            TimeStretchEngine.entries.getOrElse(ordinal) { TimeStretchEngine.Sonic }
+        }
+        set(value) = runBlocking {
+            dsm.editPreference(PrefKeys.prefPlayerTimeStretchEngineKey, value.ordinal)
+        }
+
     var skipPgcIntroOutro: Boolean
         get() = runBlocking { dsm.getPreferenceFlow(PrefKeys.prefSkipPgcIntroOutroRequest).first() }
         set(value) = runBlocking { dsm.editPreference(PrefKeys.prefSkipPgcIntroOutroKey, value) }
@@ -626,6 +636,10 @@ object Prefs {
     var playerControllerButtonsOrder: String
         get() = runBlocking { dsm.getPreferenceFlow(PrefKeys.prefPlayerControllerButtonsOrderRequest).first() }
         set(value) = runBlocking { dsm.editPreference(PrefKeys.prefPlayerControllerButtonsOrderKey, value) }
+
+    var playerKeyBindings: String
+        get() = runBlocking { dsm.getPreferenceFlow(PrefKeys.prefPlayerKeyBindingsRequest).first() }
+        set(value) = runBlocking { dsm.editPreference(PrefKeys.prefPlayerKeyBindingsKey, value) }
 
     var ugcVideoInfoHistoryCount: Int
         get() = runBlocking { dsm.getPreferenceFlow(PrefKeys.prefUgcVideoInfoHistoryCountRequest).first() }
@@ -650,11 +664,6 @@ object Prefs {
     var playerNextVideoStrategyOrder: String
         get() = runBlocking { dsm.getPreferenceFlow(PrefKeys.prefPlayerNextVideoStrategyOrderRequest).first() }
         set(value) = runBlocking { dsm.editPreference(PrefKeys.prefPlayerNextVideoStrategyOrderKey, value) }
-
-    // 0 = 打开菜单, 1 = 加速播放
-    var playerLongPressAction: Int
-        get() = runBlocking { dsm.getPreferenceFlow(PrefKeys.prefPlayerLongPressActionRequest).first() }
-        set(value) = runBlocking { dsm.editPreference(PrefKeys.prefPlayerLongPressActionKey, value) }
 
     var playerLongPressSpeed: Float
         get() = runBlocking { dsm.getPreferenceFlow(PrefKeys.prefPlayerLongPressSpeedRequest).first() }
@@ -750,15 +759,16 @@ object PrefKeys {
     val prefPlayerSkipSilenceKey = booleanPreferencesKey("player_skip_silence")
     val prefPlayerSwitchCdnOnBufferingKey = booleanPreferencesKey("player_switch_cdn_on_buffering")
     val prefPlayerAudioBalanceLevelKey = intPreferencesKey("player_audio_balance_level_v2")
+    val prefPlayerTimeStretchEngineKey = intPreferencesKey("player_time_stretch_engine")
     val prefSkipPgcIntroOutroKey = booleanPreferencesKey("skip_pgc_intro_outro")
     val prefPlayerControllerButtonsOrderKey = stringPreferencesKey("player_controller_buttons_order")
+    val prefPlayerKeyBindingsKey = stringPreferencesKey("player_key_bindings")
     val prefUgcVideoInfoHistoryCountKey = intPreferencesKey("ugc_video_info_history_count")
     val prefVideoInfoHistoryIncludeFromPlayerKey = booleanPreferencesKey("video_info_history_include_from_player")
     val prefUgcVideoPlayerHistoryCountKey = intPreferencesKey("ugc_video_player_history_count")
     val prefDefaultDanmakuFilterLevelKey = intPreferencesKey("default_danmaku_filter_level")
     val prefDefaultLiveDanmakuFilterLevelKey = intPreferencesKey("default_live_danmaku_filter_level")
     val prefPlayerNextVideoStrategyOrderKey = stringPreferencesKey("player_next_video_strategy_order_v2")
-    val prefPlayerLongPressActionKey = intPreferencesKey("player_long_press_action")
     val prefPlayerLongPressSpeedKey = floatPreferencesKey("player_long_press_speed")
 
 
@@ -862,8 +872,11 @@ object PrefKeys {
     val prefPlayerSwitchCdnOnBufferingRequest = PreferenceRequest(prefPlayerSwitchCdnOnBufferingKey, false)
     val prefPlayerAudioBalanceLevelRequest =
         PreferenceRequest(prefPlayerAudioBalanceLevelKey, AudioBalanceLevel.Off.ordinal)
+    val prefPlayerTimeStretchEngineRequest =
+        PreferenceRequest(prefPlayerTimeStretchEngineKey, TimeStretchEngine.Sonic.ordinal)
     val prefSkipPgcIntroOutroRequest = PreferenceRequest(prefSkipPgcIntroOutroKey, false)
     val prefPlayerControllerButtonsOrderRequest = PreferenceRequest(prefPlayerControllerButtonsOrderKey, "")
+    val prefPlayerKeyBindingsRequest = PreferenceRequest(prefPlayerKeyBindingsKey, "")
     val prefUgcVideoInfoHistoryCountRequest = PreferenceRequest(prefUgcVideoInfoHistoryCountKey, 2)
     val prefVideoInfoHistoryIncludeFromPlayerRequest = PreferenceRequest(prefVideoInfoHistoryIncludeFromPlayerKey, true)
     val prefUgcVideoPlayerHistoryCountRequest = PreferenceRequest(prefUgcVideoPlayerHistoryCountKey, 1)
@@ -873,6 +886,5 @@ object PrefKeys {
         key = prefPlayerNextVideoStrategyOrderKey,
         defaultValue = "2,-3,4,-5,6"
     )
-    val prefPlayerLongPressActionRequest = PreferenceRequest(prefPlayerLongPressActionKey, 1)
     val prefPlayerLongPressSpeedRequest = PreferenceRequest(prefPlayerLongPressSpeedKey, 2f)
 }

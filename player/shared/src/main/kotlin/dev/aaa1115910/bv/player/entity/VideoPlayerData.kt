@@ -160,7 +160,7 @@ data class VideoPlayerConfigData(
     val audioBalanceLevel: AudioBalanceLevel = AudioBalanceLevel.Off,
     /** 本集 playurl 是否下发了响度元数据，没有时音量均衡无从生效、入口应隐藏 */
     val hasAudioLoudness: Boolean = false,
-    val longPressAction: Int = 0, // 0 = 打开菜单, 1 = 加速播放
+    val playerKeyBindings: String = "",
     val longPressSpeed: Float = 2f,
 )
 

@@ -76,9 +76,6 @@ internal class DanmakuPlayer(private val view: DanmakuView) {
         view.postInvalidateOnAnimation()
     }
 
-    @Volatile
-    private var lastFrameHadContent = true
-
     fun stop() {
         if (!started) return
         started = false
@@ -249,13 +246,7 @@ internal class DanmakuPlayer(private val view: DanmakuView) {
                         drawSemaphore.acquire()
                         if (released || !started) return
                         engine.act()
-                        val hasContent = engine.renderSnapshot().count > 0
-                        if (hasContent || lastFrameHadContent) {
-                            lastFrameHadContent = hasContent
-                            view.postInvalidateOnAnimation()
-                        } else {
-                            releaseSemaphoreIfNeeded()
-                        }
+                        view.postInvalidateOnAnimation()
                     } catch (_: InterruptedException) {}
                 }
                 MSG_OP_SET -> {

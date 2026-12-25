@@ -17,6 +17,7 @@ import dev.aaa1115910.bv.mobile.component.preferences.preferenceGroups
 import dev.aaa1115910.bv.mobile.theme.BVMobileTheme
 import dev.aaa1115910.bv.player.entity.Audio
 import dev.aaa1115910.bv.player.entity.Resolution
+import dev.aaa1115910.bv.player.entity.TimeStretchEngine
 import dev.aaa1115910.bv.player.entity.VideoCodec
 import dev.aaa1115910.bv.util.PrefKeys
 
@@ -51,6 +52,24 @@ fun PlayContent(
                     prefReq = PrefKeys.prefDefaultAudioRequest,
                     values = Audio.entries.associate { it.code to it.getDisplayName(context) }
                         .toSortedMap { a, b -> a.compareTo(b) }
+                )
+                radioPreference(
+                    title = "倍速播放音质",
+                    prefReq = PrefKeys.prefPlayerTimeStretchEngineRequest,
+                    values = TimeStretchEngine.entries.associate { it.ordinal to it.getDisplayName(context) },
+                    summaryProvider = { ordinal ->
+                        when (TimeStretchEngine.entries.getOrElse(ordinal) { TimeStretchEngine.Sonic }) {
+                            TimeStretchEngine.Sonic ->
+                                "当前：Sonic。优点：CPU 占用最低、最省电，适合大多数设备（默认）；" +
+                                        "缺点：音质一般。想要更好音质可选 Signalsmith 省电或 Signalsmith Stretch"
+                            TimeStretchEngine.Signalsmith ->
+                                "当前：Signalsmith Stretch。优点：音质最好、支持多声道（7.1.4/9.1.6）；" +
+                                        "缺点：CPU 占用约为 Sonic 的数倍，低配设备可能卡顿。想省资源可选 Sonic 或 Signalsmith 省电"
+                            TimeStretchEngine.SignalsmithCheaper ->
+                                "当前：Signalsmith 省电。使用 presetCheaper（分析窗更短并拆分计算），" +
+                                        "音质优于 Sonic、略逊于完整档，CPU 占用介于两者之间；Sonic 占用最低，完整档音质最好"
+                        }
+                    }
                 )
             },
             "播放" to {
