@@ -55,7 +55,6 @@ import dev.aaa1115910.biliapi.entity.pgc.PgcFeedData
 import dev.aaa1115910.biliapi.entity.pgc.PgcItem
 import dev.aaa1115910.biliapi.entity.pgc.PgcType
 import dev.aaa1115910.biliapi.http.SeasonIndexType
-import dev.aaa1115910.bv.BVApp
 import dev.aaa1115910.bv.tv.component.PgcCarousel
 import dev.aaa1115910.bv.tv.component.videocard.SeasonCard
 import dev.aaa1115910.bv.entity.carddata.SeasonCardData
@@ -64,7 +63,6 @@ import dev.aaa1115910.bv.tv.activities.video.SeasonInfoActivity
 import dev.aaa1115910.bv.tv.util.keepGridFocus
 import dev.aaa1115910.bv.tv.util.ProvideListBringIntoViewSpec
 import dev.aaa1115910.bv.ui.theme.BVTheme
-import dev.aaa1115910.bv.util.toast
 import dev.aaa1115910.bv.viewmodel.pgc.FeedListType
 import dev.aaa1115910.bv.viewmodel.pgc.PgcViewModel
 
@@ -365,7 +363,11 @@ fun PgcFeatureButtons(
     modifier: Modifier = Modifier,
     buttons: List<Triple<String, Any, () -> Unit>>
 ) {
-    val buttonWidth = 185.dp
+    val buttonWidth = when {
+        buttons.size <= 2 -> 240.dp
+        buttons.size == 3 -> 210.dp
+        else -> 185.dp
+    }
 
     LazyRow(
         modifier = modifier
@@ -472,8 +474,4 @@ fun PgcFeatureButton(
             }
         }
     }
-}
-
-val showPlaceholderToast: () -> Unit = {
-    "都说了介个是占位按钮了".toast(BVApp.context)
 }

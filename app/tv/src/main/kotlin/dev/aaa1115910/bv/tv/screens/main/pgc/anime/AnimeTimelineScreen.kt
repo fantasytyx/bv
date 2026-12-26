@@ -57,7 +57,8 @@ import org.koin.compose.getKoin
 @Composable
 fun AnimeTimelineScreen(
     modifier: Modifier = Modifier,
-    seasonRepository: SeasonRepository = getKoin().get()
+    seasonRepository: SeasonRepository = getKoin().get(),
+    filter: TimelineFilter = TimelineFilter.Anime
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -84,21 +85,25 @@ fun AnimeTimelineScreen(
             runCatching {
                 timelines.addAllWithMainContext {
                     seasonRepository.getTimeline(
-                        filter = TimelineFilter.Anime,
+                        filter = filter,
                         preferApiType = Prefs.apiType
                     )
                 }
-                runCatching {
-                    delay(200)
-                    logger.info { "scroll to item today" }
-                    // web 接口可以获取到最大 7 天前的数据，而 app 接口只能从 6 天前开始获取
-                    val targetIndex = when (Prefs.apiType) {
-                        ApiType.Web -> 7
-                        ApiType.App -> 6
-                    }
-                    withContext(Dispatchers.Main) {
-                        listState.animateScrollToItem(targetIndex, 0)
-                        defaultFocusRequester.requestFocus(scope)
+                if (timelines.isNotEmpty()) {
+                    runCatching {
+                        delay(200)
+                        logger.info { "scroll to item today" }
+                        // web 接口可以获取到最大 7 天前的数据，而 app 接口只能从 6 天前开始获取
+                        val targetIndex = timelines.indexOfFirst { it.isToday }
+                            .takeIf { it >= 0 }
+                            ?: (when (Prefs.apiType) {
+                                ApiType.Web -> 7
+                                ApiType.App -> 6
+                            }).coerceIn(0, timelines.lastIndex)
+                        withContext(Dispatchers.Main) {
+                            listState.animateScrollToItem(targetIndex, 0)
+                            defaultFocusRequester.requestFocus(scope)
+                        }
                     }
                 }
             }.onFailure {
@@ -117,7 +122,13 @@ fun AnimeTimelineScreen(
                 modifier = Modifier.padding(start = 48.dp, top = 24.dp, bottom = 8.dp, end = 48.dp)
             ) {
                 TvText(
-                    text = stringResource(id = R.string.title_activity_anime_timeline),
+                    text = stringResource(
+                        id = if (filter == TimelineFilter.GuoChuang) {
+                            R.string.title_activity_guochuang_timeline
+                        } else {
+                            R.string.title_activity_anime_timeline
+                        }
+                    ),
                     fontSize = titleFontSize.sp,
                 )
             }

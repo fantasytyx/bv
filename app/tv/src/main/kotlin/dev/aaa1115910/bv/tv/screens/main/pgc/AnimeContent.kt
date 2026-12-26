@@ -1,6 +1,5 @@
 package dev.aaa1115910.bv.tv.screens.main.pgc
 
-import android.content.Intent
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.Icons
@@ -15,6 +14,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.aaa1115910.biliapi.entity.pgc.PgcType
+import dev.aaa1115910.biliapi.entity.season.FollowingSeasonType
+import dev.aaa1115910.biliapi.entity.season.TimelineFilter
 import dev.aaa1115910.bv.R
 import dev.aaa1115910.bv.tv.activities.pgc.PgcIndexActivity
 import dev.aaa1115910.bv.tv.activities.pgc.anime.AnimeTimelineActivity
@@ -33,10 +34,13 @@ fun AnimeContent(
     val context = LocalContext.current
 
     val onOpenTimeline: () -> Unit = {
-        context.startActivity(Intent(context, AnimeTimelineActivity::class.java))
+        AnimeTimelineActivity.actionStart(context = context, filter = TimelineFilter.Anime)
     }
     val onOpenFollowing: () -> Unit = {
-        context.startActivity(Intent(context, FollowingSeasonActivity::class.java))
+        FollowingSeasonActivity.actionStart(
+            context = context,
+            followingSeasonType = FollowingSeasonType.Bangumi
+        )
     }
     val onOpenIndex: () -> Unit = {
         PgcIndexActivity.actionStart(context = context, pgcType = PgcType.Anime)

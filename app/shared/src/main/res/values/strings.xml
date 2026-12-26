@@ -104,7 +104,6 @@
 
     <string name="no_data">暂无数据</string>
 
-    <string name="pgc_home_button_unknown">占位</string>
     <string name="pgc_index_filter_area">地区</string>
     <string name="pgc_index_filter_copyright">版权</string>
     <string name="pgc_index_filter_is_finish">状态</string>
@@ -310,6 +309,7 @@
     <string name="settings_ui_nav_switch_mode_text">设置左侧菜单和顶部标签的切换方式</string>
 
     <string name="title_activity_anime_timeline">番剧放送时间表</string>
+    <string name="title_activity_guochuang_timeline">国创放送时间表</string>
     <string name="title_activity_favorite">个人收藏</string>
     <string name="title_activity_follow">已关注</string>
     <string name="title_activity_following_season">正在追</string>
