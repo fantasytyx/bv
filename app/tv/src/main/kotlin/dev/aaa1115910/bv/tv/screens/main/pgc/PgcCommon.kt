@@ -363,33 +363,24 @@ fun PgcFeatureButtons(
     modifier: Modifier = Modifier,
     buttons: List<Triple<String, Any, () -> Unit>>
 ) {
-    val buttonWidth = when {
-        buttons.size <= 2 -> 240.dp
-        buttons.size == 3 -> 210.dp
-        else -> 185.dp
-    }
-
-    LazyRow(
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(80.dp),
-        horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
-        contentPadding = PaddingValues(horizontal = 32.dp)
+            .padding(horizontal = 32.dp)
+            .height(60.dp),
+        horizontalArrangement = Arrangement.spacedBy(24.dp)
     ) {
-        itemsIndexed(
-            items = buttons,
-            key = { index, (title, _, _) -> "$index-feature-$title" }
-        ) { _, (title, icon, onClick) ->
+        buttons.forEach { (title, icon, onClick) ->
             when (icon) {
                 is ImageVector -> PgcFeatureButton(
-                    modifier = Modifier.width(buttonWidth),
+                    modifier = Modifier.weight(1f),
                     title = title,
                     icon = icon,
                     onClick = { onClick.invoke() }
                 )
 
                 is Painter -> PgcFeatureButton(
-                    modifier = Modifier.width(buttonWidth),
+                    modifier = Modifier.weight(1f),
                     title = title,
                     icon = icon,
                     onClick = { onClick.invoke() }

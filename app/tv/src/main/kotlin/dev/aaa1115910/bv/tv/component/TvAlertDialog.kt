@@ -17,6 +17,9 @@ import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.ProvideTextStyle
 import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.bv.ui.theme.BVTheme
+import dev.aaa1115910.bv.util.ProvideDialogDrawInvalidation
+import dev.aaa1115910.bv.util.observeDialogDrawInvalidation
+import dev.aaa1115910.bv.util.rememberDialogDrawInvalidation
 
 @Composable
 fun TvAlertDialog(
@@ -35,34 +38,37 @@ fun TvAlertDialog(
     tonalElevation: Dp = AlertDialogDefaults.TonalElevation,
     properties: DialogProperties = DialogProperties()
 ) {
-    AlertDialog(
-        onDismissRequest = onDismissRequest,
-        confirmButton = confirmButton,
-        modifier = modifier,
-        dismissButton = dismissButton,
-        icon = icon,
-        title = (@Composable {
-            ProvideTextStyle(
-                value = MaterialTheme.typography.headlineSmall
-            ) {
-                title?.invoke()
-            }
-        }).takeIf { title != null },
-        text = (@Composable {
-            ProvideTextStyle(
-                value = MaterialTheme.typography.bodyMedium
-            ) {
-                text?.invoke()
-            }
-        }).takeIf { title != null },
-        shape = shape,
-        containerColor = containerColor,
-        iconContentColor = iconContentColor,
-        titleContentColor = titleContentColor,
-        textContentColor = textContentColor,
-        tonalElevation = tonalElevation,
-        properties = properties
-    )
+    val invalidation = rememberDialogDrawInvalidation()
+    ProvideDialogDrawInvalidation(invalidation) {
+        AlertDialog(
+            onDismissRequest = onDismissRequest,
+            confirmButton = confirmButton,
+            modifier = modifier.observeDialogDrawInvalidation(invalidation),
+            dismissButton = dismissButton,
+            icon = icon,
+            title = (@Composable {
+                ProvideTextStyle(
+                    value = MaterialTheme.typography.headlineSmall
+                ) {
+                    title?.invoke()
+                }
+            }).takeIf { title != null },
+            text = (@Composable {
+                ProvideTextStyle(
+                    value = MaterialTheme.typography.bodyMedium
+                ) {
+                    text?.invoke()
+                }
+            }).takeIf { title != null },
+            shape = shape,
+            containerColor = containerColor,
+            iconContentColor = iconContentColor,
+            titleContentColor = titleContentColor,
+            textContentColor = textContentColor,
+            tonalElevation = tonalElevation,
+            properties = properties
+        )
+    }
 }
 
 @Preview

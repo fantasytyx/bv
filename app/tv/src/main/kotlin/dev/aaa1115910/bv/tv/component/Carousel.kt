@@ -7,6 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -86,8 +87,12 @@ fun CarouselContent(
         itemCount = data.size,
         modifier = modifier
             .height(240.dp)
-            .clip(MaterialTheme.shapes.medium)
-            .focusedBorder(MaterialTheme.shapes.medium),
+            .focusedBorder(
+                border = BorderStroke(width = 2.dp, color = MaterialTheme.colorScheme.border),
+                shape = MaterialTheme.shapes.medium,
+                inset = 2.dp
+            )
+            .clip(MaterialTheme.shapes.medium),
         onClick = { itemIndex ->
             onClick(data[itemIndex])
         }

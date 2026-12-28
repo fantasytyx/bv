@@ -53,7 +53,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
@@ -92,6 +91,7 @@ import dev.aaa1115910.bv.player.component.TvText
 import coil.compose.AsyncImage
 import dev.aaa1115910.biliapi.entity.video.season.Episode
 import dev.aaa1115910.biliapi.entity.video.season.PgcSeason
+import dev.aaa1115910.biliapi.entity.video.season.SeasonDetail
 import dev.aaa1115910.bv.R
 import dev.aaa1115910.bv.entity.proxy.ProxyArea
 import dev.aaa1115910.bv.player.entity.VideoListPgcEpisode
@@ -131,12 +131,12 @@ private fun generateEpisodeTitle(
     episode: Episode?,
     sectionTitle: String
 ): String {
-    if(episode == null) return ""
+    if (episode == null) return ""
 
     return if (episode.longTitle.isNotEmpty()) {
-        runCatching {
-            "第 ${episode.title.toInt()} 集 "
-        }.getOrDefault("") + episode.longTitle
+        val prefix = runCatching { "第 ${episode.title.toInt()} 集" }.getOrNull()
+            ?: episode.title
+        if (prefix.isBlank()) episode.longTitle else "$prefix ${episode.longTitle}"
     } else if (sectionTitle == "正片") {
         //如果 title 是数字的话，就会返回 "第 x 集"
         //如果 title 不是数字的话（例如 SP），就会原样使用 title
@@ -146,6 +146,32 @@ private fun generateEpisodeTitle(
     } else {
         episode.title
     }
+}
+
+/** 剧集卡片左上角的小标题：正片显示“第 x 集”，分组视频显示自身标题，没有独立标题时退回 P 序号 */
+private fun Episode.episodePartTitle(rowTitle: String, index: Int): String {
+    return if (rowTitle == "正片") {
+        runCatching {
+            "第 ${title.toInt()} 集"
+        }.getOrDefault(title)
+    } else if (longTitle.isNotEmpty()) {
+        title.ifBlank { "P${index + 1}" }
+    } else {
+        "P${index + 1}"
+    }
+}
+
+private fun Episode.displayTitle(): String {
+    return if (longTitle.isNotEmpty()) longTitle else title
+}
+
+/** 按剧集 id 在正片或各花絮分组中查找，返回剧集及其所在列表 */
+private fun SeasonDetail.findEpisode(episodeId: Int): Pair<Episode, List<Episode>>? {
+    episodes.firstOrNull { it.id == episodeId }?.let { return it to episodes }
+    sections.forEach { section ->
+        section.episodes.firstOrNull { it.id == episodeId }?.let { return it to section.episodes }
+    }
+    return null
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -170,6 +196,7 @@ fun SeasonInfoScreen(
     val onClickVideo: (avid: Long, cid: Long, epid: Int, episodeTitle: String, startTime: Int) -> Unit =
         { avid, cid, epid, episodeTitle, startTime ->
             logger.debug { "onClickVideo: [avid=$avid, cid=$cid, epid=$epid, episodeTitle=$episodeTitle, startTime=$startTime]" }
+            seasonViewModel.epId = epid
             if (cid != 0L) {
                 videoInfoRepository.description = seasonViewModel.seasonData?.description ?: ""
                 videoInfoRepository.tags = emptyList()
@@ -212,20 +239,6 @@ fun SeasonInfoScreen(
         showCommentPanel = true
     }
 
-    val getCommentAid = {
-        val lastEpId = seasonViewModel.lastPlayProgress?.lastEpId
-        if (lastEpId != null) {
-            // 查找最后播放的剧集
-            seasonViewModel.seasonData?.episodes?.find { it.id == lastEpId }?.aid
-                ?: seasonViewModel.seasonData?.sections?.mapNotNull { section ->
-                    section.episodes.find { it.id == lastEpId }?.aid
-                }?.firstOrNull()
-        } else {
-            // 没有播放记录，使用第一集
-            seasonViewModel.seasonData?.episodes?.firstOrNull()?.aid
-        } ?: 0L
-    }
-
     LaunchedEffect(Unit) {
         videoInfoRepository.relatedVideos.clear()
         
@@ -254,9 +267,13 @@ fun SeasonInfoScreen(
         seasonViewModel.seasonData?.let {
             logger.fInfo { "season data change: ${seasonViewModel.seasonData}" }
             seasonViewModel.lastPlayProgress = it.userStatus.progress
-            //请求默认焦点到播放按钮上
-            delay(300)
-            playButtonFocusRequester.requestFocus(scope)
+            // 有目标剧集时焦点交给剧集卡片，否则默认聚焦播放按钮
+            val hasTargetEpisode = seasonViewModel.epId?.let { id -> it.findEpisode(id) } != null ||
+                it.userStatus.progress?.lastEpId?.let { id -> it.findEpisode(id) } != null
+            if (!hasTargetEpisode) {
+                delay(300)
+                playButtonFocusRequester.requestFocus(scope)
+            }
         }
     }
 
@@ -281,7 +298,21 @@ fun SeasonInfoScreen(
         }
     }
 
-    if (seasonViewModel.seasonData == null) {
+    val seasonDataOrNull = seasonViewModel.seasonData
+    val lastPlayProgress = seasonViewModel.lastPlayProgress
+    // 优先定位从动态/历史/收藏等入口传入的剧集，其次才是账号最近观看的剧集
+    val targetEpisode = seasonDataOrNull?.let { data ->
+        seasonViewModel.epId?.let { data.findEpisode(it) }
+            ?: lastPlayProgress?.lastEpId?.let { data.findEpisode(it) }
+    }
+    val targetPlayedTime =
+        if (targetEpisode?.first?.id == lastPlayProgress?.lastEpId) lastPlayProgress?.lastTime ?: 0 else 0
+    val commentAid = targetEpisode?.first?.aid
+        ?: seasonDataOrNull?.episodes?.firstOrNull()?.aid
+        ?: seasonDataOrNull?.sections?.firstOrNull()?.episodes?.firstOrNull()?.aid
+        ?: 0L
+
+    if (seasonDataOrNull == null) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -298,7 +329,18 @@ fun SeasonInfoScreen(
             }
         }
     } else {
-        val seasonData = seasonViewModel.seasonData!!
+        val seasonData = seasonDataOrNull!!
+        val listState = rememberLazyListState()
+        val targetSectionIndex = targetEpisode?.first?.id?.let { id ->
+            seasonData.sections.indexOfFirst { section -> section.episodes.any { it.id == id } }
+        } ?: -1
+        // 目标剧集在后面的分组时，同时把纵向列表滚到该分组行
+        LaunchedEffect(seasonData, targetEpisode) {
+            if (targetSectionIndex > 0) {
+                val rowIndex = 1 + (if (seasonData.episodes.isNotEmpty()) 1 else 0) + targetSectionIndex
+                listState.scrollToItem(rowIndex)
+            }
+        }
         Scaffold(
             modifier = modifier
         ) { innerPadding ->
@@ -306,6 +348,7 @@ fun SeasonInfoScreen(
                 modifier = Modifier
                     .padding(innerPadding)
                     .fillMaxSize(),
+                state = listState,
                 contentPadding = PaddingValues(vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -316,87 +359,46 @@ fun SeasonInfoScreen(
                         cover = seasonData.cover,
                         newEpDesc = seasonData.newEpDesc,
                         description = seasonData.description,
-                        lastPlayedIndex = seasonViewModel.lastPlayProgress?.lastEpId ?: -1,
-                        lastPlayedTitle = generateEpisodeTitle(seasonData.episodes.find { it.id == seasonViewModel.lastPlayProgress?.lastEpId }, seasonData.title),
+                        lastPlayedIndex = targetEpisode?.first?.id ?: -1,
+                        lastPlayedTitle = generateEpisodeTitle(targetEpisode?.first, seasonData.title),
                         following = seasonViewModel.isFollowing,
                         isPublished = seasonData.publish.isPublished,
                         publishDate = seasonData.publish.publishDate,
                         seasonCount = seasonData.seasons.size,
                         onPlay = {
                             logger.fInfo { "Click play button" }
-                            var playAid = -1L
-                            var playCid = -1L
-                            val playEpid: Int
-                            var episodeList: List<Episode> = emptyList()
-                            if (seasonViewModel.lastPlayProgress == null) {
-                                logger.fInfo { "Didn't find any play record" }
-                                //未登录或无播放记录，此时lastPlayProgress==null，默认播放第一集正片
-                                playAid = seasonViewModel.seasonData?.episodes?.first()?.aid ?: -1
-                                playCid = seasonViewModel.seasonData?.episodes?.first()?.cid ?: -1
-                                playEpid = seasonViewModel.seasonData?.episodes?.first()?.id ?: -1
-                                if (playCid == -1L) {
-                                    R.string.season_no_feature_film.toast(context)
-                                } else {
-                                    episodeList =
-                                        seasonViewModel.seasonData?.episodes ?: emptyList()
-                                }
+                            val located = targetEpisode
+                                ?: seasonData.episodes.firstOrNull()?.let { it to seasonData.episodes }
+                                ?: seasonData.sections.firstOrNull()?.episodes?.firstOrNull()
+                                    ?.let { it to seasonData.sections.first().episodes }
+                            if (located == null) {
+                                R.string.season_no_feature_film.toast(context)
                             } else {
-                                //已登录且有播放记录
-                                logger.fInfo { "Find play record: ${seasonViewModel.lastPlayProgress}" }
-
-                                //懒得去改播放器那边来支持epid，就直接在这边查找cid了
-                                playEpid = seasonViewModel.lastPlayProgress!!.lastEpId
-                                seasonViewModel.seasonData?.episodes?.forEach {
-                                    if (it.id == playEpid) {
-                                        playAid = it.aid
-                                        playCid = it.cid
-                                        episodeList =
-                                            seasonViewModel.seasonData?.episodes ?: emptyList()
-                                    }
-                                }
-                                if (playCid == -1L) {
-                                    seasonViewModel.seasonData?.sections?.forEach { section ->
-                                        section.episodes.forEach {
-                                            if (it.id == playEpid) {
-                                                playAid = it.aid
-                                                playCid = it.cid
-                                                episodeList = section.episodes
-                                            }
-                                        }
-                                    }
-                                }
-                                if (playCid == -1L) {
-                                    logger.fInfo { "Can't find cid" }
-                                    "无法判断最后播放的剧集".toast(context)
-                                }
-                            }
-
-                            logger.fInfo { "Play aid: $playAid, cid: $playCid" }
-                            val lastEpId = seasonViewModel.lastPlayProgress?.lastEpId
-                            val ep = seasonViewModel.seasonData?.episodes?.find { it.id == lastEpId } ?: seasonViewModel.seasonData?.episodes?.find { it.cid == playCid }
-                            if (playCid != -1L) {
+                                val (episode, episodeList) = located
+                                val startTime =
+                                    if (episode.id == lastPlayProgress?.lastEpId) lastPlayProgress.lastTime else 0
                                 onClickVideo(
-                                    playAid,
-                                    playCid,
-                                    playEpid,
-                                    generateEpisodeTitle(ep, seasonViewModel.seasonData!!.title),
-                                    seasonViewModel.lastPlayProgress?.lastTime ?: 0
+                                    episode.aid,
+                                    episode.cid,
+                                    episode.id,
+                                    generateEpisodeTitle(episode, seasonData.title),
+                                    startTime
                                 )
 
-                                val partVideoList = episodeList.mapIndexed { index, episode ->
+                                val partVideoList = episodeList.mapIndexed { index, item ->
                                     VideoListPgcEpisode(
-                                        aid = episode.aid,
-                                        cid = episode.cid,
-                                        epid = episode.id,
-                                        seasonId = seasonViewModel.seasonData?.seasonId,
-                                        title = seasonViewModel.seasonData!!.title,
+                                        aid = item.aid,
+                                        cid = item.cid,
+                                        epid = item.id,
+                                        seasonId = seasonData.seasonId,
+                                        title = seasonData.title,
                                         partTitle = runCatching {
-                                            "第 ${episode.title.toInt()} 集"
-                                        }.getOrDefault(episode.title) + " " + episode.longTitle,
+                                            "第 ${item.title.toInt()} 集"
+                                        }.getOrDefault(item.title) + " " + item.longTitle,
                                         index = index,
-                                        cover = episode.cover,
-                                        duration = episode.duration / 1000,
-                                        pubDate = episode.pubDate
+                                        cover = item.cover,
+                                        duration = item.duration,
+                                        pubDate = item.pubDate
                                     )
                                 }
                                 videoInfoRepository.videoList.clear()
@@ -414,8 +416,8 @@ fun SeasonInfoScreen(
                         SeasonEpisodeRow(
                             title = stringResource(R.string.season_feature_film),
                             episodes = seasonViewModel.seasonData?.episodes ?: emptyList(),
-                            lastPlayedId = seasonViewModel.lastPlayProgress?.lastEpId ?: 0,
-                            lastPlayedTime = seasonViewModel.lastPlayProgress?.lastTime ?: 0,
+                            lastPlayedId = targetEpisode?.first?.id ?: 0,
+                            lastPlayedTime = targetPlayedTime,
                             onClick = { avid, cid, epid, episodeTitle, startTime ->
                                 onClickVideo(avid, cid, epid, episodeTitle, startTime)
 
@@ -447,8 +449,8 @@ fun SeasonInfoScreen(
                         SeasonEpisodeRow(
                             title = section.title,
                             episodes = section.episodes,
-                            lastPlayedId = seasonViewModel.lastPlayProgress?.lastEpId ?: 0,
-                            lastPlayedTime = seasonViewModel.lastPlayProgress?.lastTime ?: 0,
+                            lastPlayedId = targetEpisode?.first?.id ?: 0,
+                            lastPlayedTime = targetPlayedTime,
                             onClick = { avid, cid, epid, episodeTitle, startTime ->
                                 onClickVideo(avid, cid, epid, episodeTitle, startTime)
 
@@ -502,14 +504,14 @@ fun SeasonInfoScreen(
 
     CommentPanel(
         show = showCommentPanel,
-        oid = getCommentAid(),
+        oid = commentAid,
         onHide = {
             showCommentPanel = false
             commentButtonFocusRequester.requestFocus(scope)
         },
         episodes = seasonViewModel.seasonData?.episodes ?: emptyList(),
         sections = seasonViewModel.seasonData?.sections ?: emptyList(),
-        initialEpisodeId = seasonViewModel.lastPlayProgress?.lastEpId ?: -1,
+        initialEpisodeId = targetEpisode?.first?.id ?: -1,
         onEpisodeChange = { episode ->
             logger.debug { "User viewed comments for episode: ${episode.id} (${episode.title})" }
         }
@@ -703,70 +705,72 @@ fun SeasonEpisodeButton(
         border = ClickableSurfaceDefaults.border(
             border = if (isLastPlayed) {
                 Border(
-                    border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
-                    shape = MaterialTheme.shapes.medium
+                    border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
+                    shape = MaterialTheme.shapes.medium,
+                    inset = 2.dp
                 )
             } else Border.None,
             focusedBorder = Border(
                 border = BorderStroke(2.dp, MaterialTheme.colorScheme.border),
-                shape = MaterialTheme.shapes.medium
+                shape = MaterialTheme.shapes.medium,
+                inset = 2.dp
             ),
             pressedBorder = Border(
                 border = BorderStroke(2.dp, MaterialTheme.colorScheme.border),
-                shape = MaterialTheme.shapes.medium
+                shape = MaterialTheme.shapes.medium,
+                inset = 2.dp
             )
         ),
         onClick = onClick
     ) {
-        Row {
-            val coverBackground by remember { mutableStateOf(if (played != 0) Color.Black.copy(alpha = 0.2f) else Color.Transparent) }
+        Row(
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val coverBackground by remember {
+                mutableStateOf(if (played != 0) Color.Black.copy(alpha = 0.2f) else Color.Transparent)
+            }
             Box(
                 modifier = Modifier.background(coverBackground)
             ) {
                 AsyncImage(
                     modifier = Modifier
                         .height(80.dp)
-                        .aspectRatio(1.6f)
-                        .clip(MaterialTheme.shapes.medium)
+                        .width(105.dp)
                         .background(if (isPreview) Color.White else Color.Transparent),
                     model = cover.resizedImageUrl(ImageSize.Cover),
                     contentDescription = null,
-                    contentScale = ContentScale.FillBounds
+                    contentScale = ContentScale.Crop
                 )
             }
 
             Box(
                 modifier = Modifier
-                    .size(140.dp, 80.dp)
+                    .size(165.dp, 80.dp)
             ) {
                 Box(
                     modifier = Modifier
                         .background(Color.Black.copy(alpha = 0.2f))
                         .fillMaxHeight()
-                        .fillMaxWidth(if (duration == 0) 0f else if (played < 0) 1f else ((played * 1000f) / duration))
+                        .fillMaxWidth(if (duration == 0) 0f else if (played < 0) 1f else (played.toFloat() / duration))
                 ) {}
                 Column(
                     modifier = Modifier
                         .fillMaxHeight()
                         .padding(horizontal = 8.dp),
-                    verticalArrangement = Arrangement.SpaceAround
+                    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
                 ) {
-                    Box(
-                        modifier = Modifier.weight(1f),
-                        contentAlignment = Alignment.CenterStart
-                    ) {
-                        TvText(text = partTitle)
-                    }
-                    Box(
-                        modifier = Modifier.weight(2f),
-                        contentAlignment = Alignment.TopStart
-                    ) {
-                        TvText(
-                            text = title,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    TvText(
+                        text = partTitle,
+                        fontSize = 15.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    TvText(
+                        text = title,
+                        fontSize = 15.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
@@ -875,21 +879,16 @@ fun SeasonEpisodesDialog(
                             items = selectedEpisodes,
                             key = { index, episode -> "$index-episode-${episode.aid}-${episode.cid}" }
                         ) { index, episode ->
-                            val episodeTitle by remember { mutableStateOf(generateEpisodeTitle(episode, title)) }
+                            val episodeTitle by remember { mutableStateOf(episode.displayTitle()) }
                             val buttonModifier =
                                 if (index == 0) Modifier.focusRequester(videoListFocusRequester) else Modifier
                             SeasonEpisodeButton(
                                 modifier = buttonModifier
                                     .focusedScale(0.95f),
-                                partTitle = if (title == "正片") {
-                                    //如果 title 是数字的话，就会返回 "第 x 集"
-                                    //如果 title 不是数字的话（例如 SP），就会原样使用 title
-                                    runCatching {
-                                        "第 ${episode.title.toInt()} 集"
-                                    }.getOrDefault(episode.title)
-                                } else {
-                                    "P${index + 1 + selectedTabIndex * 20}"
-                                },
+                                partTitle = episode.episodePartTitle(
+                                    rowTitle = title,
+                                    index = index + selectedTabIndex * 20
+                                ),
                                 title = episodeTitle,
                                 cover = episode.cover,
                                 played = if (episode.id == lastPlayedId) lastPlayedTime else 0,
@@ -970,6 +969,7 @@ fun SeasonEpisodeRow(
 ) {
     val focusRequester = remember { FocusRequester() }
     val rowState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
     var hasFocus by remember { mutableStateOf(false) }
     val titleColor = if (hasFocus) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
     val titleFontSize by animateFloatAsState(
@@ -979,12 +979,17 @@ fun SeasonEpisodeRow(
 
     var showEpisodesDialog by remember { mutableStateOf(false) }
 
-    // 当存在历史记录时，滚动到对应集
+    val targetIndex = episodes.indexOfFirst { it.id == lastPlayedId }
+    val focusIndex = if (targetIndex >= 0) targetIndex else 0
+
+    // 当存在目标剧集时，滚动到对应集并聚焦
     LaunchedEffect(lastPlayedId, episodes) {
         if (lastPlayedId != 0 && episodes.isNotEmpty()) {
-            val lastPlayedIndex = episodes.indexOfFirst { it.id == lastPlayedId }
-            if (lastPlayedIndex != -1) {
-                rowState.scrollToItem(lastPlayedIndex)
+            val index = episodes.indexOfFirst { it.id == lastPlayedId }
+            if (index != -1) {
+                rowState.scrollToItem(index)
+                delay(100)
+                focusRequester.requestFocus(scope)
             }
         }
     }
@@ -1021,19 +1026,11 @@ fun SeasonEpisodeRow(
                 items = episodes,
                 key = { index, episode -> "$index-episode-${episode.id}" }
             ) { index, episode ->
-                val episodeTitle by remember { mutableStateOf(if (episode.longTitle != "") episode.longTitle else episode.title) }
+                val episodeTitle by remember { mutableStateOf(episode.displayTitle()) }
                 SeasonEpisodeButton(
                     modifier = Modifier
-                        .ifElse(index == 0, Modifier.focusRequester(focusRequester)),
-                    partTitle = if (title == "正片") {
-                        //如果 title 是数字的话，就会返回 "第 x 集"
-                        //如果 title 不是数字的话（例如 SP），就会原样使用 title
-                        runCatching {
-                            "第 ${episode.title.toInt()} 集"
-                        }.getOrDefault(episode.title)
-                    } else {
-                        "P${index + 1}"
-                    },
+                        .ifElse(index == focusIndex, Modifier.focusRequester(focusRequester)),
+                    partTitle = episode.episodePartTitle(rowTitle = title, index = index),
                     title = episodeTitle,
                     cover = episode.cover,
                     played = if (episode.id == lastPlayedId) lastPlayedTime else 0,

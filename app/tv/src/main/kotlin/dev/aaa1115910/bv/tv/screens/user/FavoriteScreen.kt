@@ -144,7 +144,7 @@ fun FavoriteScreen(
         showVideoActionMenu = true
     }
 
-    val openDetail: (VideoCardData) -> Unit = { video ->
+    fun openDetail(video: VideoCardData, forceShowDetail: Boolean = false) {
         videoInfoRepository.setPreloadedVideoList(favoriteViewModel.favorites)
         val proxyArea = ProxyArea.checkProxyArea(video.title)
         if (video.jumpToSeason) {
@@ -158,6 +158,7 @@ fun FavoriteScreen(
             VideoInfoActivity.actionStart(
                 context = context,
                 aid = video.avid,
+                forceShowDetail = forceShowDetail,
                 proxyArea = proxyArea
             )
         }
@@ -496,7 +497,7 @@ fun FavoriteScreen(
                 focusTopTabIfListEmpty()
             }
         },
-        onDetailClick = { menuVideo?.let(openDetail) },
+        onDetailClick = { menuVideo?.let { openDetail(it, forceShowDetail = true) } },
         resourceType = menuResourceType,
         onFavoriteFoldersUpdated = { folderIds ->
             val currentFolderId = favoriteViewModel.currentFavoriteFolderMetadata?.id

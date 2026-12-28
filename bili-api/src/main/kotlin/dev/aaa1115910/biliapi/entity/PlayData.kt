@@ -21,6 +21,10 @@ data class PlayData(
     val needPay: Boolean = false,
     val clipInfoList: List<ClipInfo> = emptyList(),
     val volume: VolumeInfo? = null,
+    /** PGC 剧集所属 season id（上报播放历史心跳的 sid） */
+    val seasonId: Int? = null,
+    /** PGC 剧集类型（上报播放历史心跳的 sub_type：1 番剧 2 电影 3 纪录片 4 国创 5 电视剧 7 综艺） */
+    val subType: Int? = null,
 ) {
     companion object {
         fun fromPlayViewUniteReply(playViewUniteReply: PlayViewUniteReply): PlayData {
@@ -162,18 +166,25 @@ data class PlayData(
             }
 
             // gRPC PGC 的 proto VideoInfo 没有 volume 字段，无法提供响度元数据
+            val seasonInfo = pgcPlayViewReply.business.episodeInfo.seasonInfo
             return PlayData(
                 dashVideos = dashVideos,
                 dashAudios = dashAudios,
                 dolby = dolby,
                 flac = null,
                 codec = codecs,
-                needPay = needPay
+                needPay = needPay,
+                seasonId = seasonInfo.seasonId.takeIf { it > 0 },
+                subType = seasonInfo.seasonType.takeIf { it > 0 }
             )
         }
 
         fun fromPlayUrlV2Data(playUrlV2Data: dev.aaa1115910.biliapi.http.entity.video.PlayUrlV2Data): PlayData {
-            return fromPlayUrlData(playUrlV2Data.videoInfo)
+            val seasonInfo = playUrlV2Data.playViewBusinessInfo.seasonInfo
+            return fromPlayUrlData(playUrlV2Data.videoInfo).copy(
+                seasonId = seasonInfo.seasonId.takeIf { it > 0 },
+                subType = seasonInfo.seasonType.takeIf { it > 0 }
+            )
         }
 
         fun fromOgvPlayViewData(ogvPlayViewData: OgvPlayViewData): PlayData {
@@ -193,7 +204,11 @@ data class PlayData(
                     toastText = it.toastText
                 )
             }
-            return fromPlayUrlData(ogvPlayViewData.videoInfo).copy(clipInfoList = clips)
+            return fromPlayUrlData(ogvPlayViewData.videoInfo).copy(
+                clipInfoList = clips,
+                seasonId = ogvPlayViewData.supplement.ogvSeasonInfo?.seasonId?.takeIf { it > 0 },
+                subType = ogvPlayViewData.supplement.ogvSeasonInfo?.seasonType?.takeIf { it > 0 }
+            )
         }
 
         fun fromPlayUrlData(playUrlData: dev.aaa1115910.biliapi.http.entity.video.PlayUrlData): PlayData {
@@ -446,7 +461,9 @@ data class PlayData(
             },
             needPay = needPay || other.needPay,
             clipInfoList = clipInfoList + other.clipInfoList,
-            volume = volume ?: other.volume
+            volume = volume ?: other.volume,
+            seasonId = seasonId ?: other.seasonId,
+            subType = subType ?: other.subType
         )
     }
 }

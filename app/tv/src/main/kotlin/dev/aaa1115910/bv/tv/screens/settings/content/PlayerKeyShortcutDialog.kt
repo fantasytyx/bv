@@ -58,6 +58,7 @@ import dev.aaa1115910.bv.player.entity.isBackPlayerKey
 import dev.aaa1115910.bv.player.entity.isConfirmPlayerKey
 import dev.aaa1115910.bv.player.entity.isForbiddenPlayerKeyBinding
 import dev.aaa1115910.bv.util.Prefs
+import dev.aaa1115910.bv.util.invalidateDrawOnRecompose
 import dev.aaa1115910.bv.util.requestFocus
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -238,7 +239,7 @@ fun PlayerKeyShortcutDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Box(
-            modifier = modifier.fillMaxSize(),
+            modifier = modifier.fillMaxSize().invalidateDrawOnRecompose(),
             contentAlignment = Alignment.Center
         ) {
             Box(

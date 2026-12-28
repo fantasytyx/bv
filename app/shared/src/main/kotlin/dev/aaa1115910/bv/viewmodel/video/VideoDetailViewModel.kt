@@ -322,8 +322,13 @@ class VideoDetailViewModel(
                         title = videoDetail!!.title,
                         partTitle = videoPage.title,
                         index = index,
-                        cover = videoDetail!!.cover,
+                        cover = if (videoDetail!!.pages.size <= 1) {
+                            videoDetail!!.cover
+                        } else {
+                            videoPage.cover.ifBlank { videoDetail!!.cover }
+                        },
                         duration = videoPage.duration,
+                        pubDate = videoDetail!!.publishDate.time / 1000L,
                     )
                 }
             videoInfoRepository.videoList.clear()
@@ -340,6 +345,7 @@ class VideoDetailViewModel(
                         VideoListUgcEpisode(
                             aid = episode.aid,
                             cid = videoPage.cid,
+                            epid = episode.epid,
                             title = episode.title,
                             partTitle = "",
                             index = epIndex,
@@ -364,7 +370,7 @@ class VideoDetailViewModel(
                             title = episode.title,
                             partTitle = videoPage.title,
                             index = pageIndex,
-                            cover = episode.cover,
+                            cover = videoPage.cover.ifBlank { episode.cover },
                             duration = videoPage.duration,
                             pubDate = episode.pubDate,
                         )

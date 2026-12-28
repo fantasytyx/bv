@@ -46,4 +46,11 @@ class ImageDecodeSizeTest {
         assertEquals(1920, size.width)
         assertEquals(1080, size.height)
     }
+
+    @Test
+    fun `decoded longest side is capped at 4096`() {
+        val size = limitDecodeLongestSide(IntSize(420, 4320))
+
+        assertEquals(IntSize(398, 4096), size)
+    }
 }

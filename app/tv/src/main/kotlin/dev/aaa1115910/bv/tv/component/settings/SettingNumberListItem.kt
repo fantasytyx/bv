@@ -48,6 +48,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import dev.aaa1115910.bv.util.invalidateDrawOnRecompose
 import dev.aaa1115910.bv.util.requestFocus
 import kotlin.math.max
 import kotlin.math.min
@@ -140,6 +141,7 @@ private fun NumberDialog(
                         .focusRequester(focusRequester)
                         .focusable()
                         .fillMaxWidth()
+                        .invalidateDrawOnRecompose()
                         .onPreviewKeyEvent {
                             if (it.key == Key.DirectionUp || it.key == Key.DirectionDown) {
                                 if (it.type == KeyEventType.KeyDown) {

@@ -68,6 +68,7 @@ import dev.aaa1115910.bv.tv.component.settings.SettingNumberListItem
 import dev.aaa1115910.bv.tv.screens.settings.SettingsMenuNavItem
 import dev.aaa1115910.bv.util.Prefs
 import dev.aaa1115910.bv.util.collectAsStateLazily
+import dev.aaa1115910.bv.util.invalidateDrawOnRecompose
 
 @Composable
 fun PlayerSetting(
@@ -559,7 +560,7 @@ private fun OnlineViewerCountDialog(
             onDismissRequest = { onHideDialog() },
             title = { TvText(text = "视频在线观看人数") },
             text = {
-                Column {
+                Column(modifier = Modifier.invalidateDrawOnRecompose()) {
                     val options = listOf(
                         "不显示" to 0,
                         "30 秒后隐藏" to 1,
@@ -599,7 +600,7 @@ private fun LiveViewerCountTipDialog(
             onDismissRequest = { onHideDialog() },
             title = { TvText(text = "直播人气&在线人数") },
             text = {
-                Column {
+                Column(modifier = Modifier.invalidateDrawOnRecompose()) {
                     val options = listOf(
                         "不显示" to 0,
                         "30 秒后隐藏" to 1,
@@ -670,6 +671,7 @@ private fun PlayerControllerButtonDialog(
                 modifier = Modifier
                     .focusRequester(focusRequester)
                     .focusable()
+                    .invalidateDrawOnRecompose()
                     .onPreviewKeyEvent {
                         if (it.type == KeyEventType.KeyDown) {
                             when (it.key) {
@@ -947,6 +949,7 @@ private fun NextVideoStrategyEditDialog(
                 modifier = Modifier
                     .focusRequester(focusRequester)
                     .focusable()
+                    .invalidateDrawOnRecompose()
                     .onPreviewKeyEvent {
                         if (it.type == KeyEventType.KeyDown) {
                             when (it.key) {

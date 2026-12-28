@@ -64,6 +64,12 @@ class OgvPlayViewDataTest {
                      "multi_scene_args": {"high_dynamic_target_i": "-24", "normal_target_i": "-14",
                                           "undersized_target_i": "-28"}},
           "video_project": true
+        },
+        "supplement": {
+          "ogv_episode_info": {"episode_id": 9256053, "episode_status": 13,
+                               "index_title": "", "long_title": ""},
+          "record_number": {},
+          "ogv_season_info": {"season_id": 318350, "season_type": 7}
         }
       }
     }
@@ -144,6 +150,9 @@ class OgvPlayViewDataTest {
 
         assertTrue(videoInfo.supportFormats.all { it.superScript.isEmpty() })
         assertEquals(-14.0, videoInfo.volume!!.multiSceneArgs!!.normalTargetI, 1e-9)
+
+        assertEquals(318350, data.supplement.ogvSeasonInfo?.seasonId)
+        assertEquals(7, data.supplement.ogvSeasonInfo?.seasonType)
     }
 
     @Test
@@ -154,6 +163,8 @@ class OgvPlayViewDataTest {
         assertEquals(32, playData.dashVideos.single().quality)
         assertEquals(30216, playData.dashAudios.single().codecId)
         assertEquals(-14.0, playData.volume!!.multiSceneArgs!!.normalTargetI, 1e-9)
+        assertEquals(318350, playData.seasonId)
+        assertEquals(7, playData.subType)
     }
 
     @Test
@@ -182,5 +193,8 @@ class OgvPlayViewDataTest {
             playData.clipInfoList.map { it.clipType }
         )
         assertEquals(0 to 87, playData.clipInfoList.first().start to playData.clipInfoList.first().end)
+        // 没有 supplement.ogv_season_info 时保持为空
+        assertNull(playData.seasonId)
+        assertNull(playData.subType)
     }
 }

@@ -31,7 +31,7 @@ fun LoadingTip(
     appearDelayMillis: Long = 300L,
     text: String? = null
 ) {
-    var visible by remember { mutableStateOf(false) }
+    var visible by remember { mutableStateOf(appearDelayMillis <= 0L) }
     LaunchedEffect(Unit) {
         if (appearDelayMillis > 0L) delay(appearDelayMillis)
         visible = true

@@ -103,6 +103,7 @@ import dev.aaa1115910.bv.player.shared.R
 import dev.aaa1115910.bv.player.tv.VideoSeekBar
 import dev.aaa1115910.bv.util.formatHourMinSec
 import dev.aaa1115910.bv.util.ifElse
+import dev.aaa1115910.bv.util.invalidateDrawOnRecompose
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -608,10 +609,24 @@ fun ControllerVideoInfoBottom(
         }
     }
 
-    val statString by remember(viewerCountText, liveTimeFormatted, liveElapsed) {
+    val statString by remember(
+        viewerCountText,
+        liveTimeFormatted,
+        liveElapsed,
+        upName,
+        pubTime,
+        play,
+        danmaku,
+        like,
+        favorite,
+        coin,
+        fromSeason,
+        isLive
+    ) {
         mutableStateOf(
             when {
-                upName.isNotEmpty() -> {
+                // PGC 内容没有 UP 主信息，只展示在看人数
+                upName.isNotEmpty() && !fromSeason -> {
                     val base = if (isLive) "$upName  ·  已直播 ${liveElapsed.formatHourMinSec()}  ·  $liveTimeFormatted 开播" else {
                         "$upName  ·  ${formatStat(play)}播放  ·  ${formatStat(danmaku.toLong())}弹幕  ·  ${formatStat(like.toLong())}点赞  ·  ${formatStat(favorite.toLong())}收藏  ·  ${formatStat(coin.toLong())}投币  ·  $pubTime 发布"
                     }
@@ -976,6 +991,7 @@ private fun PlayModeDialog(
     Dialog(onDismissRequest = { onHideDialog() }) {
         Surface(
             modifier = modifier
+                .invalidateDrawOnRecompose()
                 .consumeSuppressedShortcutRelease()
                 .width(240.dp)
                 .heightIn(max = 300.dp),
@@ -1061,6 +1077,7 @@ private fun SpeedDialog(
     Dialog(onDismissRequest = { onHideDialog() }) {
         Surface(
             modifier = modifier
+                .invalidateDrawOnRecompose()
                 .consumeSuppressedShortcutRelease()
                 .width(240.dp),
             color = Color.Black.copy(alpha = 0.5f),
@@ -1142,6 +1159,7 @@ private fun RotationDialog(
     Dialog(onDismissRequest = { onHideDialog() }) {
         Surface(
             modifier = modifier
+                .invalidateDrawOnRecompose()
                 .consumeSuppressedShortcutRelease()
                 .width(240.dp),
             color = Color.Black.copy(alpha = 0.5f),
@@ -1217,6 +1235,7 @@ private fun SubtitleDialog(
     Dialog(onDismissRequest = { onHideDialog() }) {
         Surface(
             modifier = modifier
+                .invalidateDrawOnRecompose()
                 .consumeSuppressedShortcutRelease()
                 .width(240.dp),
             color = Color.Black.copy(alpha = 0.5f),
@@ -1291,6 +1310,7 @@ private fun LiveQualityDialog(
     Dialog(onDismissRequest = { onHideDialog() }) {
         Surface(
             modifier = modifier
+                .invalidateDrawOnRecompose()
                 .consumeSuppressedShortcutRelease()
                 .width(240.dp),
             color = Color.Black.copy(alpha = 0.5f),
@@ -1366,6 +1386,7 @@ private fun ResolutionDialog(
     Dialog(onDismissRequest = { onHideDialog() }) {
         Surface(
             modifier = modifier
+                .invalidateDrawOnRecompose()
                 .consumeSuppressedShortcutRelease()
                 .width(240.dp),
             color = Color.Black.copy(alpha = 0.5f),
@@ -1447,6 +1468,7 @@ private fun AudioDialog(
     Dialog(onDismissRequest = { onHideDialog() }) {
         Surface(
             modifier = modifier
+                .invalidateDrawOnRecompose()
                 .consumeSuppressedShortcutRelease()
                 .width(240.dp),
             color = Color.Black.copy(alpha = 0.5f),
@@ -1524,7 +1546,7 @@ private fun LiveLineDialog(
 
     Dialog(onDismissRequest = { onHideDialog() }) {
         Surface(
-            modifier = modifier.width(240.dp).consumeSuppressedShortcutRelease(),
+            modifier = modifier.invalidateDrawOnRecompose().width(240.dp).consumeSuppressedShortcutRelease(),
             color = Color.Black.copy(alpha = 0.5f),
             shape = MaterialTheme.shapes.medium
         ) {

@@ -48,6 +48,81 @@ class ArticleViewDetailMappingTest {
     }
 
     @Test
+    fun `image placeholders in dynamic text split text and images in order`() {
+        val article = ArticleViewData.fromDynamic(
+            drawDynamic(
+                text = "第一段\n[图片]\n第二段",
+                pics = """[{"url":"https://example.com/a.png","width":300,"height":400}]"""
+            )
+        )
+
+        assertEquals("第一段\n第二段", article.bodyText)
+        assertEquals(
+            listOf(
+                ArticleParagraph(text = "第一段"),
+                ArticleParagraph(
+                    imageUrl = "https://example.com/a.png",
+                    imageGroup = 0,
+                    imageWidth = 300,
+                    imageHeight = 400
+                ),
+                ArticleParagraph(text = "第二段")
+            ),
+            article.paragraphs
+        )
+    }
+
+    @Test
+    fun `images left after one placeholder form one gallery at that placeholder`() {
+        val article = ArticleViewData.fromDynamic(
+            drawDynamic(
+                text = "前\n[图片]\n后",
+                pics = """[{"url":"https://example.com/a.png"},{"url":"https://example.com/b.png"},{"url":"https://example.com/c.png"}]"""
+            )
+        )
+
+        assertEquals("前\n后", article.bodyText)
+        assertEquals(
+            listOf(
+                ArticleParagraph(text = "前"),
+                ArticleParagraph(imageUrl = "https://example.com/a.png", imageGroup = 0),
+                ArticleParagraph(imageUrl = "https://example.com/b.png", imageGroup = 0),
+                ArticleParagraph(imageUrl = "https://example.com/c.png", imageGroup = 0),
+                ArticleParagraph(text = "后")
+            ),
+            article.paragraphs
+        )
+    }
+
+    @Test
+    fun `multiple placeholders each take one image`() {
+        val article = ArticleViewData.fromDynamic(
+            drawDynamic(
+                text = "[图片]中间[图片]",
+                pics = """[{"url":"https://example.com/a.png"},{"url":"https://example.com/b.png"}]"""
+            )
+        )
+
+        assertEquals("中间", article.bodyText)
+        assertEquals(
+            listOf("https://example.com/a.png", "https://example.com/b.png"),
+            article.paragraphs.mapNotNull { it.imageUrl }
+        )
+        assertEquals(listOf(0, 1), article.paragraphs.mapNotNull { it.imageGroup })
+        assertEquals("中间", article.paragraphs[1].text)
+    }
+
+    @Test
+    fun `placeholder stays in text when no image is available`() {
+        val article = ArticleViewData.fromDynamic(
+            drawDynamic(text = "正文\n[图片]", pics = "[]")
+        )
+
+        assertEquals("正文\n[图片]", article.bodyText)
+        assertEquals(listOf(ArticleParagraph(text = "正文\n[图片]")), article.paragraphs)
+    }
+
+    @Test
     fun `auto generated opus title is dropped`() {
         val article = ArticleViewData.fromDynamic(drawDynamic(title = "up的动态 - 哔哩哔哩", text = "正文"))
 

@@ -8,7 +8,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -43,7 +42,6 @@ import androidx.compose.material.icons.rounded.Done
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.ViewModule
 import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -63,7 +61,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.focus.focusRequester
@@ -344,6 +345,7 @@ fun VideoInfoScreen(
                         VideoListUgcEpisode(
                             aid = episode.aid,
                             cid = videoPage.cid,
+                            epid = episode.epid,
                             title = if (sectionTitle == "正片") episode.title else sectionTitle,
                             partTitle = if (sectionTitle == "正片") "" else episode.title,
                             index = epIndex,
@@ -368,7 +370,7 @@ fun VideoInfoScreen(
                             title = episode.title,
                             partTitle = videoPage.title,
                             index = pageIndex,
-                            cover = episode.cover,
+                            cover = videoPage.cover.ifBlank { episode.cover },
                             duration = videoPage.duration,
                             pubDate = episode.pubDate,
                         )
@@ -600,12 +602,39 @@ fun VideoInfoScreen(
             val epId = it.epid?.takeIf { id -> id > 0 }
             if (it.redirectToEp && epId != null) {
                 runCatching {
-                    logger.fInfo { "Redirect to ep $epId" }
-                    SeasonInfoActivity.actionStart(
-                        context = context,
-                        epId = epId,
-                        proxyArea = proxyArea
-                    )
+                    if (fromPlayer) {
+                        // 从播放器合集列表点击「UGC 壳、实为 PGC」的稿件时直接起播对应剧集
+                        logger.fInfo { "Redirect to ep $epId and play directly" }
+                        launchPlayerActivity(
+                            context = context,
+                            avid = it.aid,
+                            cid = it.cid,
+                            title = it.title,
+                            partTitle = "",
+                            played = 0,
+                            fromSeason = false,
+                            epid = epId,
+                            proxyArea = proxyArea,
+                            playerIconIdle = it.playerIcon?.idle ?: "",
+                            playerIconMoving = it.playerIcon?.moving ?: "",
+                            play = it.stat.view,
+                            danmaku = it.stat.danmaku,
+                            like = it.stat.like,
+                            coin = it.stat.coin,
+                            favorite = it.stat.favorite,
+                            upName = it.author.name,
+                            upId = it.author.mid,
+                            upFace = it.author.face,
+                            pubTime = it.publishDate.formatPubTimeString()
+                        )
+                    } else {
+                        logger.fInfo { "Redirect to ep $epId" }
+                        SeasonInfoActivity.actionStart(
+                            context = context,
+                            epId = epId,
+                            proxyArea = proxyArea
+                        )
+                    }
                     context.finish()
                 }.onFailure {
                     logger.fWarn { "Redirect failed: ${it.stackTraceToString()}" }
@@ -783,8 +812,13 @@ fun VideoInfoScreen(
                                                 title = detail.title,
                                                 partTitle = if (pages.size == 1) "" else videoPage.title,
                                                 index = index,
-                                                cover = detail.cover,
+                                                cover = if (pages.size <= 1) {
+                                                    detail.cover
+                                                } else {
+                                                    videoPage.cover.ifBlank { detail.cover }
+                                                },
                                                 duration = videoPage.duration,
+                                                pubDate = detail.publishDate.time / 1000L,
                                             )
                                         }
                                     videoInfoRepository.videoList.clear()
@@ -1042,6 +1076,7 @@ fun VideoInfoScreen(
                                         partTitle = if (sectionTitle == "正片") if (episode!!.pages.size > 1) episode.pages.first().title else "" else episode!!.title,
                                         played = if (cid == lastPlayedCid) lastPlayedTime * 1000 else 0,
                                         fromSeason = false,
+                                        epid = episode?.epid,
                                         isVerticalVideo = if (sectionTitle == "正片" && episode!!.pages.size > 1) episode.pages.first().dimension.isVertical else videoDetailViewModel.videoDetail!!.pages.first().dimension.isVertical,
                                         playerIconIdle = videoDetailViewModel.videoDetail!!.playerIcon?.idle
                                             ?: "",
@@ -1266,10 +1301,11 @@ fun VideoInfoData(
             border = ClickableSurfaceDefaults.border(
                 focusedBorder = Border(
                     border = BorderStroke(
-                        width = 3.dp,
+                        width = 2.dp,
                         color = MaterialTheme.colorScheme.border
                     ),
-                    shape = MaterialTheme.shapes.medium
+                    shape = MaterialTheme.shapes.medium,
+                    inset = 2.dp
                 )
             )
         ) {
@@ -1703,11 +1739,10 @@ private fun VideoPartButton(
     type: VideoPartType = VideoPartType.Part,
     onClick: () -> Unit
 ) {
-    var hasFocus by remember { mutableStateOf(false) }
     val hasCover = !cover.isNullOrBlank()
 
     Surface(
-        modifier = modifier.onFocusChanged { hasFocus = it.hasFocus },
+        modifier = modifier,
         colors = ClickableSurfaceDefaults.colors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f),
             focusedContainerColor = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.9f),
@@ -1715,96 +1750,100 @@ private fun VideoPartButton(
         ),
         scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1f),
         shape = ClickableSurfaceDefaults.shape(shape = MaterialTheme.shapes.medium),
+        border = ClickableSurfaceDefaults.border(
+            border = if (isCurrentIntent) {
+                Border(
+                    border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
+                    shape = MaterialTheme.shapes.medium,
+                    inset = 2.dp
+                )
+            } else Border.None,
+            focusedBorder = Border(
+                border = BorderStroke(2.dp, MaterialTheme.colorScheme.border),
+                shape = MaterialTheme.shapes.medium,
+                inset = 2.dp
+            ),
+            pressedBorder = Border(
+                border = BorderStroke(2.dp, MaterialTheme.colorScheme.border),
+                shape = MaterialTheme.shapes.medium,
+                inset = 2.dp
+            )
+        ),
         onClick = { onClick() }
     ) {
-        val borderStroke = when {
-            hasFocus -> BorderStroke(2.dp, MaterialTheme.colorScheme.border)
-            isCurrentIntent -> BorderStroke(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
-            else -> null
-        }
-        Box(
+        Row(
             modifier = Modifier
                 .height(72.dp)
                 .width(if (hasCover) 240.dp else 200.dp)
-                .then(
-                    if (borderStroke != null) Modifier.border(
-                        border = borderStroke,
-                        shape = MaterialTheme.shapes.medium
-                    ) else Modifier
-                )
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-            ) {
-                if (hasCover) {
-                    AsyncImage(
-                        model = cover.resizedImageUrl(ImageSize.UgcEpisodeCover),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .aspectRatio(4f / 3f)
-                            .clip(RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp))
-                    )
+                .drawWithContent {
+                    drawContent()
+                    if (played != 0) {
+                        val progressFraction = if (played < 0) 1f else (played / duration.toFloat()).coerceIn(0f, 1f)
+                        val progressHeight = 5.dp.toPx()
+                        drawRect(
+                            color = Color(0xFFE39B17),
+                            topLeft = Offset(0f, size.height - progressHeight),
+                            size = Size(size.width * progressFraction, progressHeight)
+                        )
+                    }
                 }
-                Column(
+        ) {
+            if (hasCover) {
+                AsyncImage(
+                    model = cover.resizedImageUrl(ImageSize.UgcEpisodeCover),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxHeight()
-                        .weight(1f)
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                    verticalArrangement = Arrangement.SpaceBetween
+                        .aspectRatio(4f / 3f)
+                        .clip(RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp))
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .weight(1f)
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                TvText(
+                    text = buildAnnotatedString {
+                        if (isLastPlayed) {
+                            withStyle(style = SpanStyle(color = Color(0xFFE39B17))) {
+                                append("继续播放 ")
+                            }
+                        }
+                        append(when (type) {
+                            VideoPartType.Episode -> "EP"
+                            VideoPartType.Part -> "P"
+                        } + "$index $title")
+                    },
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        lineHeight = 19.sp
+                    )
+                )
+                Row(
+                    modifier = Modifier.padding(top = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     TvText(
-                        text = buildAnnotatedString {
-                            if (isLastPlayed) {
-                                withStyle(style = SpanStyle(color = Color(0xFFE39B17))) {
-                                    append("继续播放 ")
-                                }
-                            }
-                            append(when (type) {
-                                VideoPartType.Episode -> "EP"
-                                VideoPartType.Part -> "P"
-                            } + "$index $title")
-                        },
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            lineHeight = 19.sp
-                        )
+                        text = (duration * 1000L).formatHourMinSec(),
+                        fontSize = 11.sp,
+                        color = LocalContentColor.current.copy(alpha = 0.9f),
+                        maxLines = 1
                     )
-                    Row(
-                        modifier = Modifier.padding(top = 2.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    if (pubDate > 0L) {
                         TvText(
-                            text = (duration * 1000L).formatHourMinSec(),
+                            text = Date(pubDate * 1000L).formatPubTimeString(),
                             fontSize = 11.sp,
                             color = LocalContentColor.current.copy(alpha = 0.9f),
                             maxLines = 1
                         )
-                        if (pubDate > 0L) {
-                            TvText(
-                                text = Date(pubDate * 1000L).formatPubTimeString(),
-                                fontSize = 11.sp,
-                                color = LocalContentColor.current.copy(alpha = 0.9f),
-                                maxLines = 1
-                            )
-                        }
                     }
                 }
-            }
-            if (played != 0) {
-                val progressFraction = if (played < 0) 1f else (played / duration.toFloat()).coerceIn(0f, 1f)
-                val sliderColors = SliderDefaults.colors()
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .height(5.dp)
-                        .fillMaxWidth(progressFraction)
-                        .background(Color(0xFFE39B17))
-                ) {}
             }
         }
     }

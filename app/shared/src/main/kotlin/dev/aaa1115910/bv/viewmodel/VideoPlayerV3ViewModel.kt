@@ -257,6 +257,9 @@ class VideoPlayerV3ViewModel(
     var subType by mutableIntStateOf(0)
     var epid by mutableIntStateOf(0)
     var seasonId by mutableIntStateOf(0)
+
+    /** 当前播放内容是否为 PGC（含合集中的「UGC 壳、实为 PGC」稿件） */
+    val isPgcContent: Boolean get() = fromSeason || epid > 0
     var isVerticalVideo by mutableStateOf(false)
     var proxyArea by mutableStateOf(ProxyArea.MainLand)
     var play by mutableLongStateOf(0)
@@ -545,8 +548,8 @@ class VideoPlayerV3ViewModel(
             currentInteractiveNodeId = 0L
             currentInteractiveEdgeId = 0L
         }
-        epid?.let { this.epid = it }
-        seasonId?.let { this.seasonId = it }
+        this.epid = epid ?: 0
+        this.seasonId = seasonId ?: 0
         if (fromSeason && currentPlayMode in listOf(PlayMode.ListOrder, PlayMode.ListOrderReverse, PlayMode.RelatedVideo)) {
             currentPlayMode = PlayMode.PartAndEpisode
         }
@@ -620,7 +623,7 @@ class VideoPlayerV3ViewModel(
         logger.fInfo { "Set request state: ready" }
         logger.fInfo { "fromSeason: $fromSeason" }
         runCatchingCancellable {
-            val playData = if (fromSeason) {
+            val playData = if (isPgcContent) {
                 videoPlayRepository.getPgcPlayData(
                     aid = avid,
                     cid = cid,
@@ -651,6 +654,10 @@ class VideoPlayerV3ViewModel(
                 this@VideoPlayerV3ViewModel.playData = playData
                 clipInfoList = playData.clipInfoList
                 pushAudioLoudness(playData)
+                // 从 UGC 合集列表切进来的「UGC 壳、实为 PGC」稿件没有 season 信息，
+                // 用 playurl 响应的 season 信息补齐，上报播放历史心跳才能带全 sid / sub_type
+                playData.seasonId?.let { seasonId = it }
+                playData.subType?.let { subType = it }
             }
             logger.fInfo { "Load play data response success" }
             //logger.info { "Play data: $playData" }
@@ -1352,7 +1359,7 @@ class VideoPlayerV3ViewModel(
         logger.fInfo { "reloadPlayUrl: aid=$aid, cid=$cid, pos=${currentPos}ms" }
 
         runCatchingCancellable {
-            val playData = if (fromSeason) {
+            val playData = if (isPgcContent) {
                 videoPlayRepository.getPgcPlayData(
                     aid = aid,
                     cid = cid,
@@ -1559,7 +1566,7 @@ class VideoPlayerV3ViewModel(
             return@uploadHistory
         }
         runCatchingCancellable {
-            if (!fromSeason) {
+            if (!isPgcContent) {
                 logger.info { "Send heartbeat: [avid=$currentAid, cid=$currentCid, time=$time]" }
                 videoPlayRepository.sendHeartbeat(
                     aid = currentAid,
@@ -1568,15 +1575,20 @@ class VideoPlayerV3ViewModel(
                     preferApiType = Prefs.apiType
                 )
             } else {
+                // season 信息不全时先别上报：缺 sub_type 会被服务端当成普通投稿视频（UGC）记一条新历史
+                if (subType <= 0 || seasonId <= 0) {
+                    logger.info { "Skip heartbeat: PGC season info incomplete [epid=$epid, subType=$subType, seasonId=$seasonId]" }
+                    return@runCatchingCancellable
+                }
                 logger.info { "Send heartbeat: [avid=$currentAid, cid=$currentCid, epid=$epid, sid=$seasonId, time=$time]" }
                 videoPlayRepository.sendHeartbeat(
                     aid = currentAid,
                     cid = currentCid,
                     time = time,
                     type = HeartbeatVideoType.Season,
-                    subType = subType,
-                    epid = epid,
-                    seasonId = seasonId,
+                    subType = subType.takeIf { it > 0 },
+                    epid = epid.takeIf { it > 0 },
+                    seasonId = seasonId.takeIf { it > 0 },
                     preferApiType = Prefs.apiType
                 )
             }

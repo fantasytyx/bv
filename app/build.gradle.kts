@@ -31,6 +31,8 @@ android {
 
     namespace = AppConfiguration.appId
     compileSdk = AppConfiguration.compileSdk
+    // 让 AGP 的 strip 任务找得到 NDK 工具链（否则 release 会把未 strip 的 .so 原样打包）
+    ndkVersion = AppConfiguration.ndkVersion
 
     defaultConfig {
         applicationId = AppConfiguration.applicationId

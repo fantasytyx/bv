@@ -350,16 +350,13 @@ fun SpaceDynamicCard(
         shape = ClickableSurfaceDefaults.shape(shape = MaterialTheme.shapes.medium),
         scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1f),
         border = ClickableSurfaceDefaults.border(
-            border = Border(
-                border = BorderStroke(2.dp, Color.Transparent),
-                shape = MaterialTheme.shapes.medium
-            ),
             focusedBorder = Border(
                 border = BorderStroke(
                     width = 2.dp,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.65f)
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
                 ),
-                shape = MaterialTheme.shapes.medium
+                shape = MaterialTheme.shapes.medium,
+                inset = 2.dp
             )
         )
     ) {

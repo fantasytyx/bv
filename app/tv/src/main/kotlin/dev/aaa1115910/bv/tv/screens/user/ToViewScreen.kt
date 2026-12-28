@@ -121,7 +121,7 @@ fun ToViewScreen(
         showVideoActionMenu = true
     }
 
-    val openDetail: (VideoCardData) -> Unit = { video ->
+    fun openDetail(video: VideoCardData, forceShowDetail: Boolean = false) {
         val proxyArea = ProxyArea.checkProxyArea(video.title)
         if (video.jumpToSeason && (video.epId != null || video.seasonId != null)) {
             // PGC 条目只有 ep/season id 有意义，按 aid 打开视频详情会跳错页面
@@ -136,6 +136,7 @@ fun ToViewScreen(
             VideoInfoActivity.actionStart(
                 context = context,
                 aid = video.avid,
+                forceShowDetail = forceShowDetail,
                 proxyArea = proxyArea
             )
         }
@@ -353,7 +354,7 @@ fun ToViewScreen(
         upFace = menuUpFace,
         onDismiss = { showVideoActionMenu = false },
         resourceType = menuResourceType,
-        onDetailClick = { menuVideo?.let(openDetail) },
+        onDetailClick = { menuVideo?.let { openDetail(it, forceShowDetail = true) } },
         extraItems = listOf(
             VideoActionMenuExtraItem(
                 CardActionMenuItem(icon = Icons.Rounded.DeleteSweep, text = "批量删除") { deleteMode = true }

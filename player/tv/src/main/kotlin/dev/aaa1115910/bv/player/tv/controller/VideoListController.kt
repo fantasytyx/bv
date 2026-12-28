@@ -59,10 +59,9 @@ import dev.aaa1115910.bv.player.entity.VideoListPart
 import dev.aaa1115910.bv.player.entity.VideoListPgcEpisode
 import dev.aaa1115910.bv.player.entity.VideoListUgcEpisode
 import dev.aaa1115910.bv.player.entity.VideoListUgcEpisodeTitle
+import dev.aaa1115910.biliapi.entity.ugc.toSmartDate
 import dev.aaa1115910.bv.util.formatHourMinSec
-import dev.aaa1115910.bv.util.formatPubTimeString
 import dev.aaa1115910.bv.util.requestFocus
-import java.util.Date
 
 @Composable
 fun VideoListController(
@@ -169,7 +168,7 @@ fun VideoListController(
                                     }
                                     VideoListCardItem(
                                         modifier = itemModifier,
-                                        title = video.partTitle,
+                                        title = video.partTitle.ifBlank { video.title },
                                         cover = video.cover,
                                         duration = video.duration,
                                         pubDate = video.pubDate,
@@ -298,12 +297,14 @@ private fun VideoListCardItem(
                             )
                         }
                         if (pubDate > 0L) {
-                            TvText(
-                                text = Date(pubDate * 1000L).formatPubTimeString(),
-                                fontSize = 11.sp,
-                                color = LocalContentColor.current.copy(alpha = 0.9f),
-                                maxLines = 1
-                            )
+                            pubDate.toSmartDate()?.let { pubTimeText ->
+                                TvText(
+                                    text = pubTimeText,
+                                    fontSize = 11.sp,
+                                    color = LocalContentColor.current.copy(alpha = 0.9f),
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }

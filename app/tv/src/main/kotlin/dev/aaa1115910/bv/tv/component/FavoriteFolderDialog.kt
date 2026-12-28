@@ -41,6 +41,7 @@ import androidx.tv.material3.MaterialTheme
 import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.biliapi.entity.FavoriteFolderMetadata
 import dev.aaa1115910.bv.R
+import dev.aaa1115910.bv.util.invalidateDrawOnRecompose
 import dev.aaa1115910.bv.util.swapList
 import kotlinx.coroutines.delay
 
@@ -89,12 +90,12 @@ fun FavoriteFolderDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Box(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().invalidateDrawOnRecompose(),
             contentAlignment = Alignment.Center
         ) {
             Column(
                 modifier = modifier
-                    .fillMaxWidth(0.65f)
+                    .fillMaxWidth(0.6f)
                     .background(color = containerColor, shape = RoundedCornerShape(16.dp))
                     .padding(24.dp)
             ) {

@@ -13,6 +13,7 @@ import androidx.tv.material3.OutlinedButton
 import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.bv.network.VlcLibsApi
 import dev.aaa1115910.bv.player.BuildConfig
+import dev.aaa1115910.bv.util.invalidateDrawOnRecompose
 import dev.aaa1115910.bv.util.toast
 import io.ktor.client.content.ProgressListener
 import kotlinx.coroutines.Dispatchers
@@ -106,10 +107,11 @@ fun LibVLCDownloaderDialog(
         TvAlertDialog(
             modifier = modifier,
             title = { TvText(text = "LibVLC 下载器") },
-            text = { TvText(text = text) },
+            text = { TvText(modifier = Modifier.invalidateDrawOnRecompose(), text = text) },
             onDismissRequest = { if (!processing) onHideDialog() },
             confirmButton = {
                 Button(
+                    modifier = Modifier.invalidateDrawOnRecompose(),
                     onClick = { startInstall() },
                     enabled = !processing
                 ) {
@@ -118,6 +120,7 @@ fun LibVLCDownloaderDialog(
             },
             dismissButton = {
                 OutlinedButton(
+                    modifier = Modifier.invalidateDrawOnRecompose(),
                     onClick = { onHideDialog() },
                     enabled = !processing
                 ) {

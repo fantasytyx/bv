@@ -1,5 +1,6 @@
 package dev.aaa1115910.bv.tv.screens.user
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -36,6 +38,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
@@ -68,7 +71,9 @@ fun SpaceArticleCard(
             .onFocusChanged { if (it.isFocused) onFocus() },
         onClick = onClick,
         onLongClick = onLongClick,
-        shape = ClickableSurfaceDefaults.shape(shape = MaterialTheme.shapes.medium)
+        shape = ClickableSurfaceDefaults.shape(shape = MaterialTheme.shapes.medium),
+        scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1f),
+        border = spaceCardBorder()
     ) {
         Column {
             if (article.cover.isNotBlank()) {
@@ -153,6 +158,18 @@ fun archiveDisplayTitle(collection: SpaceCollection?, series: SpaceSeries?): Str
 }
 
 @Composable
+private fun spaceCardBorder() = ClickableSurfaceDefaults.border(
+    focusedBorder = Border(
+        border = BorderStroke(
+            width = 2.dp,
+            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
+        ),
+        shape = MaterialTheme.shapes.medium,
+        inset = 2.dp
+    )
+)
+
+@Composable
 fun SpaceCollectionCard(
     title: String,
     cover: String,
@@ -171,7 +188,9 @@ fun SpaceCollectionCard(
             .onFocusChanged { if (it.isFocused) onFocus() },
         onClick = onClick,
         onLongClick = onLongClick,
-        shape = ClickableSurfaceDefaults.shape(shape = MaterialTheme.shapes.medium)
+        shape = ClickableSurfaceDefaults.shape(shape = MaterialTheme.shapes.medium),
+        scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1f),
+        border = spaceCardBorder()
     ) {
         Column {
             if (cover.isNotBlank()) {

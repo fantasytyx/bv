@@ -322,7 +322,8 @@ class VideoPlayerV3Activity : ComponentActivity() {
                 loadPlayUrl(
                     avid = aid,
                     cid = cid,
-                    epid = epid.takeIf { it != 0 }
+                    epid = epid.takeIf { it != 0 },
+                    seasonId = seasonId.takeIf { it > 0 }
                 )
                 this.title = title
                 this.partTitle = partTitle

@@ -12,6 +12,7 @@ import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,20 +20,19 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,8 +49,9 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -59,6 +60,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -67,22 +69,26 @@ import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
-import dev.aaa1115910.bv.player.component.TvText
 import coil.compose.AsyncImage
 import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
+import coil.size.Size
 import dev.aaa1115910.biliapi.entity.Picture
 import dev.aaa1115910.biliapi.entity.user.ArticleParagraph
 import dev.aaa1115910.biliapi.entity.user.ArticleViewData
 import dev.aaa1115910.biliapi.entity.user.ArticleVideo
 import dev.aaa1115910.biliapi.entity.user.DynamicItem
 import dev.aaa1115910.bv.component.QrImage
+import dev.aaa1115910.bv.player.component.TvText
+import dev.aaa1115910.bv.tv.component.DecodeMaxLongestSide
+import dev.aaa1115910.bv.tv.component.limitDecodeLongestSide
 import dev.aaa1115910.bv.util.ImageSize
 import dev.aaa1115910.bv.util.focusedBorder
 import dev.aaa1115910.bv.util.resizedImageUrl
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 internal val AccentColor = Color(0xFFFB7299)
 
@@ -432,10 +438,6 @@ fun handleDetailScrollKey(
     }
 }
 
-/** 下键：从上方进入图片宫格 */
-internal fun KeyEvent.isEnterImageGridKey(): Boolean =
-    type == KeyEventType.KeyDown && key == Key.DirectionDown
-
 /** 上键：从下方进入图片宫格 */
 internal fun KeyEvent.isEnterImageGridUpKey(): Boolean =
     type == KeyEventType.KeyDown && key == Key.DirectionUp
@@ -525,7 +527,12 @@ suspend fun restoreListFocus(
         }
         val candidates = ordered.flatMap { info ->
             val focus = itemFocus[info.key as? String] ?: return@flatMap emptyList()
-            if (fromBottom) listOfNotNull(focus.last, focus.first) else listOf(focus.first)
+            if (fromBottom) {
+                listOfNotNull(focus.last, focus.first).distinct()
+            } else {
+                // 首个落点可能因为媒体已可见而被跳过（见 EmbeddedArticleContent），退回本项末位落点
+                listOfNotNull(focus.first, focus.last).distinct()
+            }
         }
         for (candidate in candidates) {
             // requestFocus 失败有两种：requester 还没 attach（抛异常）或节点暂时不可聚焦（返回 false），
@@ -781,12 +788,60 @@ fun DetailImageGrid(
     }
 }
 
+/** 普通图片完整落在视口内的最大高度比例（留出上下呼吸空间与焦点边框） */
+private const val DetailOneScreenHeightFraction = 0.9f
+
+/** 高超过宽多少倍算「超长图」 */
+private const val DetailTallImageAspectThreshold = 2f
+
+/** 超长图最多占几屏高度 */
+private const val DetailTallImageMaxScreens = 4f
+
 /**
- * 单张图：不套宫格，按原图宽度展示，高度等比缩放。
+ * 详情页单图的展示尺寸（像素）规格：
  *
- * 宽度取原图像素宽（超过内容区宽度时按内容区宽度缩），不会把窄图拉伸到满屏；
- * 比例取自图片自身的固有尺寸，加载完成前先按接口宽高/16:9 占位。
- * 长图可能比一屏还高：聚焦后由 [onPreviewKey] 用上下键滚动列表查看没显示的部分。
+ * - 普通图（含横图与高度不超过宽 2 倍的竖图）：等比缩进「一屏盒」——宽不超过 [availableWidth]、
+ *   高不超过视口高度的 90%，只缩不放。横图由宽度受限，竖图/长图由高度受限，尽量一屏看全图。
+ * - 超长图（高 > 宽 × 2）：按「一屏高度 / 2」作为宽度保底（1080p 下约 486px），高度最多占 4 屏；
+ *   两个上限取更小比例，并仍受 [availableWidth] 与原始尺寸约束——不会缩成一根细条，
+ *   仍可上下滚动看完。
+ *
+ * 展示尺寸同时是 Coil 的解码尺寸依据（再由 [limitDecodeLongestSide] 把最长边封顶 4096）。
+ * 宽高未知或视口无效时返回 null，由调用方按实际加载结果或可用区域兜底。
+ */
+internal fun detailImageDisplaySize(
+    width: Int,
+    height: Int,
+    availableWidth: Int,
+    viewportHeight: Int
+): IntSize? {
+    if (width <= 0 || height <= 0 || availableWidth <= 0 || viewportHeight <= 0) return null
+    val oneScreenHeight = viewportHeight * DetailOneScreenHeightFraction
+    val scale = if (height <= width * DetailTallImageAspectThreshold) {
+        minOf(
+            1f,
+            availableWidth.toFloat() / width,
+            oneScreenHeight / height
+        )
+    } else {
+        val tallMinWidth = oneScreenHeight / DetailTallImageAspectThreshold
+        val tallMaxHeight = viewportHeight * DetailTallImageMaxScreens
+        minOf(
+            1f,
+            availableWidth.toFloat() / width,
+            tallMinWidth / width,
+            tallMaxHeight / height
+        )
+    }
+    return IntSize(
+        width = (width * scale).roundToInt().coerceAtLeast(1),
+        height = (height * scale).roundToInt().coerceAtLeast(1)
+    )
+}
+
+/**
+ * 单张图：不套宫格，按 [detailImageDisplaySize] 的规格等比展示，不把窄图/小图拉伸到满屏。
+ * 普通图尽量一屏看全；超长图保底宽度、最多 4 屏高，可上下滚动看完。
  */
 @Composable
 private fun DetailSingleImage(
@@ -798,28 +853,74 @@ private fun DetailSingleImage(
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
-    val painter = rememberAsyncImagePainter(
-        model = ImageRequest.Builder(context).data(picture.url).build()
-    )
-    val intrinsic = painter.intrinsicSize
-    val ratio = when {
-        intrinsic.width > 0f && intrinsic.height > 0f -> intrinsic.width / intrinsic.height
-        // 动态的图片自带宽高，加载完成前就能按真实比例占位
-        picture.width > 0 && picture.height > 0 -> picture.width.toFloat() / picture.height
-        else -> 16f / 9f
-    }
-    // 原图宽度（dp）：比内容区窄就按原图宽度居中展示，宽了就缩到内容区宽度
-    val widthModifier = if (picture.width > 0) {
-        Modifier.widthIn(max = with(density) { picture.width.toDp() })
-    } else {
-        Modifier.fillMaxWidth()
-    }
+    val viewportHeight = LocalWindowInfo.current.containerSize.height
+        .takeIf { it > 0 } ?: context.resources.displayMetrics.heightPixels
+    val oneScreenHeight = (viewportHeight * DetailOneScreenHeightFraction)
+        .roundToInt().coerceAtLeast(1)
+    val tallMaxHeight = (viewportHeight * DetailTallImageMaxScreens)
+        .roundToInt().coerceAtLeast(1)
     val shape = RoundedCornerShape(8.dp)
-    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val availableWidth = constraints.maxWidth
+        val knownDisplaySize = remember(picture.width, picture.height, availableWidth, viewportHeight) {
+            detailImageDisplaySize(
+                width = picture.width,
+                height = picture.height,
+                availableWidth = availableWidth,
+                viewportHeight = viewportHeight
+            )
+        }
+        val request = remember(picture.url, knownDisplaySize, availableWidth, tallMaxHeight) {
+            val requestSize = if (knownDisplaySize != null) {
+                limitDecodeLongestSide(knownDisplaySize)
+            } else {
+                // 宽高未知：在安全解码范围内给一个限定框，加载后再按实际比例定展示尺寸
+                IntSize(
+                    width = availableWidth.coerceIn(1, DecodeMaxLongestSide),
+                    height = tallMaxHeight.coerceIn(1, DecodeMaxLongestSide)
+                )
+            }
+            ImageRequest.Builder(context)
+                .data(picture.url)
+                .size(Size(requestSize.width, requestSize.height))
+                .build()
+        }
+        val painter = rememberAsyncImagePainter(model = request)
+        val intrinsic = painter.intrinsicSize
+        val intrinsicDisplaySize = remember(intrinsic.width, intrinsic.height, availableWidth, viewportHeight) {
+            if (intrinsic.width > 0f && intrinsic.height > 0f) {
+                detailImageDisplaySize(
+                    width = intrinsic.width.roundToInt(),
+                    height = intrinsic.height.roundToInt(),
+                    availableWidth = availableWidth,
+                    viewportHeight = viewportHeight
+                )
+            } else {
+                null
+            }
+        }
+        val displaySize = knownDisplaySize ?: intrinsicDisplaySize
+        val ratio = when {
+            intrinsic.width > 0f && intrinsic.height > 0f -> intrinsic.width / intrinsic.height
+            // 动态的图片自带宽高，加载完成前就能按真实比例占位
+            picture.width > 0 && picture.height > 0 -> picture.width.toFloat() / picture.height
+            else -> 16f / 9f
+        }
+        val sizeModifier = if (displaySize != null) {
+            Modifier.size(
+                width = with(density) { displaySize.width.toDp() },
+                height = with(density) { displaySize.height.toDp() }
+            )
+        } else {
+            // 宽高未知且尚未加载完成：先按一屏内的 16:9 占位
+            Modifier
+                .widthIn(max = with(density) { availableWidth.toDp() })
+                .heightIn(max = with(density) { oneScreenHeight.toDp() })
+                .aspectRatio(ratio)
+        }
         Surface(
             modifier = modifier
-                .then(widthModifier)
-                .aspectRatio(ratio)
+                .then(sizeModifier)
                 .onPreviewKeyEvent(onPreviewKey)
                 .onFocusChanged { onFocusChanged(it.isFocused) },
             onClick = onClick,
@@ -980,159 +1081,315 @@ fun DetailVideoCard(
 /**
  * 转发动态里引用的图文内容，用背景框和动态详情正文区分开。
  *
- * 只展示内容本身，不带头部与互动操作。
+ * 只展示内容本身，不带头部与互动操作；正文里的图文块与主图文详情一致，按 [contentBlocks]
+ * 的顺序把文字与图片交替渲染，图片块直接复用 [DetailImageGrid] 的展示与尺寸处理。
  *
+ * @param contentBlocks 由 [buildDetailContentBlocks] 按段落切好的文字 / 图片块
+ * @param textBlockFocusRequesters 与 [contentBlocks] 等长的文字块焦点落点（图片块复用 [imageFocusRequesters]）
+ * @param listState 外层列表：块获得焦点时按块在上下的隐藏量滚动列表，滚到边界再换块
+ * @param itemKey 整段引用内容在外层列表里的 key，用于定位它在视口里的偏移
  * @param videoFocusRequester 内嵌视频卡的焦点落点。传进来时由调用方登记，页面的焦点交还
  *   （[restoreListFocus]）才能落在这张卡上；不传则自己建一个
  * @param endModifier 只挂给「最后一个可聚焦控件」的修饰符（转发内容是页面最后一项时露出底部留白）
  */
 @Composable
-fun EmbeddedArticleContent(
+internal fun EmbeddedArticleContent(
     article: ArticleViewData,
+    contentBlocks: List<DetailContentBlock>,
     pictures: List<Picture>,
     imageFocusRequesters: List<FocusRequester>,
+    textBlockFocusRequesters: List<FocusRequester>,
+    listState: LazyListState,
+    itemKey: String,
     onImageClick: (Int) -> Unit,
     onVideoClick: (Long) -> Unit,
     modifier: Modifier = Modifier,
     videoFocusRequester: FocusRequester? = null,
-    bodyFocusRequester: FocusRequester? = null,
     endModifier: Modifier = Modifier,
-    onBodyPreviewKey: (KeyEvent) -> Boolean = { false },
-    onImagePreviewKey: (KeyEvent) -> Boolean = { false },
     onFocusChanged: (Boolean) -> Unit = {},
-    onBodyFocusChanged: (Boolean) -> Unit = {},
-    onBodyUpAtTop: (() -> Unit)? = null
+    onBodyFocusChanged: (Boolean) -> Unit = {}
 ) {
     val shape = RoundedCornerShape(8.dp)
     val scope = rememberCoroutineScope()
-    val firstImageFocusRequester = imageFocusRequesters.firstOrNull()
     val internalVideoFocusRequester = remember { FocusRequester() }
     val videoRequester = videoFocusRequester ?: internalVideoFocusRequester
-    val bodyText = article.bodyText
-    // 内嵌视频卡上键进入宫格时落到最后一张；只有一张图时默认焦点搜索本来就只可能是它
-    val lastImageEntryRequester = imageFocusRequesters.lastOrNull()
-        ?.takeIf { pictures.size > 1 }
-    // 宫格是否已经滚进视口。宫格紧跟在正文下方，它露出来就说明正文已经看全了：
-    // 此时下键应该落到第一张图，而不是继续滚动正文
-    var gridVisible by remember { mutableStateOf(false) }
-    val windowHeight = LocalWindowInfo.current.containerSize.height
+    // 整段引用是外层列表的一项；块位置相对本项顶部固定，用来计算某个块在列表视口里的隐藏量
+    val itemCoordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val blockCoordinates = remember(contentBlocks) {
+        arrayOfNulls<LayoutCoordinates>(contentBlocks.size)
+    }
+    val videoCoordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val imageBlockIndices = remember(contentBlocks) {
+        contentBlocks.indices.filter { contentBlocks[it] is DetailContentBlock.Images }
+    }
 
-    /** 把焦点送进宫格的第一张（宫格还没露出来时由它自己先滚过去） */
-    fun enterImageGrid(): Boolean {
-        val requester = firstImageFocusRequester ?: return false
+    fun isCoordinateVisible(
+        layoutInfo: LazyListLayoutInfo,
+        itemOffset: Int,
+        coordinates: LayoutCoordinates?
+    ): Boolean {
+        val itemRootY = runCatching { itemCoordinates[0]?.positionInRoot()?.y }
+            .getOrNull() ?: return false
+        val position = runCatching { coordinates?.positionInRoot() }.getOrNull() ?: return false
+        val size = runCatching { coordinates?.size }.getOrNull() ?: return false
+        val top = itemOffset + (position.y - itemRootY)
+        val bottom = top + size.height
+        return bottom > layoutInfo.viewportStartOffset && top < layoutInfo.viewportEndOffset
+    }
+
+    /**
+     * 转发正文短到一屏能看全、且转发的图片 / 视频已经在视口里时，正文块不再作为焦点落点：
+     * 否则从外层正文下键会先停在转发正文上，要按两次才能聚焦到图片 / 视频。
+     * 长正文与视口里还没有媒体时保持原样，仍靠它滚动查看转发内容。
+     */
+    fun shouldSkipTextBlockFocus(blockIndex: Int): Boolean {
+        val layoutInfo = listState.layoutInfo
+        val viewportHeight = layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset
+        if (viewportHeight <= 0) return false
+        val textCoordinates = blockCoordinates.getOrNull(blockIndex) ?: return false
+        val textHeight = runCatching { textCoordinates.size.height }.getOrNull() ?: return false
+        if (textHeight <= 0 || textHeight > viewportHeight) return false
+        val quoteInfo = layoutInfo.visibleItemsInfo.firstOrNull { it.key == itemKey } ?: return false
+        val quoteLayout = itemCoordinates[0] ?: return false
+        val quotePosition = runCatching { quoteLayout.positionInRoot() }.getOrNull() ?: return false
+        val imageVisible = imageBlockIndices.any { index ->
+            isCoordinateVisible(layoutInfo, quoteInfo.offset, blockCoordinates.getOrNull(index))
+        }
+        val videoVisible = article.video != null &&
+            isCoordinateVisible(layoutInfo, quoteInfo.offset, videoCoordinates[0])
+        if (!imageVisible && !videoVisible) return false
+        val textPosition = runCatching { textCoordinates.positionInRoot() }.getOrNull() ?: return false
+        val textTop = quoteInfo.offset + (textPosition.y - quotePosition.y)
+        val textBottom = textTop + textHeight
+        return textBottom > layoutInfo.viewportStartOffset &&
+            textTop < layoutInfo.viewportEndOffset
+    }
+
+    /** 把焦点交给相邻块的第一个 / 最后一个可聚焦控件 */
+    fun focusBlock(blockIndex: Int, fromBottom: Boolean) {
+        val block = contentBlocks.getOrNull(blockIndex) ?: return
+        val requester = if (fromBottom) {
+            block.lastFocusRequester(blockIndex, textBlockFocusRequesters, imageFocusRequesters)
+        } else {
+            block.firstFocusRequester(blockIndex, textBlockFocusRequesters, imageFocusRequesters)
+        } ?: return
         scope.launch { requester.requestFocusWhenAttached() }
-        return true
     }
 
-    /** 没有宫格时，正文下方的视频卡就是下键的去处 */
-    fun enterVideo(): Boolean {
-        scope.launch { videoRequester.requestFocusWhenAttached() }
-        return true
+    /** 当前块之外下一块可聚焦的块下标：跳过因媒体已可见而不再取焦的转发正文块 */
+    fun findFocusableBlock(fromIndex: Int, step: Int): Int? {
+        var index = fromIndex
+        while (index in contentBlocks.indices) {
+            val block = contentBlocks[index]
+            if (block !is DetailContentBlock.Text || !shouldSkipTextBlockFocus(index)) return index
+            index += step
+        }
+        return null
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        if (article.title.isNotBlank() || article.authorName.isNotBlank()) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (article.title.isNotBlank()) {
-                    TvText(
-                        text = article.title,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                if (article.authorName.isNotBlank()) {
-                    TvText(
-                        text = listOf(article.authorName, article.publishTime)
-                            .filter { it.isNotBlank() }
-                            .joinToString(" · "),
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                        fontSize = 14.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+    /**
+     * 引用块内上下键：与图文详情的块滚动一致，先滚出当前块没露全的部分，块边界再换到相邻块。
+     * 最后一块的下键交给内嵌视频卡 / 外层焦点搜索（页面最后一项由 [endModifier] 露出底部留白）。
+     */
+    fun handleBlockKey(blockIndex: Int, event: KeyEvent): Boolean {
+        if (event.type != KeyEventType.KeyDown) return false
+        if (event.key != Key.DirectionUp && event.key != Key.DirectionDown) return false
+        val layoutInfo = listState.layoutInfo
+        val quoteInfo = layoutInfo.visibleItemsInfo.firstOrNull { it.key == itemKey } ?: return false
+        val itemLayout = itemCoordinates[0] ?: return false
+        val blockLayout = blockCoordinates.getOrNull(blockIndex) ?: return false
+        val itemPosition = runCatching { itemLayout.positionInRoot() }.getOrNull() ?: return false
+        val blockPosition = runCatching { blockLayout.positionInRoot() }.getOrNull() ?: return false
+        // boundsInRoot 会被列表视口裁剪，块比一屏高时拿不到完整高度；size 才是块自身的真实尺寸
+        val blockHeight = blockLayout.size.height.toFloat()
+        val blockTop = quoteInfo.offset + (blockPosition.y - itemPosition.y)
+        val blockBottom = blockTop + blockHeight
+        val step = detailScrollStepPx(listState)
+        val minRemain = step * DetailScrollMinRemainRatio
+        return when (event.key) {
+            Key.DirectionUp -> {
+                val hidden = layoutInfo.viewportStartOffset - blockTop
+                when {
+                    hidden > minRemain -> {
+                        scope.launch { listState.animateDetailScrollBy(-step.coerceAtMost(hidden)) }
+                        true
+                    }
+
+                    blockIndex > 0 -> {
+                        val previous = findFocusableBlock(blockIndex - 1, step = -1)
+                        if (previous == null) {
+                            false
+                        } else {
+                            focusBlock(previous, fromBottom = true)
+                            true
+                        }
+                    }
+
+                    else -> false
                 }
             }
-        }
-        if (bodyText.isNotBlank()) {
-            TvText(
-                text = bodyText,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(
-                        if (bodyFocusRequester != null) {
-                            Modifier.focusRequester(bodyFocusRequester)
-                        } else {
-                            Modifier
-                        }
-                    )
-                    .onFocusChanged { onBodyFocusChanged(it.isFocused) }
-                    .focusable()
-                    .focusedBorder(shape = RoundedCornerShape(6.dp))
-                    .onPreviewKeyEvent { event ->
+
+            Key.DirectionDown -> {
+                val hidden = blockBottom - layoutInfo.viewportEndOffset
+                when {
+                    hidden > minRemain -> {
+                        scope.launch { listState.animateDetailScrollBy(step.coerceAtMost(hidden)) }
+                        true
+                    }
+
+                    else -> {
+                        val next = findFocusableBlock(blockIndex + 1, step = 1)
                         when {
-                            // 宫格已经露出来（正文已全部可见）：下键落到第一张图
-                            gridVisible && event.isEnterImageGridKey() -> enterImageGrid()
-                            // 正文自己还没露全：下键先在正文内部滚动
-                            onBodyPreviewKey(event) -> true
-                            // 正文滚到底后下键默认会落到宫格中间那张，这里固定落到第一张
-                            pictures.isNotEmpty() && event.isEnterImageGridKey() -> enterImageGrid()
-                            // 没有宫格时正文下方只有视频卡：下键直接交给它
-                            article.video != null && event.isEnterImageGridKey() -> enterVideo()
-                            // 正文滚到顶后上键交给外层的上一项（外层宫格的最后一张）
-                            onBodyUpAtTop != null && event.isEnterImageGridUpKey() -> {
-                                onBodyUpAtTop()
+                            next != null -> {
+                                focusBlock(next, fromBottom = false)
+                                true
+                            }
+
+                            article.video != null -> {
+                                scope.launch { videoRequester.requestFocusWhenAttached() }
                                 true
                             }
 
                             else -> false
                         }
                     }
-                    // 没有图片、没有视频时，引用正文就是这段内容的最后一个落点
-                    .then(if (pictures.isEmpty() && article.video == null) endModifier else Modifier),
-                fontSize = 18.sp,
-                lineHeight = 28.sp,
-                // 引用正文里也可能有整段 URL
-                style = TextStyle(lineBreak = LineBreak.Paragraph),
-                color = MaterialTheme.colorScheme.onSurface
-            )
+                }
+            }
+
+            else -> false
         }
-        if (pictures.isNotEmpty()) {
-            DetailImageGrid(
-                pictures = pictures,
-                imageFocusRequesters = imageFocusRequesters,
-                onFocusChanged = onFocusChanged,
-                onImageClick = onImageClick,
-                onPreviewKey = onImagePreviewKey,
-                modifier = Modifier.onGloballyPositioned { coordinates ->
-                    val bounds = coordinates.boundsInWindow()
-                    val visible = bounds.top < windowHeight && bounds.bottom > 0f
-                    if (visible != gridVisible) gridVisible = visible
-                },
-                lastRowModifier = if (article.video == null) endModifier else Modifier
-            )
-        }
-        article.video?.let { video ->
-            DetailVideoCard(
-                video = video,
-                focusRequester = videoRequester,
-                modifier = (if (lastImageEntryRequester != null) {
-                    Modifier.enterImageGridOnUp(scope) {
-                        lastImageEntryRequester.requestFocusWhenAttached()
+    }
+
+    // 内嵌视频卡上键进入图片块时落到最后一张；只有一张图时默认焦点搜索本来就只可能是它
+    val lastImageEntryRequester = (contentBlocks.lastOrNull() as? DetailContentBlock.Images)
+        ?.takeIf { it.count > 1 }
+        ?.let { imageFocusRequesters.getOrNull(it.lastIndex) }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .onGloballyPositioned { itemCoordinates[0] = it }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (article.title.isNotBlank() || article.authorName.isNotBlank()) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (article.title.isNotBlank()) {
+                        TvText(
+                            text = article.title,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
-                } else {
-                    Modifier
-                }).then(endModifier),
-                onClick = { onVideoClick(video.aid) }
-            )
+                    if (article.authorName.isNotBlank()) {
+                        TvText(
+                            text = listOf(article.authorName, article.publishTime)
+                                .filter { it.isNotBlank() }
+                                .joinToString(" · "),
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+            contentBlocks.forEachIndexed { blockIndex, block ->
+                when (block) {
+                    is DetailContentBlock.Text -> {
+                        val requester = textBlockFocusRequesters.getOrNull(blockIndex)
+                        TvText(
+                            text = block.text,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .onGloballyPositioned { coordinates ->
+                                    blockCoordinates[blockIndex] = coordinates
+                                }
+                                .then(
+                                    if (requester != null) {
+                                        Modifier.focusRequester(requester)
+                                    } else {
+                                        Modifier
+                                    }
+                                )
+                                .focusProperties {
+                                    canFocus = !shouldSkipTextBlockFocus(blockIndex)
+                                }
+                                .onFocusChanged { onBodyFocusChanged(it.isFocused) }
+                                .focusable()
+                                .focusedBorder(shape = RoundedCornerShape(6.dp))
+                                .onPreviewKeyEvent { event -> handleBlockKey(blockIndex, event) }
+                                // 没有后续图片块、也没有视频时，引用正文就是这段内容的最后一个落点
+                                .then(
+                                    if (article.video == null && blockIndex == contentBlocks.lastIndex) {
+                                        endModifier
+                                    } else {
+                                        Modifier
+                                    }
+                                ),
+                            fontSize = 18.sp,
+                            lineHeight = 28.sp,
+                            // 引用正文里也可能有整段 URL
+                            style = TextStyle(lineBreak = LineBreak.Paragraph),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+
+                    is DetailContentBlock.Images -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .onGloballyPositioned { coordinates ->
+                                    blockCoordinates[blockIndex] = coordinates
+                                }
+                        ) {
+                            DetailImageGrid(
+                                pictures = pictures,
+                                imageFocusRequesters = imageFocusRequesters,
+                                onFocusChanged = onFocusChanged,
+                                onImageClick = onImageClick,
+                                startIndex = block.startIndex,
+                                count = block.count,
+                                onPreviewKey = { event -> handleBlockKey(blockIndex, event) },
+                                lastRowModifier = if (
+                                    article.video == null && blockIndex == contentBlocks.lastIndex
+                                ) {
+                                    endModifier
+                                } else {
+                                    Modifier
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+            article.video?.let { video ->
+                DetailVideoCard(
+                    video = video,
+                    focusRequester = videoRequester,
+                    modifier = Modifier
+                        .onGloballyPositioned { coordinates -> videoCoordinates[0] = coordinates }
+                        .then(
+                            if (lastImageEntryRequester != null) {
+                                Modifier.enterImageGridOnUp(scope) {
+                                    lastImageEntryRequester.requestFocusWhenAttached()
+                                }
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .then(endModifier),
+                    onClick = { onVideoClick(video.aid) }
+                )
+            }
         }
     }
 }

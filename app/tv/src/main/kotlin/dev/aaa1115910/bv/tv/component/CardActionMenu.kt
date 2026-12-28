@@ -36,6 +36,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import dev.aaa1115910.bv.player.component.TvText
+import dev.aaa1115910.bv.util.invalidateDrawOnRecompose
 
 /**
  * 卡片操作菜单的菜单项
@@ -92,6 +93,7 @@ fun CardActionMenu(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .invalidateDrawOnRecompose()
                 .onPreviewKeyEvent { event ->
                     when {
                         event.type == KeyEventType.KeyDown -> {

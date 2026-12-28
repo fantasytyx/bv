@@ -526,6 +526,8 @@ fun VideoPlayerController(
             }
             if (native.isLongPress) {
                 if (shortcutLongPressedKey == canonicalKey) {
+                    // 长按未绑定操作时，左/右键等持续按键的交由内置快退/快进处理
+                    if (isRepeatBuiltIn && longAction == null) return false
                     return longAction != null || managed || isPlayPauseBuiltIn
                 }
                 shortcutLongPressedKey = canonicalKey
@@ -539,6 +541,7 @@ fun VideoPlayerController(
                     performPlayerShortcut(longAction, true)
                     return true
                 }
+                if (isRepeatBuiltIn) return false
                 return isPlayPauseBuiltIn || shortAction != null || doubleAction != null
             }
             // 首次按下：短按/双击绑定的按键直接吞掉；仅长按绑定且原本在按下时触发动作的按键
@@ -764,16 +767,16 @@ fun VideoPlayerController(
         if (isLongPressSpeedUp) {
             Box(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 6.dp)
+                    .align(Alignment.BottomEnd)
+                    .padding(bottom = 28.dp, end = 20.dp)
                     .clip(MaterialTheme.shapes.extraLarge)
-                    .background(Color.Black.copy(alpha = 0.2f))
+                    .background(Color.Black.copy(alpha = 0.25f))
             ) {
                 TvText(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                     text = "${videoPlayerConfigData.longPressSpeed}x 加速播放中",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.55f)
+                    color = Color.White.copy(alpha = 0.65f)
                 )
             }
         }

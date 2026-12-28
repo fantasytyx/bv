@@ -166,19 +166,38 @@ data class PlayUrlData(
 )
 
 /**
- * `/ogv/player/playview` 的响应体，除 [videoInfo] / [videoExtra] 外其余字段暂未使用
+ * `/ogv/player/playview` 的响应体，除 [videoInfo] / [videoExtra] / [supplement] 外其余字段暂未使用
  */
 @Serializable
 data class OgvPlayViewData(
     @SerialName("video_info")
     val videoInfo: PlayUrlData,
     @SerialName("video_extra")
-    val videoExtra: OgvVideoExtra = OgvVideoExtra()
+    val videoExtra: OgvVideoExtra = OgvVideoExtra(),
+    @SerialName("supplement")
+    val supplement: OgvSupplement = OgvSupplement()
 ) {
     @Serializable
     data class OgvVideoExtra(
         @SerialName("clip_info")
         val clipInfo: List<OgvClipInfo> = emptyList()
+    )
+}
+
+/**
+ * 上报播放历史心跳时要用到的 season 信息（`sub_type` = season_type，`sid` = season_id）
+ */
+@Serializable
+data class OgvSupplement(
+    @SerialName("ogv_season_info")
+    val ogvSeasonInfo: OgvSeasonInfo? = null
+) {
+    @Serializable
+    data class OgvSeasonInfo(
+        @SerialName("season_id")
+        val seasonId: Int = 0,
+        @SerialName("season_type")
+        val seasonType: Int = 0
     )
 }
 

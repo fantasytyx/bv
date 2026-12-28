@@ -1,7 +1,7 @@
 package dev.aaa1115910.bv.tv.screens.user
 
 import android.view.KeyEvent as AndroidKeyEvent
-import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -78,6 +78,8 @@ fun DynamicWaterfall(
     var viewportHeightPx by remember { mutableIntStateOf(0) }
     var pendingAnchor by remember { mutableStateOf<GridItemBox?>(null) }
     var pendingDirection by remember { mutableStateOf<GridVertical?>(null) }
+    var pendingScrollInProgress by remember { mutableStateOf(false) }
+    var pendingScrollToken by remember { mutableIntStateOf(0) }
     val verticalSpacingPx = with(density) { verticalItemSpacing.roundToPx() }
 
     fun itemBoxes(): List<GridItemBox> = state.layoutInfo.visibleItemsInfo.map {
@@ -99,9 +101,11 @@ fun DynamicWaterfall(
         return cards.none { it.left < current.left }
     }
 
-    // 上下移动时目标卡可能还没组合出来：先滚过「当前卡高 + 间距」，等 layout 更新后再把焦点交给同列那张卡
+    // 上下移动时目标卡可能还没组合出来：先动画滚过「卡高 + 间距」，等滚动结束、layout 更新后
+    // 再把焦点交给同列那张卡
     LaunchedEffect(state) {
-        snapshotFlow { itemBoxes() }.collect { boxes ->
+        snapshotFlow { if (pendingScrollInProgress) emptyList() else itemBoxes() }.collect { boxes ->
+            if (boxes.isEmpty()) return@collect
             val anchor = pendingAnchor ?: return@collect
             val direction = pendingDirection ?: return@collect
             val target = sameColumnNeighbor(anchor, boxes, direction) ?: return@collect
@@ -128,6 +132,8 @@ fun DynamicWaterfall(
             // 目标卡一直没组合出来时，残留的锚点会在下一次布局变化时劫持焦点，这里先作废
             pendingAnchor = null
             pendingDirection = null
+            pendingScrollInProgress = false
+            pendingScrollToken++
             val boxes = itemBoxes()
             val current = boxes.firstOrNull { it.index == focusedIndex } ?: return@verticalKey false
             val canScroll = when (direction) {
@@ -150,7 +156,7 @@ fun DynamicWaterfall(
                     pendingAnchor = null
                     pendingDirection = null
                     scope.launch {
-                        state.scrollBy(
+                        state.animateScrollBy(
                             (revealScrollStep(viewportHeightPx) * direction.step).toFloat()
                         )
                     }
@@ -158,14 +164,22 @@ fun DynamicWaterfall(
                 }
 
                 VerticalMove.ScrollToNeighbour -> {
-                    // 滚过「卡高 + 间距」，让同列下一张卡落到当前卡的位置，再由 layout 变化复焦
+                    // 动画滚过「卡高 + 间距」，让同列下一张卡落到当前卡的位置，滚动结束后再复焦
                     val step = verticalScrollStep(current, verticalSpacingPx)
                     pendingAnchor = current.copy(
                         top = current.top - step * direction.step,
                         bottom = current.bottom - step * direction.step
                     )
                     pendingDirection = direction
-                    scope.launch { state.scrollBy((step * direction.step).toFloat()) }
+                    pendingScrollInProgress = true
+                    val token = ++pendingScrollToken
+                    scope.launch {
+                        try {
+                            state.animateScrollBy((step * direction.step).toFloat())
+                        } finally {
+                            if (pendingScrollToken == token) pendingScrollInProgress = false
+                        }
+                    }
                     true
                 }
 

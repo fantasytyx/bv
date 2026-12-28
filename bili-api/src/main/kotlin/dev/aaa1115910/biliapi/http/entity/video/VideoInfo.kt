@@ -289,6 +289,7 @@ data class Premiere(
  * @param vid 站外视频vid	仅站外视频有效
  * @param weblink 站外视频跳转url 仅站外视频有效
  * @param dimension 当前分P分辨率 部分较老视频无分辨率值
+ * @param firstFrame 分P封面（首帧图）
  */
 @Serializable
 data class VideoPage(
@@ -299,7 +300,9 @@ data class VideoPage(
     val duration: Int,
     val vid: String,
     val weblink: String,
-    val dimension: Dimension
+    val dimension: Dimension,
+    @SerialName("first_frame")
+    val firstFrame: String? = null
 )
 
 /**

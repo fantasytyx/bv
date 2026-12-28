@@ -215,7 +215,7 @@ fun VideoPlayerV3Screen(
         VideoUserActionManager.ensureStateLoaded(
             aid = currentAid,
             uid = prefsSnapshot.uid,
-            resourceType = if (playerViewModel.fromSeason) FavoriteResourceType.Pgc else FavoriteResourceType.Video
+            resourceType = if (playerViewModel.isPgcContent) FavoriteResourceType.Pgc else FavoriteResourceType.Video
         )
     }
 
@@ -390,7 +390,7 @@ fun VideoPlayerV3Screen(
             favorite = playerViewModel.favorite,
             upName = playerViewModel.upName,
             pubTime = playerViewModel.pubTime,
-            fromSeason = playerViewModel.fromSeason,
+            fromSeason = playerViewModel.isPgcContent,
             isFollowingUp = playerViewModel.isFollowingUp,
             isVerticalVideo = playerViewModel.isVerticalVideo,
             isLive = playerViewModel.isLive,
@@ -440,7 +440,7 @@ fun VideoPlayerV3Screen(
             incognitoMode = prefsSnapshot.incognitoMode,
             hasPreloadedVideoList = playerViewModel.preloadedVideoList.isNotEmpty(),
             hasRelatedVideos = playerViewModel.relatedVideos.isNotEmpty(),
-            fromSeason = playerViewModel.fromSeason,
+            fromSeason = playerViewModel.isPgcContent,
             showDanmaku = playerViewModel.showDanmaku,
             showRelatedVideos = playerViewModel.showRelatedVideos,
             showRelatedRooms = playerViewModel.showRelatedRooms,
@@ -632,17 +632,17 @@ fun VideoPlayerV3Screen(
                     // 找出下一个推荐视频（非充电、非播放过的aid）
                     val candidates = playerViewModel.relatedVideos
                         .filter { related -> !related.isChargingArc && !PlayedAidsCache.hasPlayed(related.avid) }
-                    val nextRelatedVideo = if (!playerViewModel.fromSeason && candidates.isNotEmpty()) candidates.random() else null
+                    val nextRelatedVideo = if (!playerViewModel.isPgcContent && candidates.isNotEmpty()) candidates.random() else null
 
                     // 找出预加载列表的下一个
                     val preloaded = playerViewModel.preloadedVideoList
                     val preloadIndex = playerViewModel.resolveLastPreloadedVideoIndex()
-                    val nextPreloaded = if (!playerViewModel.fromSeason && preloadIndex >= 0 && preloadIndex + 1 < preloaded.size) {
+                    val nextPreloaded = if (!playerViewModel.isPgcContent && preloadIndex >= 0 && preloadIndex + 1 < preloaded.size) {
                         preloaded[preloadIndex + 1]
                     } else null
 
                     // 找出预加载列表的上一个（逆序模式用）
-                    val prevPreloaded = if (!playerViewModel.fromSeason && preloadIndex > 0) {
+                    val prevPreloaded = if (!playerViewModel.isPgcContent && preloadIndex > 0) {
                         preloaded[preloadIndex - 1]
                     } else null
 
@@ -710,7 +710,7 @@ fun VideoPlayerV3Screen(
                                     PlayedAidsCache.markPlayed(nextVideo.aid)
                                     playerViewModel.title = nextVideo.title
                                     playerViewModel.partTitle = nextVideo.partTitle
-                                    if (nextVideo.seasonId == null && playerViewModel.currentAid != nextVideo.aid) {
+                                    if (nextVideo.seasonId == null && nextVideo.epid == null && playerViewModel.currentAid != nextVideo.aid) {
                                         VideoInfoActivity.actionStart(
                                             context = context,
                                             aid = nextVideo.aid,
@@ -772,7 +772,7 @@ fun VideoPlayerV3Screen(
                             try {
                                 autoActionTipText = "播放结束，即将退出"
                                 autoActionTipVisible = true
-                                delay(1380)
+                                delay(1200)
                                 autoActionTipVisible = false
                                 if (autoActionCountdownJob != null) {
                                     autoActionCountdownJob = null
@@ -797,7 +797,7 @@ fun VideoPlayerV3Screen(
                             PlayedAidsCache.markPlayed(videoListItem.aid)
                             if (videoListItem is VideoListInteractiveNode) {
                                 playerViewModel.playInteractiveOption(videoListItem)
-                            } else if (videoListItem.seasonId == null && playerViewModel.currentAid != videoListItem.aid) {
+                            } else if (videoListItem.seasonId == null && videoListItem.epid == null && playerViewModel.currentAid != videoListItem.aid) {
                                 playerViewModel.title = videoListItem.title
                                 playerViewModel.partTitle = videoListItem.partTitle
                                 VideoInfoActivity.actionStart(
@@ -988,7 +988,7 @@ fun VideoPlayerV3Screen(
                     if (prefsSnapshot.isLogin && playerViewModel.currentAid > 0) {
                         // PGC 的收藏走 season 资源类型，点赞/投币/稍后再看仍用条目 aid
                         val userActionResourceType =
-                            if (playerViewModel.fromSeason) FavoriteResourceType.Pgc else FavoriteResourceType.Video
+                            if (playerViewModel.isPgcContent) FavoriteResourceType.Pgc else FavoriteResourceType.Video
                         // 增加操作：点赞、收藏、投币。通过 focusMap 获取 focusRequester 并在 onFocusChanged 回调时通知 controller
                         val likeFocus = focusMap[UserActionKey.Like]
                         val favFocus = focusMap[UserActionKey.Favorite]
@@ -1234,7 +1234,7 @@ fun VideoPlayerV3Screen(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth(),
-                visible = playerViewModel.showRelatedVideos && !playerViewModel.isLive && !playerViewModel.fromSeason,
+                visible = playerViewModel.showRelatedVideos && !playerViewModel.isLive && !playerViewModel.isPgcContent,
                 enter = expandVertically(),
                 exit = shrinkVertically(),
                 label = "RelatedVideosForPlayer"

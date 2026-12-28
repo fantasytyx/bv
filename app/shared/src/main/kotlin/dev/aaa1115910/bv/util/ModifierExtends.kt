@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.material3.ShapeDefaults
 import androidx.compose.runtime.getValue
@@ -16,11 +17,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusState
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 
@@ -59,6 +66,35 @@ fun Modifier.focusedBorder(
             color = borderColor,
             shape = shape
         )
+}
+
+/**
+ * 获取到焦点时显示 [border]，边框按 [inset] 绘制在内容外侧
+ */
+fun Modifier.focusedBorder(
+    border: BorderStroke,
+    shape: Shape = ShapeDefaults.Large,
+    inset: Dp = 0.dp
+): Modifier = composed {
+    var hasFocus by remember { mutableStateOf(false) }
+
+    onFocusChanged { hasFocus = it.hasFocus }
+        .drawWithCache {
+            val insetPx = inset.toPx()
+            val outline = shape.createOutline(
+                size = Size(size.width + insetPx * 2, size.height + insetPx * 2),
+                layoutDirection = layoutDirection,
+                density = this
+            )
+            val stroke = Stroke(width = border.width.toPx())
+            onDrawWithContent {
+                drawContent()
+                if (!hasFocus) return@onDrawWithContent
+                translate(left = -insetPx, top = -insetPx) {
+                    drawOutline(outline, border.brush, style = stroke)
+                }
+            }
+        }
 }
 
 /**

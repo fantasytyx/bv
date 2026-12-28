@@ -44,7 +44,7 @@ fun sameColumnNeighbor(
     }
 }
 
-/** 同列下一张卡还没组合出来时，向下滚过「当前卡高 + 间距」正好把它带到当前位置 */
+/** 同列下一张卡还没组合出来时，滚过「当前卡高 + 间距」，让它落到当前卡的位置 */
 fun verticalScrollStep(current: GridItemBox, spacing: Int): Int = current.height + spacing
 
 /**

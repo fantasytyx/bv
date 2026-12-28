@@ -57,6 +57,7 @@ import dev.aaa1115910.bv.network.entity.Release
 import dev.aaa1115910.bv.ui.theme.BVTheme
 import dev.aaa1115910.bv.util.fException
 import dev.aaa1115910.bv.util.fInfo
+import dev.aaa1115910.bv.util.invalidateDrawOnRecompose
 import dev.aaa1115910.bv.util.toMBString
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.content.ProgressListener
@@ -248,6 +249,7 @@ private fun UpdateDialogContent(
 
     AlertDialog(
         modifier = modifier
+            .invalidateDrawOnRecompose()
             .width(weight)
             .heightIn(max = maxHeight),
         onDismissRequest = { onHideDialog() },

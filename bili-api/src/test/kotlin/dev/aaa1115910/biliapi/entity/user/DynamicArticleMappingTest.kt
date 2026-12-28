@@ -50,6 +50,33 @@ class DynamicArticleMappingTest {
     }
 
     @Test
+    fun `article opus placeholder turns into an image paragraph after the text`() {
+        val payload = requireNotNull(javaClass.getResourceAsStream("/dynamic-article-opus.json"))
+            .bufferedReader()
+            .use { it.readText() }
+        val dynamic = DynamicItem.fromDynamicItem(json.decodeFromString<HttpDynamicItem>(payload))
+
+        val article = ArticleViewData.fromDynamic(dynamic)
+
+        assertEquals(2, article.paragraphs.size)
+        assertEquals(
+            "B站这个密令靠谱，我自己用好久了\n" +
+                "现在还时不时发个大红包，经常点外卖的，\n" +
+                "用这个密令越用越大！\n" +
+                "美团/淘宝APP闪购嗖：233233",
+            article.bodyText
+        )
+        val image = article.paragraphs[1]
+        assertEquals(
+            "https://i0.hdslb.com/bfs/new_dyn/5b449b93edd0dd2495d29f0750bc9145409793037.png",
+            image.imageUrl
+        )
+        assertEquals(1078, image.imageWidth)
+        assertEquals(606, image.imageHeight)
+        assertEquals(0, image.imageGroup)
+    }
+
+    @Test
     fun `legacy article dynamic keeps the major article module`() {
         val webItem = json.decodeFromString<HttpDynamicItem>(
             """{"id_str":"3","type":"DYNAMIC_TYPE_ARTICLE","basic":{"comment_type":12,"comment_id_str":"53842372"},

@@ -31,6 +31,7 @@ import dev.aaa1115910.bv.tv.component.settings.SettingListItem
 import dev.aaa1115910.bv.tv.screens.settings.SettingsMenuNavItem
 import dev.aaa1115910.bv.util.LogCatcherUtil
 import dev.aaa1115910.bv.util.fInfo
+import dev.aaa1115910.bv.util.invalidateDrawOnRecompose
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -225,7 +226,7 @@ private fun ConfirmDeleteDialog(
             modifier = modifier,
             onDismissRequest = onHideDialog,
             title = { TvText(text = "清除$content") },
-            text = { TvText(text = "${size / 1024 / 1024} MB") },
+            text = { TvText(modifier = Modifier.invalidateDrawOnRecompose(), text = "${size / 1024 / 1024} MB") },
             confirmButton = {
                 Button(onClick = {
                     clearFiles()

@@ -8,7 +8,7 @@ plugins {
 android {
     namespace = "${AppConfiguration.appId}.player.core"
     compileSdk = AppConfiguration.compileSdk
-    ndkVersion = "27.3.13750724"
+    ndkVersion = AppConfiguration.ndkVersion
 
     defaultConfig {
         minSdk = AppConfiguration.minSdk
@@ -22,7 +22,7 @@ android {
 
         externalNativeBuild {
             cmake {
-                arguments += "-DANDROID_STL=c++_shared"
+                arguments += "-DANDROID_STL=c++_static"
             }
         }
     }

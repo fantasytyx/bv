@@ -26,12 +26,20 @@ import androidx.tv.material3.Surface
 /**
  * 列表卡片的统一聚焦样式：描边 + 内边距 + 内容区反色，不放大。
  *
- * 描边占有一半宽度在内侧，[ContentPadding] 需要比描边的一半更宽，露出的部分即
- * 描边与内容之间的间隙（显示列表背景）。反色背景只铺在内容区，不铺到间隙里。
+ * 反色背景只铺在内容区，不铺到间隙里。
  */
 object CardFocusDefaults {
-    val BorderWidth = 2.dp
-    val ContentPadding = BorderWidth / 2 + 2.dp
+    val Border
+        @Composable get() = ClickableSurfaceDefaults.border(
+            focusedBorder = Border(
+                border = BorderStroke(
+                    width = 2.dp,
+                    color = MaterialTheme.colorScheme.border
+                ),
+                shape = MaterialTheme.shapes.medium,
+                inset = 2.dp
+            )
+        )
     val Scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1f)
 }
 
@@ -70,21 +78,11 @@ fun CardFocusSurface(
         tonalElevation = tonalElevation,
         shape = ClickableSurfaceDefaults.shape(shape = shape),
         scale = CardFocusDefaults.Scale,
-        border = ClickableSurfaceDefaults.border(
-            border = Border(
-                border = BorderStroke(CardFocusDefaults.BorderWidth, unfocusedBorderColor ?: Color.Transparent),
-                shape = shape
-            ),
-            focusedBorder = Border(
-                border = BorderStroke(CardFocusDefaults.BorderWidth, MaterialTheme.colorScheme.border),
-                shape = shape
-            )
-        ),
+        border = CardFocusDefaults.Border,
         interactionSource = interactionSource
     ) {
         Box(
             modifier = Modifier
-                .padding(CardFocusDefaults.ContentPadding)
                 .then(
                     if (showFocusState) {
                         Modifier.background(inverseContainerColor, shape)

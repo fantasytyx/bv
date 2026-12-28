@@ -64,20 +64,7 @@ data class ArticleViewData(
                 dynamic.bodyText,
                 dynamic.blocked?.hintMessage
             ).firstOrNull { !it.isNullOrBlank() }.orEmpty().trim()
-            val paragraphs = buildList {
-                if (text.isNotBlank()) add(ArticleParagraph(text = text))
-                // 动态的图片是同一个图集，共用一个图片组（详情页按宫格展示）
-                images.filter { it.url.isNotBlank() }.forEach {
-                    add(
-                        ArticleParagraph(
-                            imageUrl = it.url,
-                            imageGroup = 0,
-                            imageWidth = it.width,
-                            imageHeight = it.height
-                        )
-                    )
-                }
-            }
+            val paragraphs = buildDynamicParagraphs(text, images)
 
             return ArticleViewData(
                 id = dynamic.id.orEmpty(),
@@ -187,6 +174,70 @@ data class ArticleViewData(
         }
     }
 }
+
+/** 动态详情把图文里的图片压进正文时用的占位符（如 `...[图片]`） */
+private const val DynamicImagePlaceholder = "[图片]"
+
+/**
+ * 把动态正文与图片还原成可混排的段落。
+ *
+ * 动态详情接口不提供图片在正文里的真实段落顺序，但正文会用 `[图片]` 占位符标出图片位置；
+ * 按占位符把正文切开、把动态自带的图片依次填回对应位置，不额外请求 opus 详情也能图文混排。
+ * 没有占位符（或接口没下发图片）时保持旧结构：正文一段 + 全部图片共用一个图片组。
+ */
+private fun buildDynamicParagraphs(text: String, images: List<Picture>): List<ArticleParagraph> {
+    val pictures = images.filter { it.url.isNotBlank() }
+    if (pictures.isEmpty()) {
+        return if (text.isBlank()) emptyList() else listOf(ArticleParagraph(text = text))
+    }
+    val placeholderCount = text.split(DynamicImagePlaceholder).size - 1
+    if (placeholderCount == 0) {
+        return buildList {
+            if (text.isNotBlank()) add(ArticleParagraph(text = text))
+            // 动态的图片是同一个图集，共用一个图片组（详情页按宫格展示）
+            pictures.forEach { add(it.toArticleParagraph(imageGroup = 0)) }
+        }
+    }
+
+    val paragraphs = mutableListOf<ArticleParagraph>()
+    var imageCursor = 0
+    var imageGroup = 0
+    var placeholderIndex = 0
+    var textStart = 0
+    var placeholderStart = text.indexOf(DynamicImagePlaceholder)
+    while (placeholderStart >= 0) {
+        val segment = text.substring(textStart, placeholderStart).trim()
+        if (segment.isNotEmpty()) paragraphs += ArticleParagraph(text = segment)
+        val remainingPlaceholders = placeholderCount - placeholderIndex - 1
+        val remainingImages = pictures.size - imageCursor
+        val take = when {
+            remainingImages <= 0 -> 0
+            // 图片比占位符多：前面的占位符各放一张，剩余图片归最后一个占位符（同一图集按宫格展示）
+            remainingPlaceholders == 0 -> remainingImages
+            else -> 1
+        }
+        repeat(take) { offset ->
+            paragraphs += pictures[imageCursor + offset].toArticleParagraph(imageGroup = imageGroup)
+        }
+        if (take > 0) {
+            imageCursor += take
+            imageGroup++
+        }
+        placeholderIndex++
+        textStart = placeholderStart + DynamicImagePlaceholder.length
+        placeholderStart = text.indexOf(DynamicImagePlaceholder, textStart)
+    }
+    val tail = text.substring(textStart).trim()
+    if (tail.isNotEmpty()) paragraphs += ArticleParagraph(text = tail)
+    return paragraphs
+}
+
+private fun Picture.toArticleParagraph(imageGroup: Int) = ArticleParagraph(
+    imageUrl = url,
+    imageGroup = imageGroup,
+    imageWidth = width,
+    imageHeight = height
+)
 
 private fun OpusDetailText.toPlainText(): String = nodes.joinToString(separator = "") { node ->
     node.word?.words?.takeIf { it.isNotEmpty() }

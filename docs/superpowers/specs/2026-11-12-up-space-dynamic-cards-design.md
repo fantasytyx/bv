@@ -29,6 +29,7 @@
 | v18 | 修正图文/动态详情正文的上下键手感：**回弹**的根因是聚焦新块时 bring-into-view 把内容对齐到视口 30% 处，于是「按键滚过去 → 聚焦 → 又被拽回来一段」，且 `animateScrollToItem` 还会整屏跳；现改为「只要目标还有一部分在视口里就不滚」（`DetailBringIntoViewSpec`）、边界换项时瞬移一个步长再请求焦点（`focusItem`）。步长从固定 120px 改为**视口高度的固定比例**（`DetailScrollStepRatio`）并换成 120ms 匀速动画，剩余量不到「步长 × `DetailScrollMinRemainRatio`」时直接换项（不再出现只滚 1~2 像素的废按键）。滚动停下后按 `focusedItemIndex` 把滑出视口的焦点拉回最近的可见项，高亮与 OK 始终有落点 |
 | v19 | 文章动态（`DYNAMIC_TYPE_ARTICLE` + `MAJOR_TYPE_OPUS`）的点击路由改为**图文详情**：新版「投稿了文章」本身就是一条 opus，`id_str` 即 opus id（`jump_url` 为 `/opus/{id_str}`），`opusId()` 统一判定。旧版专栏动态（`major.article`、`/read/cv…`）在 opus 详情接口里 `data.item` 为 null，仍进动态详情（提供「打开专栏」）；充电专属动态同样留在动态详情 |
 | v20 | 动态详情页支持**图文混排**：文章动态补请求一次 opus 详情（`getSpaceArticle`），用 `buildDetailContentBlocks` 按段落把正文与图片交替渲染，替掉原先「拼好的 `[图片]` 占位文本 + 图片全部堆在正文下面」；每个文字块、图片块各自是列表项（可聚焦、可开大图），上下键在块边界显式换块（`focusArticleBlock`）。取不到 opus 内容的旧版专栏保持原渲染 |
+| v21 | 动态详情页补上文章详情页 v17 同类的「加载/内容」切帧保护：`LoadingTip` 在 `appearDelayMillis <= 0` 时初始就可见（首帧直接画转圈，不再先空一帧），加载态改用 `LoadingTip(appearDelayMillis = 0L)`；内容态淡入（`AnimatedVisibility` + `fadeIn(240ms)`），「加载中 → 内容」切帧被丢后仍有后续重绘。修复转发动态等打开详情页后整页空白、要按一下遥控器按键才显示内容的问题 |
 
 ## 1. 背景与目标
 

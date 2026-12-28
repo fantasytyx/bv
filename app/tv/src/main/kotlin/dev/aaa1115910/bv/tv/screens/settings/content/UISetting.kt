@@ -79,6 +79,7 @@ import dev.aaa1115910.bv.tv.util.saveDrawerNavConfigs
 import dev.aaa1115910.bv.ui.theme.BVTheme
 import dev.aaa1115910.bv.util.Prefs
 import dev.aaa1115910.bv.util.collectAsStateLazily
+import dev.aaa1115910.bv.util.invalidateDrawOnRecompose
 import dev.aaa1115910.bv.util.requestFocus
 import dev.aaa1115910.bv.util.toast
 import kotlin.math.roundToInt
@@ -375,6 +376,7 @@ private fun UIDensityDialog(
                             .focusRequester(focusRequester)
                             .focusable()
                             .fillMaxWidth()
+                            .invalidateDrawOnRecompose()
                             .onPreviewKeyEvent {
                                 if (it.key == Key.DirectionUp || it.key == Key.DirectionDown) {
                                     if (it.type == KeyEventType.KeyDown) {
@@ -415,7 +417,7 @@ fun ThemeTypeDialog(
             onDismissRequest = { onHideDialog() },
             title = { TvText(text = stringResource(R.string.settings_ui_theme_type_title)) },
             text = {
-                Column {
+                Column(modifier = Modifier.invalidateDrawOnRecompose()) {
                     ThemeType.entries.forEach {
                         ListItem(
                             selected = themeType == it,
@@ -452,7 +454,7 @@ fun InterfaceModeDialog(
             onDismissRequest = { onHideDialog() },
             title = { TvText(text = stringResource(R.string.settings_ui_interface_mode_title)) },
             text = {
-                Column {
+                Column(modifier = Modifier.invalidateDrawOnRecompose()) {
                     InterfaceMode.entries.forEach {
                         ListItem(
                             selected = interfaceMode == it,
@@ -489,7 +491,7 @@ fun NavSwitchModeDialog(
             onDismissRequest = { onHideDialog() },
             title = { TvText(text = stringResource(R.string.settings_ui_nav_switch_mode_title)) },
             text = {
-                Column {
+                Column(modifier = Modifier.invalidateDrawOnRecompose()) {
                     NavSwitchMode.entries.forEach {
                         ListItem(
                             selected = navSwitchMode == it,
@@ -599,6 +601,7 @@ private fun HomeNavItemsEditDialog(
                 modifier = Modifier
                     .focusRequester(focusRequester)
                     .focusable()
+                    .invalidateDrawOnRecompose()
                     .onPreviewKeyEvent {
                         if (it.type == KeyEventType.KeyDown) {
                             when (it.key) {
@@ -748,6 +751,7 @@ private fun UgcNavItemsEditDialog(
                 modifier = Modifier
                     .focusRequester(focusRequester)
                     .focusable()
+                    .invalidateDrawOnRecompose()
                     .onPreviewKeyEvent {
                         if (it.type == KeyEventType.KeyDown) {
                             when (it.key) {
@@ -859,6 +863,7 @@ private fun PgcNavItemsEditDialog(
                 modifier = Modifier
                     .focusRequester(focusRequester)
                     .focusable()
+                    .invalidateDrawOnRecompose()
                     .onPreviewKeyEvent {
                         if (it.type == KeyEventType.KeyDown) {
                             when (it.key) {
@@ -970,6 +975,7 @@ private fun DynamicsNavItemsEditDialog(
                 modifier = Modifier
                     .focusRequester(focusRequester)
                     .focusable()
+                    .invalidateDrawOnRecompose()
                     .onPreviewKeyEvent {
                         if (it.type == KeyEventType.KeyDown) {
                             when (it.key) {
@@ -1266,6 +1272,7 @@ private fun LiveNavItemsEditDialog(
                 modifier = Modifier
                     .focusRequester(focusRequester)
                     .focusable()
+                    .invalidateDrawOnRecompose()
                     .onPreviewKeyEvent {
                         if (it.type == KeyEventType.KeyDown) {
                             when (it.key) {
@@ -1384,6 +1391,7 @@ private fun DrawerNavItemsEditDialog(
                 modifier = Modifier
                     .focusRequester(focusRequester)
                     .focusable()
+                    .invalidateDrawOnRecompose()
                     .onPreviewKeyEvent {
                         if (it.type == KeyEventType.KeyDown) {
                             when (it.key) {

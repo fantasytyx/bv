@@ -80,7 +80,10 @@ data class UgcSeason(
                 @SerialName("is_chargeable_season")
                 val isChargeableSeason: Boolean,
                 @SerialName("is_blooper")
-                val isBlooper: Boolean
+                val isBlooper: Boolean,
+                /** 指向番剧/影视播放页，UGC 壳的 PGC 稿件才有 */
+                @SerialName("redirect_url")
+                val redirectUrl: String? = null
             ) {
                 @Serializable
                 data class Author(

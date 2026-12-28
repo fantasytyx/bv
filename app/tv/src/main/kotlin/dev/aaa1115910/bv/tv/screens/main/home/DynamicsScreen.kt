@@ -247,6 +247,19 @@ fun DynamicsScreen(
                     .onFocusChanged { contentHasFocus = it.hasFocus }
             ) {
                 if (dynamicViewModel.isLogin) {
+                    // 换数据源（刷新 / 切换 UP）或切到还没加载过的 tab 时由这里拉首屏。
+                    // 视频列表为空时网格不在组合里，LoadMoreWhenNotScrollable 读到的
+                    // canScrollForward 还是上一次布局的旧值，不会再触发加载
+                    LaunchedEffect(feed, currentTab) {
+                        when (currentTab) {
+                            DynamicsTopNavItem.Video -> if (feed.videos.isEmpty()) {
+                                dynamicViewModel.loadMoreVideos()
+                            }
+                            DynamicsTopNavItem.All -> if (feed.items.isEmpty()) {
+                                dynamicViewModel.loadMoreItems()
+                            }
+                        }
+                    }
                     when (currentTab) {
                         DynamicsTopNavItem.Video -> {
                             // 换数据源时回到顶部。挂在本 tab 的组合里：列表此时已布局，
@@ -414,34 +427,36 @@ fun DynamicsScreen(
                             paging = feed.itemPaging,
                             onLoadMore = dynamicViewModel::loadMoreItems
                         )
-                        DynamicWaterfall(
-                            items = feed.items,
-                            state = allState,
-                            onItemClick = {
-                                openDynamic(context, it, videoInfoRepository, feed.items)
-                            },
-                            onLoadMore = dynamicViewModel::loadMoreItems,
-                            modifier = Modifier.fillMaxSize(),
-                            // 面板可见时同样把左右之间的间距收到一半（面板 5dp + 这里 12dp）
-                            contentPadding = if (showPanel) {
-                                PaddingValues(start = 12.dp, top = 24.dp, end = 24.dp, bottom = 24.dp)
-                            } else {
-                                PaddingValues(24.dp)
-                            },
-                            // 面板占掉左侧宽度后卡片变窄，列间距也跟着收一半，把宽度还给卡片
-                            horizontalSpacing = if (showPanel) 16.dp else 24.dp,
-                            onItemLongClick = { menuDynamic = it },
-                            leftEdgeFocusRequester = panelFocusRequester.takeIf { showPanel },
-                            footerFocusable = feed.itemPaging.error != null,
-                            footer = {
-                                SpaceContentStatus(
-                                    loading = feed.itemPaging.statusLoading(allState),
-                                    error = feed.itemPaging.error,
-                                    hasMore = feed.itemPaging.hasMore,
-                                    onRetry = dynamicViewModel::loadMoreItems
-                                )
-                            }
-                        )
+                        ProvideListBringIntoViewSpec(padding = 24.dp) {
+                            DynamicWaterfall(
+                                items = feed.items,
+                                state = allState,
+                                onItemClick = {
+                                    openDynamic(context, it, videoInfoRepository, feed.items)
+                                },
+                                onLoadMore = dynamicViewModel::loadMoreItems,
+                                modifier = Modifier.fillMaxSize(),
+                                // 面板可见时同样把左右之间的间距收到一半（面板 5dp + 这里 12dp）
+                                contentPadding = if (showPanel) {
+                                    PaddingValues(start = 12.dp, top = 24.dp, end = 24.dp, bottom = 24.dp)
+                                } else {
+                                    PaddingValues(24.dp)
+                                },
+                                // 面板占掉左侧宽度后卡片变窄，列间距也跟着收一半，把宽度还给卡片
+                                horizontalSpacing = if (showPanel) 16.dp else 24.dp,
+                                onItemLongClick = { menuDynamic = it },
+                                leftEdgeFocusRequester = panelFocusRequester.takeIf { showPanel },
+                                footerFocusable = feed.itemPaging.error != null,
+                                footer = {
+                                    SpaceContentStatus(
+                                        loading = feed.itemPaging.statusLoading(allState),
+                                        error = feed.itemPaging.error,
+                                        hasMore = feed.itemPaging.hasMore,
+                                        onRetry = dynamicViewModel::loadMoreItems
+                                    )
+                                }
+                            )
+                        }
                     }
                 }
             } else {

@@ -220,10 +220,12 @@ fun UpCard(
             pressedContainerColor = MaterialTheme.colorScheme.surface
         ),
         shape = ClickableSurfaceDefaults.shape(shape = MaterialTheme.shapes.medium),
+        scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1f),
         border = ClickableSurfaceDefaults.border(
             focusedBorder = Border(
-                border = BorderStroke(width = 3.dp, color = MaterialTheme.colorScheme.border),
-                shape = MaterialTheme.shapes.medium
+                border = BorderStroke(width = 2.dp, color = MaterialTheme.colorScheme.border),
+                shape = MaterialTheme.shapes.medium,
+                inset = 2.dp
             )
         ),
         onClick = onClick,

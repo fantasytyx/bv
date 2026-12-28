@@ -55,6 +55,7 @@ import dev.aaa1115910.biliapi.http.BiliHttpApi
 import dev.aaa1115910.biliapi.http.util.BiliWebConf
 import dev.aaa1115910.biliapi.repositories.AuthRepository
 import dev.aaa1115910.bv.util.buildRiskCaptchaCookie
+import dev.aaa1115910.bv.util.invalidateDrawOnRecompose
 import dev.aaa1115910.bv.util.riskCaptchaCookieCommands
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.launch
@@ -282,6 +283,7 @@ private fun GeetestTvVerifyContent(
         modifier = Modifier
             // 极验面板是固定尺寸（约 340x380 CSS px，WebView 里 1 CSS px == 1 dp）且按视口居中：
             // 视口比面板矮时面板上下会被 WebView 裁掉（标题与提交按钮都看不到），所以纵向尽量铺满
+            .invalidateDrawOnRecompose()
             .fillMaxWidth(0.45f)
             .fillMaxHeight(0.95f)
             .clip(RoundedCornerShape(16.dp))

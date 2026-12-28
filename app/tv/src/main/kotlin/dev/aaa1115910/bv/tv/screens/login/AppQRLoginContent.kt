@@ -88,13 +88,13 @@ fun AppQRLoginContent(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(240.dp)
+                            .size(250.dp)
                             .clip(MaterialTheme.shapes.large)
                             .background(Color.White),
                         contentAlignment = Alignment.Center,
                     ) {
                         QrImage(
-                            modifier = Modifier.size(200.dp),
+                            modifier = Modifier.size(240.dp),
                             content = appQrLoginViewModel.loginUrl
                         )
                     }

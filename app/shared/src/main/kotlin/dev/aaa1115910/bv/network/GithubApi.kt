@@ -32,17 +32,21 @@ object GithubApi {
 
     /** 更新文件下载代理列表，每次按随机顺序逐个尝试 */
     private val PROXY_URLS = listOf(
-        "https://gh-proxy.com/",
-        "https://gh.monlor.com/",
-        "https://wget.la/",
+        "https://gh.jjj.gv.uy/",
+        "https://ggg.clwap.dpdns.org/",
+        "https://github.lsdfxdk.nyc.mn/",
+        "https://gh.shiina-rimo.cafe/",
+        "https://ghgo.de5.net/",
+        "https://gh.qfmc0721.cc.cd/",
         "https://gh-proxy.org/",
     )
 
     /** 可代理 api.github.com 的镜像；直连被限流/失败时换出口重试 */
     private val API_PROXY_URLS = listOf(
+        "https://gh.qfmc0721.cc.cd/",
+        "https://rapidgit.jjda.de5.net/",
         "https://gh-proxy.com/",
         "https://gh-proxy.org/",
-        "https://wget.la/",
     )
 
     /** 分页拉取 release 的最大页数，避免服务端/代理异常时无限发包 */

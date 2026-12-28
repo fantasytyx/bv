@@ -21,6 +21,7 @@ import androidx.tv.material3.ListItem
 import androidx.tv.material3.RadioButton
 import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.bv.tv.component.TvAlertDialog
+import dev.aaa1115910.bv.util.invalidateDrawOnRecompose
 
 @Composable
 fun SettingListItem(
@@ -103,6 +104,7 @@ fun <T> SelectionDialog(
                     modifier = Modifier
                         .heightIn(max = maxHeight)
                         .verticalScroll(rememberScrollState())
+                        .invalidateDrawOnRecompose()
                 ) {
                     options.forEach {
                         ListItem(

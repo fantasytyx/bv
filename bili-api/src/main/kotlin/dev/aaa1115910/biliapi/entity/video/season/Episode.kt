@@ -15,7 +15,7 @@ import dev.aaa1115910.biliapi.entity.video.VideoPage
  * 在剧集中，如果存在完整标题，则该标题内容为纯数字，用于显示“第 x 话”，若完整标题内容为空时，显示该分集标题，例如“正片”“中文”
  * @param longTitle 完整标题，仅在剧集中存在，如果不存在完整标题，则该标题为空
  * @param cover 封面
- * @param duration 时长
+ * @param duration 时长（秒）
  * @param dimension 分辨率
  */
 data class Episode(
@@ -33,6 +33,8 @@ data class Episode(
     val pages: List<VideoPage>
 ) {
     companion object {
+        private val epPlayUrlRegex = Regex("""/play/ep(\d+)""")
+
         fun fromEpisode(episode: bilibili.app.view.v1.Episode) = Episode(
             id = episode.id.toInt(),
             aid = episode.aid,
@@ -58,7 +60,9 @@ data class Episode(
                 duration = episode.arc.duration,
                 pubDate = episode.arc.pubDate.toLong(),
                 dimension = Dimension.fromDimension(episode.page.dimension),
-                pages = episode.pages.map { VideoPage.fromVideoPage(it) }
+                pages = episode.pages.map { VideoPage.fromVideoPage(it) },
+                epid = episode.arc.redirectUrl
+                    ?.let { epPlayUrlRegex.find(it)?.groupValues?.get(1)?.toIntOrNull() }
             )
 
         fun fromEpisode(episode: dev.aaa1115910.biliapi.http.entity.season.Episode) = Episode(
@@ -70,7 +74,7 @@ data class Episode(
             title = episode.title,
             longTitle = episode.longTitle,
             epid = episode.epId,
-            duration = episode.duration,
+            duration = episode.duration / 1000,
             pubDate = episode.pubTime,
             dimension = episode.dimension?.let { Dimension.fromDimension(it) },
             pages = emptyList()

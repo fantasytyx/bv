@@ -118,6 +118,7 @@ fun OtherFavoriteScreen(
     val firstContentFocusRequester = remember { FocusRequester() }
 
     var currentIndex by remember { mutableIntStateOf(0) }
+    var contentHasFocus by remember { mutableStateOf(false) }
     // 从内容页返回时要复原的卡片 key，以及本次进入的是哪一个
     var openedFolderKey by remember { mutableStateOf<String?>(null) }
     var returnFolderKey by remember { mutableStateOf<String?>(null) }
@@ -200,6 +201,10 @@ fun OtherFavoriteScreen(
         folderFocusRequesterFor(key).requestFocusWithRetry()
     }
 
+    // 内容区按返回：先回到二级 Tab；没有展开的内容页时才由这里接管
+    BackHandler(enabled = contentHasFocus && selectedFolder == null && !deleteMode) {
+        tabFocusRequester.requestFocus()
+    }
     BackHandler(enabled = selectedFolder != null) { closeFolder() }
     // 后注册的优先：删除模式先吃掉返回键，退回普通列表
     BackHandler(enabled = deleteMode) { deleteMode = false }
@@ -250,7 +255,12 @@ fun OtherFavoriteScreen(
             )
         }
 
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .onFocusChanged { contentHasFocus = it.hasFocus }
+        ) {
             when {
                 selectedFolder != null -> Column(modifier = Modifier.fillMaxSize()) {
                     FolderContentHeader(

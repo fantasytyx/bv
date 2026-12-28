@@ -3,6 +3,9 @@ package dev.aaa1115910.bv.tv.screens.user
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -72,6 +75,7 @@ import dev.aaa1115910.bv.tv.activities.video.VideoInfoActivity
 import dev.aaa1115910.bv.tv.activities.video.VideoPlayerV3Activity
 import dev.aaa1115910.bv.tv.component.CommentPanel
 import dev.aaa1115910.bv.tv.component.FullscreenImageViewer
+import dev.aaa1115910.bv.tv.component.LoadingTip
 import dev.aaa1115910.bv.tv.util.requestFocusWithRetry
 import dev.aaa1115910.bv.util.ImageSize
 import dev.aaa1115910.bv.util.Prefs
@@ -96,6 +100,9 @@ private const val DynamicQuoteVideoItemKey = "dynamic-quote-video"
 
 /** 文章正文内容块的列表项 key：文字块与图片块按段落顺序交替 */
 private fun dynamicArticleBlockKey(index: Int) = "dynamic-article-block-$index"
+
+/** 内容态淡入时长：切换后还要继续产生若干帧，保证内容真的被画出来（同 ArticleDetailScreen 的 ArticleContentFadeInMillis） */
+private const val DynamicContentFadeInMillis = 240
 
 @Composable
 fun DynamicDetailScreen(
@@ -138,7 +145,6 @@ fun DynamicDetailScreen(
     val videoFocusRequester = remember { FocusRequester() }
     val pgcFocusRequester = remember { FocusRequester() }
     val liveFocusRequester = remember { FocusRequester() }
-    val quotedBodyFocusRequester = remember { FocusRequester() }
     // 转发内容里的视频卡：图文引用（EmbeddedArticleContent）与只转发视频是两条渲染路径
     val quotedEmbeddedVideoFocusRequester = remember { FocusRequester() }
     val quotedVideoFocusRequester = remember { FocusRequester() }
@@ -212,21 +218,31 @@ fun DynamicDetailScreen(
                 )
             }
     }
+    // 转发引用也按段落做图文混排：不额外请求 opus 详情，图片位置来自动态正文里的 [图片] 占位符
+    val quotedBlocks = remember(quotedArticle) {
+        buildDetailContentBlocks(quotedArticle?.paragraphs.orEmpty())
+    }
+    val quotedTextBlockFocusRequesters = remember(quotedBlocks) {
+        List(quotedBlocks.size) { FocusRequester() }
+    }
     val imageFocusRequesters = rememberDetailImageFocusRequesters(pictures)
     val quotedImageFocusRequesters = rememberDetailImageFocusRequesters(quotedPictures)
-    val quotedBodyText = remember(quotedArticle) { quotedArticle?.bodyText.orEmpty() }
-    // 转发内容里带视频卡时，它才是这段内容的最后一个焦点落点（渲染顺序：正文 → 宫格 → 视频卡）
+    // 转发内容里带视频卡时，它才是这段内容的最后一个焦点落点（渲染顺序：正文块 → 图片块 → 视频卡）
     val quotedVideoAvailable = quotedArticle?.video != null
-    // 转发内容的第一个 / 最后一个焦点落点，按渲染顺序：正文 → 图片宫格 → 视频卡
-    val quotedFirstFocusRequester = when {
-        quotedBodyText.isNotBlank() -> quotedBodyFocusRequester
-        quotedImageFocusRequesters.isNotEmpty() -> quotedImageFocusRequesters.first()
-        else -> quotedEmbeddedVideoFocusRequester
-    }
-    val quotedLastFocusRequester = when {
-        quotedVideoAvailable -> quotedEmbeddedVideoFocusRequester
-        quotedImageFocusRequesters.isNotEmpty() -> quotedImageFocusRequesters.last()
-        else -> quotedBodyFocusRequester
+    // 转发内容的第一个 / 最后一个焦点落点，按渲染顺序：图文块 → 视频卡
+    val quotedFirstFocusRequester = quotedBlocks.firstOrNull()?.firstFocusRequester(
+        blockIndex = 0,
+        textRequesters = quotedTextBlockFocusRequesters,
+        imageRequesters = quotedImageFocusRequesters
+    ) ?: quotedEmbeddedVideoFocusRequester
+    val quotedLastFocusRequester = if (quotedVideoAvailable) {
+        quotedEmbeddedVideoFocusRequester
+    } else {
+        quotedBlocks.lastOrNull()?.lastFocusRequester(
+            blockIndex = quotedBlocks.lastIndex,
+            textRequesters = quotedTextBlockFocusRequesters,
+            imageRequesters = quotedImageFocusRequesters
+        ) ?: quotedEmbeddedVideoFocusRequester
     }
 
     /**
@@ -237,7 +253,9 @@ fun DynamicDetailScreen(
     val itemFocus = remember(
         imageFocusRequesters,
         quotedImageFocusRequesters,
-        quotedBodyText,
+        quotedBlocks,
+        quotedTextBlockFocusRequesters,
+        quotedVideoAvailable,
         articleBlocks,
         textBlockFocusRequesters
     ) {
@@ -600,181 +618,140 @@ fun DynamicDetailScreen(
                     )
                 }
 
-                currentDynamic == null -> Box(
+                currentDynamic == null -> LoadingTip(
                     modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    TvText(text = "加载中…", fontSize = 18.sp)
-                }
+                    appearDelayMillis = 0L
+                )
+            }
 
-                else -> LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .onFocusChanged { contentFocused = it.hasFocus },
-                    verticalArrangement = Arrangement.spacedBy(20.dp),
-                    contentPadding = PaddingValues(
-                        start = 48.dp,
-                        end = 48.dp,
-                        bottom = DetailBottomContentPadding
-                    )
-                ) {
-                    currentDynamic.blocked?.let { blocked ->
-                        item(key = DynamicBlockedItemKey) {
-                            ChargeBlockedCard(
-                                blocked = blocked,
-                                focusRequester = blockedFocusRequester,
-                                modifier = endModifier(DynamicBlockedItemKey),
-                                onClick = { showChargeQr(blocked.jumpUrl) }
-                            )
+            // 内容态淡入：切换后还要继续产生若干帧，保证内容真的被画出来（原因见 ArticleDetailScreen 的 ArticleStatusBox）
+            AnimatedVisibility(
+                visible = currentDynamic != null,
+                enter = fadeIn(animationSpec = tween(durationMillis = DynamicContentFadeInMillis))
+            ) {
+                if (currentDynamic != null) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .onFocusChanged { contentFocused = it.hasFocus },
+                        verticalArrangement = Arrangement.spacedBy(20.dp),
+                        contentPadding = PaddingValues(
+                            start = 48.dp,
+                            end = 48.dp,
+                            bottom = DetailBottomContentPadding
+                        )
+                    ) {
+                        currentDynamic.blocked?.let { blocked ->
+                            item(key = DynamicBlockedItemKey) {
+                                ChargeBlockedCard(
+                                    blocked = blocked,
+                                    focusRequester = blockedFocusRequester,
+                                    modifier = endModifier(DynamicBlockedItemKey),
+                                    onClick = { showChargeQr(blocked.jumpUrl) }
+                                )
+                            }
                         }
-                    }
 
-                    currentDynamic.liveRcmd?.let { live ->
-                        item(key = DynamicLiveItemKey) {
-                            DetailLiveCard(
-                                live = live,
-                                focusRequester = liveFocusRequester,
-                                modifier = endModifier(DynamicLiveItemKey),
-                                onClick = {
-                                    if (live.roomId <= 0) {
-                                        "该直播间信息不完整".toast(context)
-                                    } else {
-                                        VideoPlayerV3Activity.actionStartLive(
-                                            context = context,
-                                            roomId = live.roomId,
-                                            title = live.title,
-                                            upName = currentDynamic.author.author,
-                                            watchedText = if (live.online > 0) {
-                                                "${live.online} 人气"
-                                            } else {
-                                                live.watchedText
-                                            },
-                                            upId = currentDynamic.author.mid,
-                                            upFace = currentDynamic.author.avatar
-                                        )
-                                    }
-                                }
-                            )
-                        }
-                    }
-
-                    if (articleBlocks.isEmpty()) {
-                        if (bodyText.isNotBlank()) {
-                            item(key = DynamicBodyItemKey) {
-                                DetailBody(
-                                    text = bodyText,
-                                    focusRequester = bodyFocusRequester,
-                                    onFocusChanged = { isBodyFocused = it },
-                                    onPreviewKey = { event ->
-                                        handleDetailScrollKey(
-                                            event = event,
-                                            listState = listState,
-                                            scope = scope,
-                                            itemKey = DynamicBodyItemKey,
-                                            onDownAtBottom = when {
-                                                pictures.isNotEmpty() -> ::enterImagesFromBody
-                                                // 正文是页面最后一项：再按下键露出底部留白
-                                                lastItemKey == DynamicBodyItemKey -> revealEnd
-
-                                                else -> null
-                                            }
-                                        )
+                        currentDynamic.liveRcmd?.let { live ->
+                            item(key = DynamicLiveItemKey) {
+                                DetailLiveCard(
+                                    live = live,
+                                    focusRequester = liveFocusRequester,
+                                    modifier = endModifier(DynamicLiveItemKey),
+                                    onClick = {
+                                        if (live.roomId <= 0) {
+                                            "该直播间信息不完整".toast(context)
+                                        } else {
+                                            VideoPlayerV3Activity.actionStartLive(
+                                                context = context,
+                                                roomId = live.roomId,
+                                                title = live.title,
+                                                upName = currentDynamic.author.author,
+                                                watchedText = if (live.online > 0) {
+                                                    "${live.online} 人气"
+                                                } else {
+                                                    live.watchedText
+                                                },
+                                                upId = currentDynamic.author.mid,
+                                                upFace = currentDynamic.author.avatar
+                                            )
+                                        }
                                     }
                                 )
                             }
                         }
 
-                        if (pictures.isNotEmpty()) {
-                            item(key = DynamicImagesItemKey) {
-                                DetailImageGrid(
-                                    pictures = pictures,
-                                    imageFocusRequesters = imageFocusRequesters,
-                                    onFocusChanged = { isHorizontalFocusActive = it },
-                                    onImageClick = { index -> imageIndex = index },
-                                    // 单张长图铺满宽度后比一屏还高：上下键滚动查看没显示的部分
-                                    onPreviewKey = { event ->
-                                        handleDetailScrollKey(
-                                            event = event,
-                                            listState = listState,
-                                            scope = scope,
-                                            itemKey = DynamicImagesItemKey
-                                        )
-                                    },
-                                    lastRowModifier = endModifier(DynamicImagesItemKey)
-                                )
-                            }
-                        }
-                    } else {
-                        // 文章正文按段落混排：文字块与图片块交替，图片留在它原本的位置
-                        articleBlocks.forEachIndexed { blockIndex, block ->
-                            val key = dynamicArticleBlockKey(blockIndex)
-                            when (block) {
-                                is DetailContentBlock.Text -> item(key = key) {
+                        if (articleBlocks.isEmpty()) {
+                            if (bodyText.isNotBlank()) {
+                                item(key = DynamicBodyItemKey) {
                                     DetailBody(
-                                        text = block.text,
-                                        focusRequester = textBlockFocusRequesters[blockIndex],
+                                        text = bodyText,
+                                        focusRequester = bodyFocusRequester,
                                         onFocusChanged = { isBodyFocused = it },
                                         onPreviewKey = { event ->
                                             handleDetailScrollKey(
                                                 event = event,
                                                 listState = listState,
                                                 scope = scope,
-                                                itemKey = key,
-                                                onUpAtTop = if (blockIndex > 0) {
-                                                    { focusArticleBlock(blockIndex - 1, fromBottom = true) }
-                                                } else {
-                                                    null
-                                                },
+                                                itemKey = DynamicBodyItemKey,
                                                 onDownAtBottom = when {
-                                                    blockIndex < articleBlocks.lastIndex -> {
-                                                        { focusArticleBlock(blockIndex + 1, fromBottom = false) }
-                                                    }
+                                                    pictures.isNotEmpty() -> ::enterImagesFromBody
+                                                    // 正文是页面最后一项：再按下键露出底部留白
+                                                    lastItemKey == DynamicBodyItemKey -> revealEnd
 
-                                                    lastItemKey == key -> revealEnd
                                                     else -> null
                                                 }
                                             )
                                         }
                                     )
                                 }
+                            }
 
-                                is DetailContentBlock.Images -> item(key = key) {
+                            if (pictures.isNotEmpty()) {
+                                item(key = DynamicImagesItemKey) {
                                     DetailImageGrid(
                                         pictures = pictures,
                                         imageFocusRequesters = imageFocusRequesters,
-                                        startIndex = block.startIndex,
-                                        count = block.count,
                                         onFocusChanged = { isHorizontalFocusActive = it },
                                         onImageClick = { index -> imageIndex = index },
-                                        // 单张长图铺满宽度后比一屏还高：上下键先滚动看全，到边界再换块
+                                        // 单张长图铺满宽度后比一屏还高：上下键滚动查看没显示的部分
                                         onPreviewKey = { event ->
-                                            if (block.count != 1) {
-                                                false
-                                            } else {
+                                            handleDetailScrollKey(
+                                                event = event,
+                                                listState = listState,
+                                                scope = scope,
+                                                itemKey = DynamicImagesItemKey
+                                            )
+                                        },
+                                        lastRowModifier = endModifier(DynamicImagesItemKey)
+                                    )
+                                }
+                            }
+                        } else {
+                            // 文章正文按段落混排：文字块与图片块交替，图片留在它原本的位置
+                            articleBlocks.forEachIndexed { blockIndex, block ->
+                                val key = dynamicArticleBlockKey(blockIndex)
+                                when (block) {
+                                    is DetailContentBlock.Text -> item(key = key) {
+                                        DetailBody(
+                                            text = block.text,
+                                            focusRequester = textBlockFocusRequesters[blockIndex],
+                                            onFocusChanged = { isBodyFocused = it },
+                                            onPreviewKey = { event ->
                                                 handleDetailScrollKey(
                                                     event = event,
                                                     listState = listState,
                                                     scope = scope,
                                                     itemKey = key,
                                                     onUpAtTop = if (blockIndex > 0) {
-                                                        {
-                                                            focusArticleBlock(
-                                                                blockIndex - 1,
-                                                                fromBottom = true
-                                                            )
-                                                        }
+                                                        { focusArticleBlock(blockIndex - 1, fromBottom = true) }
                                                     } else {
                                                         null
                                                     },
                                                     onDownAtBottom = when {
                                                         blockIndex < articleBlocks.lastIndex -> {
-                                                            {
-                                                                focusArticleBlock(
-                                                                    blockIndex + 1,
-                                                                    fromBottom = false
-                                                                )
-                                                            }
+                                                            { focusArticleBlock(blockIndex + 1, fromBottom = false) }
                                                         }
 
                                                         lastItemKey == key -> revealEnd
@@ -782,107 +759,141 @@ fun DynamicDetailScreen(
                                                     }
                                                 )
                                             }
-                                        },
-                                        lastRowModifier = endModifier(key)
-                                    )
+                                        )
+                                    }
+
+                                    is DetailContentBlock.Images -> item(key = key) {
+                                        DetailImageGrid(
+                                            pictures = pictures,
+                                            imageFocusRequesters = imageFocusRequesters,
+                                            startIndex = block.startIndex,
+                                            count = block.count,
+                                            onFocusChanged = { isHorizontalFocusActive = it },
+                                            onImageClick = { index -> imageIndex = index },
+                                            // 单张长图铺满宽度后比一屏还高：上下键先滚动看全，到边界再换块
+                                            onPreviewKey = { event ->
+                                                if (block.count != 1) {
+                                                    false
+                                                } else {
+                                                    handleDetailScrollKey(
+                                                        event = event,
+                                                        listState = listState,
+                                                        scope = scope,
+                                                        itemKey = key,
+                                                        onUpAtTop = if (blockIndex > 0) {
+                                                            {
+                                                                focusArticleBlock(
+                                                                    blockIndex - 1,
+                                                                    fromBottom = true
+                                                                )
+                                                            }
+                                                        } else {
+                                                            null
+                                                        },
+                                                        onDownAtBottom = when {
+                                                            blockIndex < articleBlocks.lastIndex -> {
+                                                                {
+                                                                    focusArticleBlock(
+                                                                        blockIndex + 1,
+                                                                        fromBottom = false
+                                                                    )
+                                                                }
+                                                            }
+
+                                                            lastItemKey == key -> revealEnd
+                                                            else -> null
+                                                        }
+                                                    )
+                                                }
+                                            },
+                                            lastRowModifier = endModifier(key)
+                                        )
+                                    }
                                 }
                             }
                         }
-                    }
 
-                    currentDynamic.video?.let { video ->
-                        item(key = DynamicVideoItemKey) {
-                            DetailVideoCard(
-                                video = video.toArticleVideo(),
-                                focusRequester = videoFocusRequester,
-                                modifier = gridEnterModifier().then(endModifier(DynamicVideoItemKey)),
-                                onClick = {
-                                    VideoInfoActivity.actionStart(context, video.aid)
-                                }
-                            )
-                        }
-                    }
-
-                    currentDynamic.pgc?.let { pgc ->
-                        item(key = DynamicPgcItemKey) {
-                            DetailVideoCard(
-                                video = ArticleVideo(
-                                    aid = pgc.aid,
-                                    title = pgc.title,
-                                    cover = pgc.cover
-                                ),
-                                focusRequester = pgcFocusRequester,
-                                modifier = gridEnterModifier().then(endModifier(DynamicPgcItemKey)),
-                                onClick = {
-                                    if (pgc.aid > 0) {
-                                        VideoInfoActivity.actionStart(context, pgc.aid)
-                                    } else {
-                                        "暂不支持播放该番剧".toast(context)
+                        currentDynamic.video?.let { video ->
+                            item(key = DynamicVideoItemKey) {
+                                DetailVideoCard(
+                                    video = video.toArticleVideo(),
+                                    focusRequester = videoFocusRequester,
+                                    modifier = gridEnterModifier().then(endModifier(DynamicVideoItemKey)),
+                                    onClick = {
+                                        VideoInfoActivity.actionStart(context, video.aid)
                                     }
-                                }
-                            )
-                        }
-                    }
-
-                    // 文章正文已经就地渲染（图文混排）时不再提供「打开专栏」
-                    currentDynamic.article?.takeIf { articleContent == null }?.let { article ->
-                        item(key = DynamicArticleItemKey) {
-                            DetailActionChip(
-                                text = "打开专栏：${article.title}",
-                                modifier = gridEnterModifier().then(endModifier(DynamicArticleItemKey)),
-                                onClick = { openDynamicUrl(context, article.url) }
-                            )
-                        }
-                    }
-
-                    // 转发动态引用的内容：图文用背景框嵌入，视频用视频卡片
-                    val currentQuotedArticle = quotedArticle
-                    when {
-                        currentQuotedArticle != null -> item(key = DynamicQuoteItemKey) {
-                            EmbeddedArticleContent(
-                                article = currentQuotedArticle,
-                                pictures = quotedPictures,
-                                imageFocusRequesters = quotedImageFocusRequesters,
-                                bodyFocusRequester = quotedBodyFocusRequester,
-                                videoFocusRequester = quotedEmbeddedVideoFocusRequester,
-                                endModifier = endModifier(DynamicQuoteItemKey),
-                                onBodyPreviewKey = { event ->
-                                    handleDetailScrollKey(
-                                        event = event,
-                                        listState = listState,
-                                        scope = scope,
-                                        itemKey = DynamicQuoteItemKey
-                                    )
-                                },
-                                onFocusChanged = { isHorizontalFocusActive = it },
-                                onBodyFocusChanged = { isBodyFocused = it },
-                                onImagePreviewKey = { event ->
-                                    handleDetailScrollKey(
-                                        event = event,
-                                        listState = listState,
-                                        scope = scope,
-                                        itemKey = DynamicQuoteItemKey
-                                    )
-                                },
-                                // 大图索引指向整页图片列表，转发内容的图片排在动态自己的图片之后
-                                onImageClick = { index -> imageIndex = pictures.size + index },
-                                onVideoClick = { aid ->
-                                    VideoInfoActivity.actionStart(context, aid)
-                                }
-                            )
+                                )
+                            }
                         }
 
-                        quoted?.video != null && !quotedHasArticleContent -> item(key = DynamicQuoteVideoItemKey) {
-                            val quotedVideo = quoted.video ?: return@item
-                            DetailVideoCard(
-                                video = quotedVideo.toArticleVideo(),
-                                focusRequester = quotedVideoFocusRequester,
-                                modifier = gridEnterModifier()
-                                    .then(endModifier(DynamicQuoteVideoItemKey)),
-                                onClick = {
-                                    VideoInfoActivity.actionStart(context, quotedVideo.aid)
-                                }
-                            )
+                        currentDynamic.pgc?.let { pgc ->
+                            item(key = DynamicPgcItemKey) {
+                                DetailVideoCard(
+                                    video = ArticleVideo(
+                                        aid = pgc.aid,
+                                        title = pgc.title,
+                                        cover = pgc.cover
+                                    ),
+                                    focusRequester = pgcFocusRequester,
+                                    modifier = gridEnterModifier().then(endModifier(DynamicPgcItemKey)),
+                                    onClick = {
+                                        if (pgc.aid > 0) {
+                                            VideoInfoActivity.actionStart(context, pgc.aid)
+                                        } else {
+                                            "暂不支持播放该番剧".toast(context)
+                                        }
+                                    }
+                                )
+                            }
+                        }
+
+                        // 文章正文已经就地渲染（图文混排）时不再提供「打开专栏」
+                        currentDynamic.article?.takeIf { articleContent == null }?.let { article ->
+                            item(key = DynamicArticleItemKey) {
+                                DetailActionChip(
+                                    text = "打开专栏：${article.title}",
+                                    modifier = gridEnterModifier().then(endModifier(DynamicArticleItemKey)),
+                                    onClick = { openDynamicUrl(context, article.url) }
+                                )
+                            }
+                        }
+
+                        // 转发动态引用的内容：图文用背景框嵌入，视频用视频卡片
+                        val currentQuotedArticle = quotedArticle
+                        when {
+                            currentQuotedArticle != null -> item(key = DynamicQuoteItemKey) {
+                                EmbeddedArticleContent(
+                                    article = currentQuotedArticle,
+                                    contentBlocks = quotedBlocks,
+                                    pictures = quotedPictures,
+                                    imageFocusRequesters = quotedImageFocusRequesters,
+                                    textBlockFocusRequesters = quotedTextBlockFocusRequesters,
+                                    listState = listState,
+                                    itemKey = DynamicQuoteItemKey,
+                                    videoFocusRequester = quotedEmbeddedVideoFocusRequester,
+                                    endModifier = endModifier(DynamicQuoteItemKey),
+                                    onFocusChanged = { isHorizontalFocusActive = it },
+                                    onBodyFocusChanged = { isBodyFocused = it },
+                                    // 大图索引指向整页图片列表，转发内容的图片排在动态自己的图片之后
+                                    onImageClick = { index -> imageIndex = pictures.size + index },
+                                    onVideoClick = { aid ->
+                                        VideoInfoActivity.actionStart(context, aid)
+                                    }
+                                )
+                            }
+
+                            quoted?.video != null && !quotedHasArticleContent -> item(key = DynamicQuoteVideoItemKey) {
+                                val quotedVideo = quoted.video ?: return@item
+                                DetailVideoCard(
+                                    video = quotedVideo.toArticleVideo(),
+                                    focusRequester = quotedVideoFocusRequester,
+                                    modifier = gridEnterModifier()
+                                        .then(endModifier(DynamicQuoteVideoItemKey)),
+                                    onClick = {
+                                        VideoInfoActivity.actionStart(context, quotedVideo.aid)
+                                    }
+                                )
+                            }
                         }
                     }
                 }

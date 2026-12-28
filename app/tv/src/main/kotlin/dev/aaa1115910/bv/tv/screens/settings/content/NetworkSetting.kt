@@ -43,6 +43,7 @@ import dev.aaa1115910.bv.tv.component.settings.SettingSwitchListItem
 import dev.aaa1115910.bv.tv.screens.settings.SettingsMenuNavItem
 import dev.aaa1115910.bv.ui.theme.BVTheme
 import dev.aaa1115910.bv.util.Prefs
+import dev.aaa1115910.bv.util.invalidateDrawOnRecompose
 import org.koin.compose.getKoin
 
 @Composable
@@ -233,6 +234,7 @@ fun UserAgentEditDialog(
             title = { TvText(text = stringResource(R.string.settings_network_custom_user_agent_title)) },
             text = {
                 Column(
+                    modifier = Modifier.invalidateDrawOnRecompose(),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     OutlinedTextField(
@@ -289,6 +291,7 @@ fun ProxyServerEditDialog(
             title = { TvText(text = title) },
             text = {
                 Column(
+                    modifier = Modifier.invalidateDrawOnRecompose(),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     OutlinedTextField(

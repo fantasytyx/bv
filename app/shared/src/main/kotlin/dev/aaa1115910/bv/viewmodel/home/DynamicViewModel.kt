@@ -72,9 +72,6 @@ class DynamicViewModel(
         private val logger = KotlinLogging.logger {}
     }
 
-    private var videoUpdateBaseline: String? = null
-    private var allUpdateBaseline: String? = null
-
     /** 关注流：没有选中 UP 时两个 tab 的数据源 */
     private var followFeed = createFollowFeed()
 
@@ -127,9 +124,10 @@ class DynamicViewModel(
     }
 
     private fun createFollowFeed(): DynamicFeed {
-        // 关注流的翻页要带「上次刷到哪」，换数据源时清空，否则新的第一页会沿用旧游标
-        videoUpdateBaseline = null
-        allUpdateBaseline = null
+        // 关注流的翻页要带「上次刷到哪」，游标只属于这一份 feed（换数据源即丢弃），
+        // 否则新的第一页会沿用旧游标，旧 feed 的迟到响应也会写回共享字段
+        var videoUpdateBaseline: String? = null
+        var allUpdateBaseline: String? = null
         return DynamicFeed(
             fetchItems = { page, offset ->
                 logger.fInfo { "Load dynamic all [apiType=${Prefs.apiType}, page=$page, offset=$offset]" }

@@ -125,7 +125,7 @@ fun HistoryScreen(
         showVideoActionMenu = true
     }
 
-    val openDetail: (VideoCardData) -> Unit = { video ->
+    fun openDetail(video: VideoCardData, forceShowDetail: Boolean = false) {
         videoInfoRepository.setPreloadedVideoList(historyViewModel.histories)
         val proxyArea = ProxyArea.checkProxyArea(video.title)
         if (video.jumpToSeason) {
@@ -141,6 +141,7 @@ fun HistoryScreen(
                 aid = video.avid,
                 cid = video.historyCid,
                 played = video.historyProgress?.times(1000L) ?: 0L,
+                forceShowDetail = forceShowDetail,
                 proxyArea = proxyArea
             )
         }
@@ -359,7 +360,7 @@ fun HistoryScreen(
         upFace = menuUpFace,
         onDismiss = { showVideoActionMenu = false },
         showUpInfoAction = menuHistoryBusiness != "pgc",
-        onDetailClick = { menuVideo?.let(openDetail) },
+        onDetailClick = { menuVideo?.let { openDetail(it, forceShowDetail = true) } },
         resourceType = menuResourceType,
         extraItems = listOf(
             VideoActionMenuExtraItem(
