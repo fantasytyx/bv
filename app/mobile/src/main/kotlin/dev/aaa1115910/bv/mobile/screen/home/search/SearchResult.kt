@@ -82,6 +82,8 @@ fun SearchResultContent(
     val context = LocalContext.current
     val windowSize = calculateWindowSizeClass(context as Activity).widthSizeClass
     var searchType by remember { mutableStateOf(SearchType.Video) }
+    val searchTypes = remember { SearchType.entries.filterNot { it == SearchType.All } }
+    val selectedIndex = searchTypes.indexOf(searchType).coerceAtLeast(0)
 
     Scaffold(
         modifier = modifier,
@@ -110,11 +112,11 @@ fun SearchResultContent(
                             }
                         }
                         PrimaryScrollableTabRow(
-                            selectedTabIndex = searchType.ordinal,
+                            selectedTabIndex = selectedIndex,
                         ) {
-                            SearchType.entries.forEachIndexed { index, title ->
+                            searchTypes.forEachIndexed { index, title ->
                                 Tab(
-                                    selected = searchType.ordinal == index,
+                                    selected = selectedIndex == index,
                                     onClick = { searchType = title },
                                     text = { Text(text = title.name) },
                                 )
@@ -163,12 +165,12 @@ fun SearchResultContent(
                         PrimaryScrollableTabRow(
                             modifier = Modifier
                                 .align(Alignment.Bottom),
-                            selectedTabIndex = searchType.ordinal,
+                            selectedTabIndex = selectedIndex,
                             containerColor = MaterialTheme.colorScheme.surfaceContainer
                         ) {
-                            SearchType.entries.forEachIndexed { index, title ->
+                            searchTypes.forEachIndexed { index, title ->
                                 Tab(
-                                    selected = searchType.ordinal == index,
+                                    selected = selectedIndex == index,
                                     onClick = { searchType = title },
                                     text = { Text(text = title.name) },
                                 )
@@ -188,6 +190,8 @@ fun SearchResultContent(
             shape = if (windowSize == WindowWidthSizeClass.Compact) RoundedCornerShape(0.dp) else MaterialTheme.shapes.large,
         ) {
             when (searchType) {
+                SearchType.All -> Unit
+
                 SearchType.Video -> VideoSearchResult(
                     videoList = videoSearchResult,
                     onClickVideo = onOpenUgc

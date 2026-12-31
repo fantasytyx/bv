@@ -124,6 +124,12 @@ internal class DanmakuPlayer(private val view: DanmakuView) {
         actionHandler.obtainMessage(MSG_OP_APPEND, AppendPayload(list, maxItems, alreadySorted)).sendToTarget()
     }
 
+    /** 直播弹幕：不进时间轴，直接排队上屏。 */
+    fun appendLiveDanmakus(list: List<Danmaku>) {
+        if (list.isEmpty()) return
+        actionHandler.obtainMessage(MSG_OP_LIVE_APPEND, list).sendToTarget()
+    }
+
     fun trimToTimeRange(minTimeMs: Long, maxTimeMs: Long) {
         actionHandler.obtainMessage(MSG_OP_TRIM_RANGE, TrimRangePayload(minTimeMs, maxTimeMs)).sendToTarget()
     }
@@ -264,6 +270,11 @@ internal class DanmakuPlayer(private val view: DanmakuView) {
                     engine.trimToTimeRange(p.minTimeMs, p.maxTimeMs)
                     renderOnceIfPaused()
                 }
+                MSG_OP_LIVE_APPEND -> {
+                    @Suppress("UNCHECKED_CAST")
+                    engine.appendLive(msg.obj as? List<Danmaku> ?: emptyList())
+                    renderOnceIfPaused()
+                }
                 MSG_OP_SEEK -> {
                     val pos = (msg.obj as? Double) ?: 0.0
                     engine.seekTo(pos)
@@ -337,6 +348,7 @@ internal class DanmakuPlayer(private val view: DanmakuView) {
         private const val MSG_OP_SET = 3101
         private const val MSG_OP_APPEND = 3102
         private const val MSG_OP_TRIM_RANGE = 3103
+        private const val MSG_OP_LIVE_APPEND = 3104
         private const val MSG_OP_SEEK = 3105
         private const val MSG_OP_CLEAR = 3106
         private const val MSG_OP_CLEAR_ALL = 3107

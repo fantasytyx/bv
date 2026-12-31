@@ -37,6 +37,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.aaa1115910.bv.player.component.TvText
@@ -53,6 +54,13 @@ import dev.aaa1115910.bv.tv.util.rememberCachedVectorBitmapPainter
 import dev.aaa1115910.bv.ui.theme.BVTheme
 import dev.aaa1115910.bv.util.ImageSize
 import dev.aaa1115910.bv.util.resizedImageUrl
+
+/**
+ * SmallVideoCard 在给定列宽下的总高度：顶部内边距 3dp + 1.6 比例封面（宽为列宽减左右各 3dp）
+ * + 8dp 间隔 + 79dp 信息区。综合搜索等混排列表用它把其他卡片对齐到视频卡高度。
+ */
+internal fun smallVideoCardHeight(columnWidth: Dp): Dp =
+    (columnWidth - 6.dp) / 1.6f + 90.dp
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable

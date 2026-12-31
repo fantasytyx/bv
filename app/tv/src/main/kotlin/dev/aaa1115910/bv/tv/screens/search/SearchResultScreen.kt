@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -48,12 +49,14 @@ import dev.aaa1115910.bv.player.component.TvText
 import dev.aaa1115910.biliapi.entity.ApiType
 import dev.aaa1115910.biliapi.entity.FavoriteResourceType
 import dev.aaa1115910.biliapi.entity.live.LiveRoomItem
+import dev.aaa1115910.biliapi.entity.search.searchKey
 import dev.aaa1115910.biliapi.entity.ugc.toSmartDate
 import dev.aaa1115910.biliapi.repositories.SearchType
 import dev.aaa1115910.biliapi.repositories.SearchTypeResult
 import dev.aaa1115910.bv.R
 import dev.aaa1115910.bv.tv.component.videocard.SeasonCard
 import dev.aaa1115910.bv.tv.component.videocard.SmallVideoCard
+import dev.aaa1115910.bv.tv.component.videocard.smallVideoCardHeight
 import dev.aaa1115910.bv.entity.carddata.SeasonCardData
 import dev.aaa1115910.bv.entity.carddata.VideoCardData
 import dev.aaa1115910.bv.entity.proxy.ProxyArea
@@ -68,6 +71,7 @@ import dev.aaa1115910.bv.tv.component.VideoActionMenu
 import dev.aaa1115910.bv.tv.component.CardActionMenuItem
 import dev.aaa1115910.bv.tv.component.VideoActionMenuExtraItem
 import dev.aaa1115910.bv.tv.component.live.LiveRoomCard
+import dev.aaa1115910.bv.tv.screens.user.DynamicModuleTag
 import dev.aaa1115910.bv.tv.screens.user.UpCard
 import dev.aaa1115910.bv.tv.util.keepGridFocus
 import dev.aaa1115910.bv.tv.util.onMenuKeyDown
@@ -112,6 +116,7 @@ fun SearchResultScreen(
     var searchKeyword by remember { mutableStateOf("") }
 
     val searchResult = when (searchResultViewModel.searchType) {
+        SearchType.All -> searchResultViewModel.allSearchResult
         SearchType.Video -> searchResultViewModel.videoSearchResult
         SearchType.MediaBangumi -> searchResultViewModel.mediaBangumiSearchResult
         SearchType.MediaFt -> searchResultViewModel.mediaFtSearchResult
@@ -131,12 +136,17 @@ fun SearchResultScreen(
     val selectedDuration = searchResultViewModel.selectedDuration
     val selectedPartition = searchResultViewModel.selectedPartition
     val selectedChildPartition = searchResultViewModel.selectedChildPartition
+    val videosForPreload = if (searchResult.type == SearchType.All) {
+        searchResult.aggregateItems.filterIsInstance<SearchTypeResult.Video>()
+    } else {
+        searchResult.videos
+    }
 
     val onClickResult: (SearchTypeResult.SearchTypeResultItem) -> Unit = { resultItem ->
         when (resultItem) {
             is SearchTypeResult.Video -> {
                 videoInfoRepository.setPreloadedVideoList(
-                    searchResult.videos.map { video ->
+                    videosForPreload.map { video ->
                         VideoCardData(
                             avid = video.aid,
                             title = video.title,
@@ -192,8 +202,9 @@ fun SearchResultScreen(
         tabRowFocusRequester.requestFocus(scope)
     }
 
-    // 视频筛选只在 Web API 下可用
-    val filterAvailable = Prefs.apiType == ApiType.Web
+    // 综合搜索始终走 Web 接口（筛选时回退到视频 Web 结果），视频筛选仅在 Web API 下可用
+    val filterAvailable = searchResultViewModel.searchType == SearchType.All ||
+        (searchResultViewModel.searchType == SearchType.Video && Prefs.apiType == ApiType.Web)
 
     val onLongClickSearchResultItem: (SearchTypeResult.SearchTypeResultItem) -> Unit = { resultItem ->
         if (resultItem is SearchTypeResult.Video) menuVideo = resultItem
@@ -214,7 +225,7 @@ fun SearchResultScreen(
 
     LaunchedEffect(searchResultViewModel.searchType) {
         rowSize = when (searchResultViewModel.searchType) {
-            SearchType.Video -> 4
+            SearchType.All, SearchType.Video -> 4
             SearchType.MediaBangumi, SearchType.MediaFt -> 6
             SearchType.BiliUser -> 3
             SearchType.LiveRoom -> 4
@@ -228,15 +239,28 @@ fun SearchResultScreen(
         selectedOrder, selectedDuration, selectedPartition, selectedChildPartition
     ) {
         logger.fInfo { "Start update search result because filter updated" }
-        val previousVideos =
-            if (filterEffectInited) searchResultViewModel.videoSearchResult.videos else null
+        val filterTarget = searchResultViewModel.searchType
+        val previousItems = if (filterEffectInited) {
+            when (filterTarget) {
+                SearchType.All -> searchResultViewModel.allSearchResult.aggregateItems
+                SearchType.Video -> searchResultViewModel.videoSearchResult.videos
+                else -> null
+            }
+        } else {
+            null
+        }
         filterEffectInited = true
-        if (previousVideos != null) currentIndex = 0
+        if (previousItems != null) currentIndex = 0
         searchResultViewModel.update()
-        if (previousVideos != null) {
+        if (previousItems != null) {
             // 等新数据替换掉旧列表后再回顶，否则焦点会停留在已移除的卡片上
-            snapshotFlow { searchResultViewModel.videoSearchResult.videos }
-                .first { it !== previousVideos && it.isNotEmpty() }
+            snapshotFlow {
+                when (filterTarget) {
+                    SearchType.All -> searchResultViewModel.allSearchResult.aggregateItems
+                    SearchType.Video -> searchResultViewModel.videoSearchResult.videos
+                    else -> emptyList()
+                }
+            }.first { it !== previousItems && it.isNotEmpty() }
             lazyGridState.scrollToItem(0)
             pendingFocusFirstItem = true
         }
@@ -282,10 +306,13 @@ fun SearchResultScreen(
                     Column(
                         horizontalAlignment = Alignment.End,
                     ) {
-                        if (searchResultViewModel.searchType == SearchType.Video) {
+                        if (searchResultViewModel.searchType in listOf(SearchType.All, SearchType.Video)) {
                             TvText(
                                 text = stringResource(R.string.search_video_card_menu_open_tip),
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                         TvText(
@@ -341,11 +368,13 @@ fun SearchResultScreen(
                             false
                         }
                         .onMenuKeyDown {
-                            if (searchResultViewModel.searchType == SearchType.Video) {
-                                searchResult.videos.getOrNull(currentIndex)?.let { video ->
-                                    menuVideo = video
-                                }
+                            val video = when (searchResultViewModel.searchType) {
+                                SearchType.Video -> searchResult.videos.getOrNull(currentIndex)
+                                SearchType.All -> searchResult.aggregateItems.getOrNull(currentIndex)
+                                    as? SearchTypeResult.Video
+                                else -> null
                             }
+                            video?.let { menuVideo = it }
                         },
                     columns = GridCells.Fixed(rowSize),
                     state = lazyGridState,
@@ -355,6 +384,7 @@ fun SearchResultScreen(
                 ) {
                     itemsIndexed(
                         items = when (searchResult.type) {
+                            SearchType.All -> searchResult.aggregateItems
                             SearchType.Video -> searchResult.videos
                             SearchType.MediaBangumi -> searchResult.mediaBangumis
                             SearchType.MediaFt -> searchResult.mediaFts
@@ -370,6 +400,7 @@ fun SearchResultScreen(
                                 Modifier
                             },
                             searchResult = searchResultItem,
+                            showTypeBadge = searchResult.type == SearchType.All,
                             onClick = { onClickResult(searchResultItem) },
                             onLongClick = { onLongClickSearchResultItem(searchResultItem) },
                             onFocus = { currentIndex = index }
@@ -424,98 +455,130 @@ private data class SearchTopNavItem(
 }
 
 private fun searchResultItemKey(item: SearchTypeResult.SearchTypeResultItem): Any {
-    return when (item) {
-        is SearchTypeResult.Video -> "video-${item.aid}"
-        is SearchTypeResult.Pgc -> "pgc-${item.seasonId}"
-        is SearchTypeResult.User -> "user-${item.mid}"
-        is SearchTypeResult.LiveRoom -> "live-${item.roomId}"
-        else -> item.hashCode()
-    }
+    return item.searchKey()
 }
 
 @Composable
 private fun SearchResultListItem(
     modifier: Modifier = Modifier,
     searchResult: SearchTypeResult.SearchTypeResultItem,
+    showTypeBadge: Boolean = false,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onFocus: () -> Unit
 ) {
-    when (searchResult) {
-        is SearchTypeResult.Video -> {
-            SmallVideoCard(
-                modifier = modifier,
-                data = VideoCardData(
-                    avid = searchResult.aid,
-                    title = searchResult.title.removeHtmlTags(),
-                    cover = searchResult.cover,
-                    play = with(searchResult.play) { if (this == -1L) null else this },
-                    danmaku = with(searchResult.danmaku) { if (this == -1) null else this },
-                    upName = searchResult.author,
-                    time = searchResult.duration * 1000L,
-                    pubTime = searchResult.pubTime.toLong().toSmartDate()
-                ),
-                onClick = onClick,
-                onLongClick = onLongClick,
-                onFocus = onFocus
-            )
-        }
+    val context = LocalContext.current
+    val typeTag = if (showTypeBadge) searchResult.typeTag(context) else null
+    Box {
+        when (searchResult) {
+            is SearchTypeResult.Video -> {
+                SmallVideoCard(
+                    modifier = modifier,
+                    data = VideoCardData(
+                        avid = searchResult.aid,
+                        title = searchResult.title.removeHtmlTags(),
+                        cover = searchResult.cover,
+                        play = with(searchResult.play) { if (this == -1L) null else this },
+                        danmaku = with(searchResult.danmaku) { if (this == -1) null else this },
+                        upName = searchResult.author,
+                        time = searchResult.duration * 1000L,
+                        pubTime = searchResult.pubTime.toLong().toSmartDate()
+                    ),
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                    onFocus = onFocus
+                )
+            }
 
-        is SearchTypeResult.Pgc -> {
-            SeasonCard(
-                modifier = modifier,
-                data = SeasonCardData(
+            is SearchTypeResult.Pgc -> {
+                val data = SeasonCardData(
                     seasonId = searchResult.seasonId,
                     title = searchResult.title.removeHtmlTags(),
                     cover = searchResult.cover,
                     rating = String.format("%.1f", searchResult.star)
-                ),
-                onClick = onClick,
-                onLongClick = onLongClick,
-                onFocus = onFocus
-            )
+                )
+                if (showTypeBadge) {
+                    // 综合列表里对齐视频卡高度：行高由最高卡决定，统一后混排不会把行撑高
+                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        SeasonCard(
+                            modifier = modifier.fillMaxWidth(),
+                            data = data,
+                            cardHeight = smallVideoCardHeight(maxWidth),
+                            onClick = onClick,
+                            onLongClick = onLongClick,
+                            onFocus = onFocus
+                        )
+                    }
+                } else {
+                    SeasonCard(
+                        modifier = modifier,
+                        data = data,
+                        onClick = onClick,
+                        onLongClick = onLongClick,
+                        onFocus = onFocus
+                    )
+                }
+            }
+
+            is SearchTypeResult.User -> {
+                UpCard(
+                    modifier = modifier.focusedScale(0.95f),
+                    face = searchResult.avatar,
+                    sign = searchResult.sign,
+                    username = searchResult.name,
+                    onFocusChange = { if (it) onFocus() },
+                    onClick = onClick,
+                    onLongClick = onLongClick
+                )
+            }
+
+            is SearchTypeResult.LiveRoom -> {
+                LiveRoomCard(
+                    modifier = modifier,
+                    data = LiveRoomItem(
+                        roomId = searchResult.roomId.toInt(),
+                        uid = 0, // Not available directly in search result
+                        title = searchResult.title.removeHtmlTags(),
+                        uname = searchResult.uname,
+                        userCover = "",
+                        systemCover = "",
+                        cover = searchResult.userCover.ifBlank { searchResult.cover },
+                        face = searchResult.face,
+                        parentId = 0,
+                        parentName = "",
+                        areaId = 0,
+                        areaName = searchResult.areaName ?: ""
+                    ),
+                    onClick = onClick
+                )
+            }
+
+            else -> {
+
+            }
         }
 
-        is SearchTypeResult.User -> {
-            UpCard(
-                modifier = modifier.focusedScale(0.95f),
-                face = searchResult.avatar,
-                sign = searchResult.sign,
-                username = searchResult.name,
-                onFocusChange = { if (it) onFocus() },
-                onClick = onClick,
-                onLongClick = onLongClick
+        if (typeTag != null) {
+            DynamicModuleTag(
+                text = typeTag,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(8.dp)
             )
-        }
-
-        is SearchTypeResult.LiveRoom -> {
-            LiveRoomCard(
-                modifier = modifier,
-                data = LiveRoomItem(
-                    roomId = searchResult.roomId.toInt(),
-                    uid = 0, // Not available directly in search result
-                    title = searchResult.title.removeHtmlTags(),
-                    uname = searchResult.uname,
-                    userCover = "",
-                    systemCover = "",
-                    cover = searchResult.userCover ?: searchResult.cover,
-                    face = searchResult.face,
-                    parentId = 0,
-                    parentName = "",
-                    areaId = 0,
-                    areaName = searchResult.areaName ?: ""
-                ),
-                onClick = onClick
-            )
-        }
-
-        else -> {
-
         }
     }
 }
 
+private fun SearchTypeResult.SearchTypeResultItem.typeTag(context: Context): String? = when (this) {
+    is SearchTypeResult.Video -> SearchType.Video.getDisplayName(context)
+    is SearchTypeResult.Pgc -> type?.getDisplayName(context)
+    is SearchTypeResult.User -> SearchType.BiliUser.getDisplayName(context)
+    is SearchTypeResult.LiveRoom -> SearchType.LiveRoom.getDisplayName(context)
+    else -> null
+}
+
 fun SearchType.getDisplayName(context: Context) = when (this) {
+    SearchType.All -> context.getString(R.string.search_result_type_name_all)
     SearchType.Video -> context.getString(R.string.search_result_type_name_video)
     SearchType.MediaBangumi -> context.getString(R.string.search_result_type_name_media_bangumi)
     SearchType.MediaFt -> context.getString(R.string.search_result_type_name_media_ft)

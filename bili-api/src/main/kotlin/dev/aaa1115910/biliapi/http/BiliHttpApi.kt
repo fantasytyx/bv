@@ -2177,15 +2177,28 @@ object BiliHttpApi {
         tid: Int? = null,
         order: String? = null,
         duration: Int? = null,
-        buvid3: String? = null
-    ): BiliResponse<SearchResultData> = client.get("/x/web-interface/wbi/search/all/v2") {
-        parameter("keyword", keyword)
-        parameter("page", page)
-        tid?.let { parameter("tids", it) }
-        order?.let { parameter("order", it) }
-        duration?.let { parameter("duration", it) }
-        header("Cookie", "buvid3=$buvid3;")
-    }.body()
+        sessData: String? = null,
+        buvid3: String? = null,
+        gaiaVtoken: String? = null
+    ): BiliResponse<JsonObject> {
+        val response = client.get("/x/web-interface/wbi/search/all/v2") {
+            parameter("keyword", keyword)
+            gaiaVtoken?.takeIf { it.isNotBlank() }?.let { parameter("gaia_vtoken", it) }
+            parameter("page", page)
+            parameter("page_size", 20)
+            parameter("platform", "pc")
+            parameter("web_location", 1430654)
+            tid?.let { parameter("tids", it) }
+            order?.let { parameter("order", it) }
+            duration?.let { parameter("duration", it) }
+            appendWebCookie(sessData = sessData, buvid3 = buvid3, gaiaVtoken = gaiaVtoken)
+            header("Origin", "https://search.bilibili.com")
+            header("Referer", "https://search.bilibili.com/")
+        }
+        val text = response.bodyAsText()
+        checkForVVoucher(text)
+        return json.decodeFromString(text)
+    }
 
     /**
      * 分类搜索与[keyword]相关的[type]类型的相关结果
@@ -2199,28 +2212,34 @@ object BiliHttpApi {
         order: String? = null,
         duration: Int? = null,
         sessData: String? = null,
-        buvid3: String? = null
+        buvid3: String? = null,
+        gaiaVtoken: String? = null
     ): BiliResponse<SearchResultData> {
         val response = client.get("/x/web-interface/wbi/search/type") {
             parameter("keyword", keyword)
+            gaiaVtoken?.takeIf { it.isNotBlank() }?.let { parameter("gaia_vtoken", it) }
             parameter("search_type", type)
             parameter("page", page)
+            parameter("web_location", "1430654")
             tid?.let { parameter("tids", it) }
             order?.let { parameter("order", it) }
             duration?.let { parameter("duration", it) }
-            if (sessData != null) {
-                header("Cookie", "SESSDATA=$sessData;buvid3=$buvid3;")
-            } else {
-                header("Cookie", "buvid3=$buvid3;")
+            val cookieParts = mutableListOf<String>()
+            sessData?.takeIf { it.isNotBlank() }?.let { cookieParts.add("SESSDATA=$it") }
+            buvid3?.takeIf { it.isNotBlank() }?.let { cookieParts.add("buvid3=$it") }
+            gaiaVtoken?.takeIf { it.isNotBlank() }?.let { cookieParts.add("x-bili-gaia-vtoken=$it") }
+            if (cookieParts.isNotEmpty()) {
+                header("Cookie", cookieParts.joinToString(";"))
             }
             header("referer", "https://search.bilibili.com/")
         }
 
+        val text = response.bodyAsText()
+        checkForVVoucher(text)
         return try {
-            response.body()
+            json.decodeFromString(text)
         } catch (e: Exception) {
-            val responseText = response.bodyAsText()
-            println("searchType 序列化失败，原始响应内容: $responseText")
+            println("searchType 序列化失败，原始响应内容: $text")
             throw e
         }
     }

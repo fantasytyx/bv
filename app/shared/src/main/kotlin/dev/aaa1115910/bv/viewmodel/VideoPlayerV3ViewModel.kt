@@ -2245,7 +2245,9 @@ class VideoPlayerV3ViewModel(
                         }
                         is PopularityChangeEvent -> {
                             val now = System.currentTimeMillis()
-                            if (now - lastWatchedUpdateTime >= 10_000 && watchedText.contains("人气")) {
+                            // 人气消息优先：即使当前显示的是列表带来的播放量或尚未有初始值，也切到人气；
+                            // 人气值自身的更新仍按 10 秒节流
+                            if (!watchedText.contains("人气") || now - lastWatchedUpdateTime >= 10_000) {
                                 watchedText = event.popularityText
                                 lastWatchedUpdateTime = now
                             }
@@ -2323,7 +2325,8 @@ class VideoPlayerV3ViewModel(
             text = event.content,
             type = event.mode,
             textSize = event.fontSize,
-            color = 0xFF000000.toInt() or (event.color and 0xFFFFFF)
+            color = 0xFF000000.toInt() or (event.color and 0xFFFFFF),
+            level = event.userLevel,
         )
 
         // 添加到缓冲区
@@ -2339,7 +2342,8 @@ class VideoPlayerV3ViewModel(
         liveDanmakuFlushJob?.cancel()
         liveDanmakuFlushJob = viewModelScope.launch(Dispatchers.IO) {
             while (isActive) {
-                delay(1000) // 每秒执行一次
+                // 轮询本身在低弹幕直播间也持续运行：取 20Hz 在响应延迟与空转唤醒之间折中的值
+                delay(50L)
                 flushLiveDanmakuBuffer()
             }
         }
@@ -2360,15 +2364,9 @@ class VideoPlayerV3ViewModel(
 
         val view = danmakuView ?: return
 
-        // positionMs 必须与 positionProvider 使用同一时钟（SystemClock.elapsedRealtime），
-        // 否则 DanmakuEngine 的 dropIfLagging 会丢弃"过时"弹幕
-        val nowMs = android.os.SystemClock.elapsedRealtime().toInt()
-        val updatedItems = itemsToSend.map {
-            it.copy(positionMs = nowMs)
-        }
-
+        // 直播弹幕不写入时间轴：引擎按处理时的当前时间上屏，无需与 positionProvider 对时
         withContext(Dispatchers.Main) {
-            view.appendDanmakus(updatedItems, maxItems = 5000, alreadySorted = true)
+            view.appendLiveDanmakus(itemsToSend)
         }
     }
 

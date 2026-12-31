@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import dev.aaa1115910.biliapi.repositories.SearchType
 import dev.aaa1115910.biliapi.repositories.SearchTypeResult
 import dev.aaa1115910.bv.mobile.activities.VideoPlayerActivity
 import dev.aaa1115910.bv.mobile.component.preferences.items.listItemPreference
@@ -79,6 +80,7 @@ fun SearchScreen(
 
     val onSearch: (String) -> Unit = {
         searchResultViewModel.keyword = it
+        searchResultViewModel.searchType = SearchType.Video
         searchResultViewModel.update()
         searchInputViewModel.addSearchHistory(it)
     }

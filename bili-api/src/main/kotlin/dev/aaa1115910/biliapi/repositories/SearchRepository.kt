@@ -6,6 +6,7 @@ import bilibili.polymer.app.search.v1.SearchByTypeRequest
 import bilibili.polymer.app.search.v1.searchByTypeRequest
 import dev.aaa1115910.biliapi.entity.ApiType
 import dev.aaa1115910.biliapi.entity.search.Hotword
+import dev.aaa1115910.biliapi.entity.search.parseSearchAggregate
 import dev.aaa1115910.biliapi.grpc.utils.handleGrpcException
 import dev.aaa1115910.biliapi.http.BiliHttpApi
 import dev.aaa1115910.biliapi.http.BiliHttpProxyApi
@@ -118,6 +119,39 @@ class SearchRepository(
         preferApiType: ApiType = ApiType.App,
         enableProxy: Boolean = false
     ): SearchTypeResult {
+        if (type == SearchType.All) {
+            val filtered = tid != null ||
+                order != SearchFilterOrderType.ComprehensiveSort ||
+                duration != SearchFilterDuration.All
+            if (page.nextPageForWeb == 1 && !filtered) {
+                val data = if (enableProxy) {
+                    BiliHttpProxyApi.searchAll(
+                        keyword = keyword,
+                        sessData = authRepository.sessionData,
+                        buvid3 = authRepository.buvid3,
+                        gaiaVtoken = authRepository.gaiaVtoken
+                    )
+                } else {
+                    BiliHttpApi.searchAll(
+                        keyword = keyword,
+                        sessData = authRepository.sessionData,
+                        buvid3 = authRepository.buvid3,
+                        gaiaVtoken = authRepository.gaiaVtoken
+                    )
+                }.getResponseData()
+                return parseSearchAggregate(data)
+            }
+            return searchType(
+                keyword = keyword,
+                type = SearchType.Video,
+                tid = tid,
+                order = order,
+                duration = duration,
+                page = page,
+                preferApiType = ApiType.Web,
+                enableProxy = enableProxy
+            )
+        }
         return when (preferApiType) {
             ApiType.Web -> {
                 val response = if (enableProxy) {
@@ -130,6 +164,7 @@ class SearchRepository(
                         duration = duration.httpDurationParam,
                         sessData = authRepository.sessionData,
                         buvid3 = authRepository.buvid3,
+                        gaiaVtoken = authRepository.gaiaVtoken
                     )
                 } else {
                     BiliHttpApi.searchType(
@@ -141,6 +176,7 @@ class SearchRepository(
                         duration = duration.httpDurationParam,
                         sessData = authRepository.sessionData,
                         buvid3 = authRepository.buvid3,
+                        gaiaVtoken = authRepository.gaiaVtoken
                     )
                 }.getResponseData()
                 SearchTypeResult.fromSearchTypeResult(response)
@@ -170,6 +206,7 @@ class SearchRepository(
             }
         }
     }
+
 }
 
 data class SearchTypePage(
@@ -181,6 +218,7 @@ enum class SearchType(
     val httpTypeParam: String,
     val grpcTypeParam: Int
 ) {
+    All(httpTypeParam = "all", grpcTypeParam = -1),
     Video(httpTypeParam = "video", grpcTypeParam = 10),
     MediaBangumi(httpTypeParam = "media_bangumi", grpcTypeParam = 7),
     MediaFt(httpTypeParam = "media_ft", grpcTypeParam = 8),
@@ -248,76 +286,41 @@ data class SearchTypeResult(
     val users: List<User> = emptyList(),
     val liveRooms: List<LiveRoom> = emptyList(),
     val page: SearchTypePage,
-    val pageSize: Int? = 20
+    val pageSize: Int? = 20,
+    val hasMore: Boolean? = null
 ) {
     companion object {
         fun fromSearchTypeResult(result: dev.aaa1115910.biliapi.http.entity.search.SearchResultData): SearchTypeResult {
-            return when (result.searchTypeResults.firstOrNull()) {
-                is dev.aaa1115910.biliapi.http.entity.search.SearchVideoResult -> {
-                    SearchTypeResult(
-                        videos = result.searchTypeResults.map { Video.fromSearchVideoResult(it as dev.aaa1115910.biliapi.http.entity.search.SearchVideoResult) },
-                        page = SearchTypePage(nextPageForWeb = result.page + 1),
-                        pageSize = result.pageSize
-                    )
-                }
-
-                is dev.aaa1115910.biliapi.http.entity.search.SearchMediaResult -> {
-                    SearchTypeResult(
-                        pgcs = result.searchTypeResults.map { Pgc.fromSearchPgcResult(it as dev.aaa1115910.biliapi.http.entity.search.SearchMediaResult) },
-                        page = SearchTypePage(nextPageForWeb = result.page + 1),
-                        pageSize = result.pageSize
-                    )
-                }
-
-                is dev.aaa1115910.biliapi.http.entity.search.SearchBiliUserResult -> {
-                    SearchTypeResult(
-                        users = result.searchTypeResults.map { User.fromSearchUserResult(it as dev.aaa1115910.biliapi.http.entity.search.SearchBiliUserResult) },
-                        page = SearchTypePage(nextPageForWeb = result.page + 1),
-                        pageSize = result.pageSize
-                    )
-                }
-
-                is dev.aaa1115910.biliapi.http.entity.search.SearchLiveRoomResult -> {
-                    SearchTypeResult(
-                        liveRooms = result.searchTypeResults.map { LiveRoom.fromSearchLiveRoomResult(it as dev.aaa1115910.biliapi.http.entity.search.SearchLiveRoomResult) },
-                        page = SearchTypePage(nextPageForWeb = result.page + 1),
-                        pageSize = result.pageSize
-                    )
-                }
-
-                else -> {
-                    SearchTypeResult(page = SearchTypePage(nextPageForWeb = result.page + 1), pageSize = result.pageSize)
-                }
-            }
+            val items = result.searchTypeResults
+            return SearchTypeResult(
+                videos = items.filterIsInstance<dev.aaa1115910.biliapi.http.entity.search.SearchVideoResult>()
+                    .mapNotNull { runCatching { Video.fromSearchVideoResult(it) }.getOrNull() },
+                pgcs = items.filterIsInstance<dev.aaa1115910.biliapi.http.entity.search.SearchMediaResult>()
+                    .mapNotNull { runCatching { Pgc.fromSearchPgcResult(it) }.getOrNull() },
+                users = items.filterIsInstance<dev.aaa1115910.biliapi.http.entity.search.SearchBiliUserResult>()
+                    .mapNotNull { runCatching { User.fromSearchUserResult(it) }.getOrNull() },
+                liveRooms = items.filterIsInstance<dev.aaa1115910.biliapi.http.entity.search.SearchLiveRoomResult>()
+                    .mapNotNull { runCatching { LiveRoom.fromSearchLiveRoomResult(it) }.getOrNull() },
+                page = SearchTypePage(nextPageForWeb = result.page + 1),
+                pageSize = result.pageSize,
+                hasMore = result.page < result.numPages
+            )
         }
 
         fun fromSearchTypeResult(result: bilibili.polymer.app.search.v1.SearchByTypeResponse): SearchTypeResult {
-            return when (result.itemsList.firstOrNull()?.cardItemCase) {
-                bilibili.polymer.app.search.v1.Item.CardItemCase.AV -> {
-                    SearchTypeResult(
-                        videos = result.itemsList.map { Video.fromSearchVideoCard(it) },
-                        page = SearchTypePage(nextPageForApp = result.pagination.next)
-                    )
-                }
-
-                bilibili.polymer.app.search.v1.Item.CardItemCase.BANGUMI -> {
-                    SearchTypeResult(
-                        pgcs = result.itemsList.map { Pgc.fromSearchPgcCard(it) },
-                        page = SearchTypePage(nextPageForApp = result.pagination.next)
-                    )
-                }
-
-                bilibili.polymer.app.search.v1.Item.CardItemCase.AUTHOR -> {
-                    SearchTypeResult(
-                        users = result.itemsList.map { User.fromSearchUserCard(it) },
-                        page = SearchTypePage(nextPageForApp = result.pagination.next)
-                    )
-                }
-
-                else -> {
-                    SearchTypeResult(page = SearchTypePage(nextPageForApp = result.pagination.next))
-                }
-            }
+            return SearchTypeResult(
+                videos = result.itemsList
+                    .filter { it.cardItemCase == bilibili.polymer.app.search.v1.Item.CardItemCase.AV }
+                    .mapNotNull { runCatching { Video.fromSearchVideoCard(it) }.getOrNull() },
+                pgcs = result.itemsList
+                    .filter { it.cardItemCase == bilibili.polymer.app.search.v1.Item.CardItemCase.BANGUMI }
+                    .mapNotNull { runCatching { Pgc.fromSearchPgcCard(it) }.getOrNull() },
+                users = result.itemsList
+                    .filter { it.cardItemCase == bilibili.polymer.app.search.v1.Item.CardItemCase.AUTHOR }
+                    .mapNotNull { runCatching { User.fromSearchUserCard(it) }.getOrNull() },
+                page = SearchTypePage(nextPageForApp = result.pagination.next),
+                hasMore = result.pagination.next.isNotBlank()
+            )
         }
     }
 
@@ -343,7 +346,7 @@ data class SearchTypeResult(
                     aid = video.aid,
                     bvid = video.bvid,
                     title = video.title,
-                    cover = "https:${video.pic}",
+                    cover = withHttps(video.pic),
                     author = video.author,
                     duration = convertStringTimeToSeconds(video.duration),
                     play = video.play,
@@ -351,7 +354,7 @@ data class SearchTypeResult(
                     pubTime = video.pubDate,
                     pubDate = video.pubDate,
                     mid = video.mid,
-                    face = "https:${video.upic}"
+                    face = withHttps(video.upic)
                 )
 
             fun fromSearchVideoCard(video: bilibili.polymer.app.search.v1.Item) =
@@ -376,15 +379,17 @@ data class SearchTypeResult(
         val title: String,
         val cover: String,
         val star: Float,
-        val seasonId: Int
+        val seasonId: Int,
+        val type: SearchType? = null
     ) : SearchTypeResultItem {
         companion object {
             fun fromSearchPgcResult(pgc: dev.aaa1115910.biliapi.http.entity.search.SearchMediaResult) =
                 Pgc(
                     title = pgc.title,
-                    cover = pgc.cover,
+                    cover = withHttps(pgc.cover),
                     star = pgc.mediaScore.score,
-                    seasonId = pgc.seasonId
+                    seasonId = pgc.seasonId,
+                    type = SearchType.entries.firstOrNull { it.httpTypeParam == pgc.type }
                 )
 
             fun fromSearchPgcCard(pgc: bilibili.polymer.app.search.v1.Item) =
@@ -401,14 +406,15 @@ data class SearchTypeResult(
         val mid: Long,
         val name: String,
         val avatar: String,
-        val sign: String
+        val sign: String,
+        val recentVideos: List<Video> = emptyList()
     ) : SearchTypeResultItem {
         companion object {
             fun fromSearchUserResult(user: dev.aaa1115910.biliapi.http.entity.search.SearchBiliUserResult) =
                 User(
                     mid = user.mid,
                     name = user.uname,
-                    avatar = "https:${user.upic}",
+                    avatar = withHttps(user.upic),
                     sign = user.usign
                 )
 
@@ -439,11 +445,11 @@ data class SearchTypeResult(
                 LiveRoom(
                     roomId = liveRoom.roomId,
                     title = liveRoom.title,
-                    cover = "https:${liveRoom.cover}",
-                    userCover = "https:${liveRoom.userCover}",
+                    cover = withHttps(liveRoom.cover),
+                    userCover = withHttps(liveRoom.userCover),
                     uid = liveRoom.uid,
                     uname = liveRoom.uname,
-                    face = liveRoom.uface,
+                    face = withHttps(liveRoom.uface),
                     online = liveRoom.online,
                     liveStatus = liveRoom.liveStatus == 1,
                     areaName = liveRoom.cateName
@@ -451,6 +457,9 @@ data class SearchTypeResult(
         }
     }
 }
+
+private fun withHttps(url: String): String =
+    if (url.startsWith("//")) "https:$url" else url
 
 private fun convertStringTimeToSeconds(time: String): Int {
     val parts = time.split(":")

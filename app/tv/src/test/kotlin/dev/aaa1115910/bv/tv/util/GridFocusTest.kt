@@ -110,12 +110,43 @@ class GridFocusTest {
     }
 
     @Test
-    fun `row pitch is measured from the tops of composed rows`() {
-        assertEquals(300, gridRowPitch(gridRowTops(listOf(box(0, 0), box(4, 300), box(8, 600)))))
-        // 同一行的卡片 top 相同，不能当成两行
-        assertEquals(300, gridRowPitch(gridRowTops(listOf(box(0, 0), box(1, 0), box(4, 300)))))
-        // 只看得见一行时算不出行距
-        assertNull(gridRowPitch(gridRowTops(listOf(box(0, 0), box(1, 0)))))
+    fun `row spacing is measured from the tallest card bottom of the row`() {
+        // 同一行卡片高度不同：按最高卡片底部到下一行 top 量，而不是按 top 差
+        assertEquals(
+            24,
+            gridRowSpacing(
+                listOf(
+                    box(0, 0, height = 276),
+                    box(1, 0, height = 150),
+                    box(4, 300, height = 276)
+                )
+            )
+        )
+        // 只看得见一行时算不出行间距
+        assertNull(gridRowSpacing(listOf(box(0, 0), box(1, 0))))
+    }
+
+    @Test
+    fun `mixed height rows use the current row height plus the measured spacing`() {
+        // 第 2 行有一张 600 高的影视卡（整行行高 600），第 3 行 top = 300 + 600 + 24 = 924。
+        // 旧算法拿第一段 top 差 300 当行距 → 估成 600，永远滚不到 924
+        val boxes = listOf(
+            box(0, 0, height = 276),
+            box(4, 300, height = 600),
+            box(8, 924, height = 276)
+        )
+        val rowHeight = boxes.filter { it.top == 300 }.maxOf { it.height }
+        val rowPitch = gridRowSpacing(boxes)!! + rowHeight
+        assertEquals(624, rowPitch)
+        assertEquals(
+            25,
+            gridRevealDistanceDown(
+                currentRowTop = 300,
+                currentRowHeight = rowHeight,
+                rowPitch = rowPitch,
+                viewportEnd = 900
+            )
+        )
     }
 
     @Test

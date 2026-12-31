@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.aaa1115910.biliapi.entity.search.searchKey
 import dev.aaa1115910.biliapi.repositories.SearchFilterDuration
 import dev.aaa1115910.biliapi.repositories.SearchFilterOrderType
 import dev.aaa1115910.biliapi.repositories.SearchRepository
@@ -32,8 +33,9 @@ class SearchResultViewModel(
     }
 
     var keyword by mutableStateOf("")
-    var searchType by mutableStateOf(SearchType.Video)
+    var searchType by mutableStateOf(SearchType.All)
 
+    var allSearchResult by mutableStateOf(SearchResult(SearchType.All))
     var videoSearchResult by mutableStateOf(SearchResult(SearchType.Video))
     var mediaBangumiSearchResult by mutableStateOf(SearchResult(SearchType.MediaBangumi))
     var mediaFtSearchResult by mutableStateOf(SearchResult(SearchType.MediaFt))
@@ -66,24 +68,23 @@ class SearchResultViewModel(
     fun update() {
         resetPages()
         clearResults()
+        SearchType.entries.forEach {
+            hasMore[it] = true
+            initeds[it] = false
+        }
         // 重新筛选后要重新加载，避免之前「当前页数量不足 20 条」把 hasMore 置 false 后不再请求
-        hasMore[searchType] = true
         viewModelScope.launch {
             loadMore(searchType, true)
         }
     }
 
     private fun resetPages() {
-        videoSearchResult.resetPage()
-        mediaBangumiSearchResult.resetPage()
-        mediaFtSearchResult.resetPage()
-        biliUserSearchResult.resetPage()
-        liveRoomSearchResult.resetPage()
         // 实际请求用的是 pages，必须一起重置，否则重新筛选会请求到旧页码
         SearchType.entries.forEach { pages[it] = SearchTypePage() }
     }
 
     private fun clearResults() {
+        allSearchResult.clearResult()
         videoSearchResult.clearResult()
         mediaBangumiSearchResult.clearResult()
         mediaFtSearchResult.clearResult()
@@ -93,8 +94,8 @@ class SearchResultViewModel(
 
     fun init(searchType: SearchType) {
         if (initeds[searchType] == false) {
-            loadMore(searchType)
             initeds[searchType] = true
+            loadMore(searchType)
         }
     }
 
@@ -102,10 +103,11 @@ class SearchResultViewModel(
         searchType: SearchType,
         ignoreUpdating: Boolean = false
     ) {
-        if (hasMore[searchType] != true) return
+        if (keyword.isBlank() || hasMore[searchType] != true) return
         if (updating[searchType] == true && !ignoreUpdating) return
 
         updating[searchType] = true
+        initeds[searchType] = true
         viewModelScope.launch(Dispatchers.IO) {
             logger.fInfo { "Load search result: [keyword=$keyword, type=$searchType, page=${pages[searchType]}]" }
             runCatching {
@@ -121,6 +123,9 @@ class SearchResultViewModel(
                 )
                 withContext(Dispatchers.Main) {
                     when (searchType) {
+                        SearchType.All -> allSearchResult =
+                            allSearchResult.appendSearchResultData(searchResultResponse)
+
                         SearchType.Video -> videoSearchResult =
                             videoSearchResult.appendSearchResultData(searchResultResponse)
 
@@ -137,18 +142,21 @@ class SearchResultViewModel(
                             liveRoomSearchResult.appendSearchResultData(searchResultResponse)
                     }
 
-                    // 检查返回的数据数量，如果少于请求的分页数量则设置 hasMore 为 false
+                    // 接口明确给出是否还有下一页时以其为准，否则按返回数量判断
                     val returnedCount = when (searchType) {
+                        SearchType.All -> searchResultResponse.videos.size +
+                            searchResultResponse.pgcs.size +
+                            searchResultResponse.users.size +
+                            searchResultResponse.liveRooms.size
+
                         SearchType.Video -> searchResultResponse.videos.size
                         SearchType.MediaBangumi -> searchResultResponse.pgcs.size
                         SearchType.MediaFt -> searchResultResponse.pgcs.size
                         SearchType.BiliUser -> searchResultResponse.users.size
                         SearchType.LiveRoom -> searchResultResponse.liveRooms.size
                     }
-                    val requestedPageSize = 20
-                    if (returnedCount < requestedPageSize) {
-                        hasMore[searchType] = false
-                    }
+                    hasMore[searchType] =
+                        searchResultResponse.hasMore ?: (returnedCount >= 20)
                 }
 
                 pages[searchType] = searchResultResponse.page
@@ -164,13 +172,10 @@ class SearchResultViewModel(
         var mediaFts: List<SearchTypeResult.Pgc> = emptyList(),
         var biliUsers: List<SearchTypeResult.User> = emptyList(),
         var liveRooms: List<SearchTypeResult.LiveRoom> = emptyList(),
-        var page: SearchTypePage = SearchTypePage()
+        var aggregateItems: List<SearchTypeResult.SearchTypeResultItem> = emptyList()
     ) {
-        val count get() = videos.size + mediaBangumis.size + mediaFts.size + biliUsers.size + liveRooms.size
-
-        fun resetPage() {
-            page = SearchTypePage()
-        }
+        val count get() = if (type == SearchType.All) aggregateItems.size else
+            videos.size + mediaBangumis.size + mediaFts.size + biliUsers.size + liveRooms.size
 
         fun clearResult() {
             videos = emptyList()
@@ -178,10 +183,23 @@ class SearchResultViewModel(
             mediaFts = emptyList()
             biliUsers = emptyList()
             liveRooms = emptyList()
+            aggregateItems = emptyList()
         }
 
         fun appendSearchResultData(searchTypeResult: SearchTypeResult): SearchResult {
             return when (type) {
+                SearchType.All -> {
+                    SearchResult(type).apply {
+                        // 「活动」等 bv 不支持的外链卡片不放进综合列表
+                        this.aggregateItems = (this@SearchResult.aggregateItems +
+                            searchTypeResult.users.flatMap { listOf(it) + it.recentVideos } +
+                            searchTypeResult.pgcs +
+                            searchTypeResult.liveRooms +
+                            searchTypeResult.videos)
+                            .distinctBy { it.searchKey() }
+                    }
+                }
+
                 SearchType.Video -> {
                     SearchResult(type).apply {
                         this.videos = this@SearchResult.videos + searchTypeResult.videos

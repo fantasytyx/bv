@@ -461,7 +461,7 @@ private fun DynamicHeader(
 }
 
 @Composable
-private fun DynamicModuleTag(text: String, modifier: Modifier = Modifier) {
+internal fun DynamicModuleTag(text: String, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .background(

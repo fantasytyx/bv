@@ -48,12 +48,14 @@ fun SeasonCard(
     modifier: Modifier = Modifier,
     data: SeasonCardData,
     coverHeight: Dp? = null,
+    /** 固定整张卡片的高度（封面吃掉文字区之外的高度），用于把卡片对齐到同排卡片的高度 */
+    cardHeight: Dp? = null,
     onClick: () -> Unit = {},
     onLongClick: () -> Unit = {},
     onFocus: () -> Unit = {}
 ) {
     Surface(
-        modifier = modifier
+        modifier = (if (cardHeight != null) modifier.height(cardHeight) else modifier)
             .onFocusChanged {
                 if (it.hasFocus) onFocus()
             },
@@ -75,11 +77,13 @@ fun SeasonCard(
             )
         )
     ) {
-        Column {
-            val coverModifier = if (coverHeight != null) {
-                Modifier.height(coverHeight)
-            } else {
-                Modifier.fillMaxWidth()
+        Column(
+            modifier = if (cardHeight != null) Modifier.fillMaxSize() else Modifier
+        ) {
+            val coverModifier = when {
+                cardHeight != null -> Modifier.fillMaxWidth().weight(1f)
+                coverHeight != null -> Modifier.height(coverHeight)
+                else -> Modifier.fillMaxWidth()
             }
             val textBoxModifier = if (coverHeight != null) {
                 Modifier.width((0.765 * coverHeight.value).dp)
@@ -88,14 +92,15 @@ fun SeasonCard(
             }
 
             Box(
-                modifier = coverModifier.aspectRatio(0.765f),
+                modifier = if (cardHeight != null) coverModifier
+                else coverModifier.aspectRatio(0.765f),
                 contentAlignment = Alignment.BottomCenter
             ) {
                 AsyncImage(
                     modifier = Modifier.fillMaxSize(),
                     model = data.cover.resizedImageUrl(ImageSize.SeasonCoverThumbnail),
                     contentDescription = null,
-                    contentScale = ContentScale.FillBounds
+                    contentScale = if (cardHeight != null) ContentScale.Crop else ContentScale.FillBounds
                 )
 
                 if (data.rating != null) {

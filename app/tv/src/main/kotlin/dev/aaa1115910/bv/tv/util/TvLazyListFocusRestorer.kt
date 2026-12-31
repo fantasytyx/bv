@@ -193,13 +193,18 @@ internal fun hasGridRowBelow(items: List<GridItemBox>, current: GridItemBox): Bo
 internal fun hasGridRowAbove(items: List<GridItemBox>, current: GridItemBox): Boolean =
     items.any { it.index != current.index && it.top + it.height <= current.top }
 
-/** 已组合行的 top（升序、去重） */
-internal fun gridRowTops(items: List<GridItemBox>): List<Int> =
-    items.map { it.top }.distinct().sorted()
-
-/** 行距（含行间距）；只看得见一行时算不出来，返回 null */
-internal fun gridRowPitch(rowTops: List<Int>): Int? =
-    rowTops.zipWithNext { top, next -> next - top }.firstOrNull { it > 0 }
+/**
+ * 行间距：同一行最高卡片底部到下一行 top 的距离；只看得见一行时算不出来，返回 null。
+ *
+ * 不能拿相邻行的 top 差当行距：综合搜索同行卡片高度差很多（影视海报卡比视频卡高一截），
+ * 相邻 top 差其实是上一行自己的行距，套到当前行上会把下一行的位置估错，滚不到目标行。
+ */
+internal fun gridRowSpacing(items: List<GridItemBox>): Int? {
+    val rowBottoms = items.groupBy { it.top }.mapValues { (_, row) -> row.maxOf { it.bottom } }
+    return rowBottoms.keys.sorted()
+        .zipWithNext { top, next -> next - rowBottoms.getValue(top) }
+        .firstOrNull { it > 0 }
+}
 
 /** DOWN：让下一行只露出 [revealPx]，需要向下滚动的距离 */
 internal fun gridRevealDistanceDown(
@@ -242,7 +247,8 @@ private suspend fun revealNeighbourRow(
         val current = boxes.firstOrNull { it.index == gridIndex } ?: return false
         // 行高按同一行里最高的卡片算，卡高不一致时不会少算
         val rowHeight = boxes.filter { it.top == current.top }.maxOf { it.height }
-        val rowPitch = gridRowPitch(gridRowTops(boxes))
+        // 行距 = 当前行最高卡高 + 实测行间距；行高不一致时不能用相邻 top 差
+        val rowPitch = gridRowSpacing(boxes)?.let { rowHeight + it }
         val distance = when (direction) {
             FocusDirection.Down -> gridRevealDistanceDown(
                 currentRowTop = current.top,

@@ -27,6 +27,8 @@ internal class DanmakuEngine(
     private var items: MutableList<DanmakuItem> = mutableListOf()
     private var index: Int = 0
     private val active = ArrayList<DanmakuItem>(64)
+    // 直播弹幕待上屏队列：不进入时间轴（allItems/items），act() 直接用当前时间尝试上屏
+    private val livePending = ArrayDeque<DanmakuItem>()
     private var lastNowMs: Double = 0.0
 
     // Viewport / Config
@@ -86,6 +88,8 @@ internal class DanmakuEngine(
     private var cachedBottomFixedUsableHeight: Int = 0
     private var cachedTopInset: Int = 0
     private var cachedMarginPx: Float = 12f
+    private var cachedTextScaleFactor: Float = 1f
+    private var cachedRollingDurationMs: Int = 0
 
     // Draw paint (main thread) — only used for opacity alpha
     private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -182,8 +186,8 @@ internal class DanmakuEngine(
                     val bottomInset = ((1f - areaFraction) * viewportBottomInsetPx).toInt().coerceIn(0, height - cachedTopInset)
                     val availableHeight = (height - cachedTopInset - bottomInset).coerceAtLeast(0)
 
-                    val scaleFactor = cfg.textSizeScale.coerceIn(25, 200) / 100f
-                    val layoutTextSizePx = textSizePx * scaleFactor
+                    cachedTextScaleFactor = cfg.textSizeScale.coerceIn(25, 200) / 100f
+                    val layoutTextSizePx = textSizePx * cachedTextScaleFactor
                     actionPaint.textSize = layoutTextSizePx
                     actionPaint.getFontMetrics(actionFontMetrics)
                     cachedTextBoxHeight = (actionFontMetrics.descent - actionFontMetrics.ascent) + outlinePad * 2f
@@ -202,30 +206,37 @@ internal class DanmakuEngine(
                     cachedBottomFixedLaneCount = max(1, (cachedBottomFixedUsableHeight / cachedLaneHeight).toInt())
 
                     cachedMarginPx = max(12f, (layoutTextSizePx + outlinePad * 2f) * 0.6f)
+                    val density = displayMetrics.density.takeIf { it > 0f } ?: 1f
+                    cachedRollingDurationMs = (officialRollingDurationMs(width / density) * cfg.durationMultiplier.coerceIn(0.2f, 5f))
+                        .roundToInt().coerceIn(MIN_ROLLING_DURATION_MS, MAX_ROLLING_DURATION_MS)
                     ensureLaneStateBuffers(cachedLaneCount, cachedTopFixedLaneCount, cachedBottomFixedLaneCount)
                     layoutDirty = false
                     snapshotDirty = true
                 }
 
-                val durationMul = cfg.durationMultiplier.coerceIn(0.2f, 5f)
-                val rollingDurationMs = (DEFAULT_ROLLING_DURATION_MS * durationMul).toInt().coerceIn(MIN_ROLLING_DURATION_MS, MAX_ROLLING_DURATION_MS)
-
                 pruneExpired(width, nowMs)
                 dropIfLagging(nowMs)
                 for (lane in 0 until cachedLaneCount) cleanupScrollLaneQueue(scrollLaneQueues[lane], width, nowMs)
 
-                // Spawn new
+                // Spawn new（点播弹幕）
                 var spawnAttempts = 0
                 while (index < items.size && items[index].timeMs() <= nowMs) {
                     if (spawnAttempts >= MAX_SPAWN_PER_FRAME) break
                     val item = items[index]; index++; spawnAttempts++
                     if (item.data.text.isBlank()) continue
-                    val textWidth = measureTextWidth(item, outlinePad, cfg)
-                    when (item.data.mode) {
-                        Danmaku.MODE_TOP -> trySpawnFixed(DanmakuKind.TOP, item, textWidth, cachedTopFixedLaneCount, computeFixedDurationMs(textWidth, durationMul, item.fontSizeMul), nowMs)
-                        Danmaku.MODE_BOTTOM -> trySpawnFixed(DanmakuKind.BOTTOM, item, textWidth, cachedBottomFixedLaneCount, computeFixedDurationMs(textWidth, durationMul, item.fontSizeMul), nowMs)
-                        else -> trySpawnScroll(item, textWidth, width, cachedLaneCount, rollingDurationMs, cachedMarginPx, nowMs)
-                    }
+                    val textWidth = measureTextWidth(item, outlinePad)
+                    spawnDanmaku(item, item.data.mode, textWidth, width, nowMs)
+                }
+
+                // 直播弹幕：不依赖时间轴和游标，到队即用当前时间上屏；没有可用轨道直接丢弃
+                var liveSpawnAttempts = 0
+                while (livePending.isNotEmpty() && liveSpawnAttempts < MAX_SPAWN_PER_FRAME) {
+                    val item = livePending.removeFirst()
+                    liveSpawnAttempts++
+                    if (item.data.text.isBlank() || item.data.level < cfg.minLevel) continue
+                    val mode = resolveDisplayMode(item.data.type, cfg) ?: continue
+                    val textWidth = measureTextWidth(item, outlinePad)
+                    spawnDanmaku(item, mode, textWidth, width, nowMs)
                 }
 
                 var style = cachedCacheStyle
@@ -265,13 +276,6 @@ internal class DanmakuEngine(
                 }
             }
         }
-    }
-
-    private fun computeFixedDurationMs(textWidth: Float, durationMul: Float, fontSizeMul: Float = 1f): Int {
-        // 线性插值：1 + (ratio - 1) * 2/3，让增长幅度逐渐减小，避免过长的弹幕占用过多时间。
-        val ratio = min(textWidth * fontSizeMul * durationMul, viewportWidth.toFloat()) / (viewportWidth.toFloat() / 4)
-        val baseRatio = 1f + (ratio - 1f) * if(ratio > 1f) 0.58f else 1f
-        return (FIXED_DURATION_MS * baseRatio).roundToInt().coerceIn(MIN_ROLLING_DURATION_MS, MAX_ROLLING_DURATION_MS)
     }
 
     private fun recordActDuration(durationNanos: Long) {
@@ -378,6 +382,16 @@ internal class DanmakuEngine(
         }
     }
 
+    /** 直播弹幕入队：不写入时间轴，上屏时间以 act() 处理时的当前时间为准。 */
+    fun appendLive(list: List<Danmaku>) {
+        synchronized(actionStateLock) {
+            for (d in list) {
+                if (livePending.size >= MAX_LIVE_PENDING) livePending.removeFirst()
+                livePending.addLast(DanmakuItem(d))
+            }
+        }
+    }
+
     fun trimToTimeRange(minTimeMs: Long, maxTimeMs: Long) {
         synchronized(actionStateLock) {
             if (allItems.isEmpty()) return
@@ -462,44 +476,52 @@ internal class DanmakuEngine(
         items = allItems.filterTo(ArrayList(allItems.size)) { item ->
             val d = item.data
             if (d.level < cfg.minLevel) return@filterTo false
-            // 转换被禁用模式的弹幕
-            d.convertedType = when (d.type) {
-                Danmaku.MODE_BOTTOM -> if (!cfg.allowBottom) {
-                    if (cfg.allowTop) Danmaku.MODE_TOP else Danmaku.MODE_SCROLL
-                } else 0
-                Danmaku.MODE_TOP -> if (!cfg.allowTop) Danmaku.MODE_SCROLL else 0
-                else -> 0
-            }
-            when (d.mode) {
-                Danmaku.MODE_SCROLL -> cfg.allowScroll
-                Danmaku.MODE_TOP -> cfg.allowTop
-                Danmaku.MODE_BOTTOM -> cfg.allowBottom
-                else -> cfg.allowScroll
-            }
+            val mode = resolveDisplayMode(d.type, cfg) ?: return@filterTo false
+            d.convertedType = if (mode != d.type) mode else 0
+            true
         }
     }
 
-    private fun trySpawnScroll(item: DanmakuItem, textWidth: Float, width: Int, laneCount: Int, rollingDurationMs: Int, marginPx: Float, nowMs: Double): Boolean {
+    /** 按当前配置把弹幕类型收敛为实际显示模式；返回 null 表示按配置应过滤掉。 */
+    private fun resolveDisplayMode(type: Int, cfg: DanmakuConfig): Int? = when (type) {
+        Danmaku.MODE_TOP -> when {
+            cfg.allowTop -> Danmaku.MODE_TOP
+            cfg.allowScroll -> Danmaku.MODE_SCROLL
+            else -> null
+        }
+        Danmaku.MODE_BOTTOM -> when {
+            cfg.allowBottom -> Danmaku.MODE_BOTTOM
+            cfg.allowTop -> Danmaku.MODE_TOP
+            cfg.allowScroll -> Danmaku.MODE_SCROLL
+            else -> null
+        }
+        else -> if (cfg.allowScroll) type else null
+    }
+
+    private fun spawnDanmaku(item: DanmakuItem, mode: Int, textWidth: Float, width: Int, nowMs: Double) {
+        when (mode) {
+            Danmaku.MODE_TOP -> trySpawnFixed(DanmakuKind.TOP, item, textWidth, cachedTopFixedLaneCount, fixedDanmakuDurationMs(item.fontScale), nowMs)
+            Danmaku.MODE_BOTTOM -> trySpawnFixed(DanmakuKind.BOTTOM, item, textWidth, cachedBottomFixedLaneCount, fixedDanmakuDurationMs(item.fontScale), nowMs)
+            else -> trySpawnScroll(item, textWidth, width, cachedLaneCount, cachedMarginPx, nowMs)
+        }
+    }
+
+    private fun trySpawnScroll(item: DanmakuItem, textWidth: Float, width: Int, laneCount: Int, marginPx: Float, nowMs: Double): Boolean {
         if (item.data.text.isBlank()) return true
         val widthF = width.toFloat()
-        val durationF = rollingDurationMs.toFloat()
         val distancePx = (widthF + textWidth).coerceAtLeast(0f)
-        val rawPx = distancePx / durationF
-        val shortPx = widthF / durationF
-        val maxPx = shortPx * MAX_LONG_SCROLL_SPEED_RATIO
-        val pxNew = min(rawPx, maxPx)
-        val durationMs = computeScrollDurationMs(distancePx, pxNew, rollingDurationMs)
+        val pxNew = distancePx / cachedRollingDurationMs.toFloat()
         for (lane in 0 until laneCount) {
             val queue = scrollLaneQueues[lane]
             val prev = queue.lastOrNull()
             if (prev == null) {
-                activate(item, DanmakuKind.SCROLL, lane, textWidth, pxNew, durationMs, nowMs)
+                activate(item, DanmakuKind.SCROLL, lane, textWidth, pxNew, cachedRollingDurationMs, nowMs)
                 queue.addLast(item)
                 return true
             }
             val tailPrev = scrollX(width, nowMs, prev.startTimeMs, prev.pxPerMs) + prev.textWidthPx
             if (isScrollLaneAvailable(widthF, nowMs, prev, tailPrev, pxNew, marginPx)) {
-                activate(item, DanmakuKind.SCROLL, lane, textWidth, pxNew, durationMs, nowMs)
+                activate(item, DanmakuKind.SCROLL, lane, textWidth, pxNew, cachedRollingDurationMs, nowMs)
                 queue.addLast(item)
                 return true
             }
@@ -527,7 +549,7 @@ internal class DanmakuEngine(
     private fun activate(item: DanmakuItem, kind: DanmakuKind, lane: Int, textWidth: Float, pxPerMs: Float, durationMs: Int, startTimeMs: Double) {
         item.isActive = true
         item.kind = kind; item.lane = lane; item.textWidthPx = textWidth
-        item.pxPerMs = pxPerMs; item.durationMs = durationMs; item.startTimeMs = startTimeMs.toInt()
+        item.pxPerMs = pxPerMs; item.durationMs = durationMs; item.startTimeMs = startTimeMs
         active.add(item)
         snapshotDirty = true
     }
@@ -535,6 +557,7 @@ internal class DanmakuEngine(
     private fun clearActives() {
         resetLaneState()
         cacheProbeCursor = 0
+        livePending.clear()
         snapshotDirty = true
         if (active.isEmpty()) return
         val releaseAt = currentUiFrameId + 1
@@ -580,7 +603,7 @@ internal class DanmakuEngine(
     }
     private fun writableSnapshot(): RenderSnapshot = if (latestSnapshot === snapshotA) snapshotB else snapshotA
 
-    private fun scrollX(width: Int, nowMs: Double, startTimeMs: Int, pxPerMs: Float): Float =
+    private fun scrollX(width: Int, nowMs: Double, startTimeMs: Double, pxPerMs: Float): Float =
         (width.toFloat() - (nowMs - startTimeMs).coerceAtLeast(0.0) * pxPerMs).toFloat()
 
     private fun centerX(width: Int, contentWidth: Float): Float =
@@ -597,21 +620,15 @@ internal class DanmakuEngine(
         return gap0 >= (pxNew - pxPrev) * prevRemaining
     }
 
-    private fun computeScrollDurationMs(distancePx: Float, pxPerMs: Float, fallback: Int): Int {
-        if (!distancePx.isFinite() || distancePx <= 0f || !pxPerMs.isFinite() || pxPerMs <= 0f) return fallback.coerceAtLeast(1)
-        return max(fallback.coerceAtLeast(1), ceil(distancePx / pxPerMs).toInt().coerceAtLeast(1))
-    }
-
-
-    private fun measureTextWidth(item: DanmakuItem, outlinePad: Float, cfg: DanmakuConfig): Float {
+    private fun measureTextWidth(item: DanmakuItem, outlinePad: Float): Float {
         val text = item.data.text
         if (text.isBlank()) return outlinePad * 2f
         // Compute effective text size for measurement
         val clampedSize = min(item.data.textSize, 25)
-        val scaleFactor = cfg.textSizeScale.coerceIn(25, 200) / 100f
-        item.fontSizeMul = 25f / (scaleFactor * clampedSize)
+        val fontScale = clampedSize / 25f * cachedTextScaleFactor
+        item.fontScale = fontScale
 
-        val effectiveTextSizePx = (textSizePx * clampedSize / 25f * scaleFactor).coerceAtLeast(1f)
+        val effectiveTextSizePx = (textSizePx * fontScale).coerceAtLeast(1f)
         // Paint.setTextSize() 会触发 native 层布局重算，跳过相同值的写操作
         if (effectiveTextSizePx != lastMeasuredTextSizePx) {
             actionPaint.textSize = effectiveTextSizePx
@@ -708,18 +725,15 @@ internal class DanmakuEngine(
 
     private fun sp(v: Float): Float = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, displayMetrics)
 
-    private companion object {
+    companion object {
         private const val TAG = "DanmakuEngine"
-        // 滚动弹幕的基础穿屏时长（durationMultiplier = 1.0 时）。
-        const val DEFAULT_ROLLING_DURATION_MS = 8_800f
         // 弹幕显示时长下限，避免过快难以阅读。
         const val MIN_ROLLING_DURATION_MS = 2_500
         // 弹幕显示时长上限，避免长时间占轨。
         const val MAX_ROLLING_DURATION_MS = 20_000
-        // 固定弹幕的基础停留时长（durationMultiplier = 1.0 时）。
-        const val FIXED_DURATION_MS = 5_500
-        // 长弹幕允许比短弹幕更快，但最多只放大到短弹幕基准速度的这个倍数。
-        const val MAX_LONG_SCROLL_SPEED_RATIO = 1.5f
+        // 固定弹幕在 bv 默认字号（标准 25 字号、125% 缩放）下的停留时长，对齐官方默认档位 4.5s。
+        private const val FIXED_DURATION_MS = 4_500f
+        private const val FIXED_DURATION_REFERENCE_FONT_SCALE = 1.25f
         // 单帧最多尝试生成多少条到时弹幕，防止瞬时高峰拖垮 action 线程。
         const val MAX_SPAWN_PER_FRAME = 32
         // 单帧最多探测多少个 active 项来补缓存，避免每帧全量扫描 active。
@@ -730,5 +744,38 @@ internal class DanmakuEngine(
         const val MAX_CACHE_REQUESTS_PER_FRAME = 12
         // 缓存构建队列的最大深度，超过后本帧不再继续提交新任务。
         const val MAX_CACHE_QUEUE_DEPTH = 64
+        // 直播待上屏队列上限，超出时丢弃最旧的（直播允许丢弃，不排队追历史）。
+        const val MAX_LIVE_PENDING = 256
+
+        /**
+         * 官方默认档位（字号 100%、速度 100%）的滚动弹幕穿屏时长（毫秒）。
+         * 官方播放器按播放器容器宽度分档，宽度单位 CSS px 在 Android 上与 dp 等价；
+         * 小于 558 时回落到默认的 4.5s。长文本在该公式中只多约 0.1s，可忽略。
+         */
+        internal fun officialRollingDurationMs(viewportWidthDp: Float): Int {
+            if (viewportWidthDp < 558f) return 4_500
+            return when {
+                viewportWidthDp <= 888f -> 7_100
+                viewportWidthDp <= 1082f -> 8_100
+                viewportWidthDp <= 1246f -> 9_100
+                viewportWidthDp <= 1452f -> 10_100
+                viewportWidthDp <= 1744f -> 11_100
+                viewportWidthDp <= 2314f -> 13_100
+                viewportWidthDp <= 2560f -> 14_100
+                else -> 16_100 + ((viewportWidthDp - 2560f) / 500f).toInt() * 1_000
+            }
+        }
+
+        /**
+         * 固定弹幕停留时长：字号越小，同一屏能显示的内容越多，按字号比例延长停留；
+         * 不小于默认字号时保持 [FIXED_DURATION_MS]。
+         * [fontScale] 为相对标准字号（25）与 100% 缩放的等效字号倍率。
+         */
+        internal fun fixedDanmakuDurationMs(fontScale: Float): Int {
+            val safeScale = fontScale.takeIf { it.isFinite() && it > 0f } ?: FIXED_DURATION_REFERENCE_FONT_SCALE
+            val scale = safeScale.coerceAtMost(FIXED_DURATION_REFERENCE_FONT_SCALE)
+            return (FIXED_DURATION_MS * FIXED_DURATION_REFERENCE_FONT_SCALE / scale)
+                .roundToInt().coerceAtMost(MAX_ROLLING_DURATION_MS)
+        }
     }
 }

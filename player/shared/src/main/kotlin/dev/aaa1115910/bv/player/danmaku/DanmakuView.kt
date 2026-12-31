@@ -87,7 +87,6 @@ class DanmakuView @JvmOverloads constructor(
     }
 
     fun setDanmakus(list: List<Danmaku>) {
-        player.updateConfig(config)
         player.setDanmakus(list)
         postInvalidate()
     }
@@ -98,8 +97,14 @@ class DanmakuView @JvmOverloads constructor(
 
     fun appendDanmakus(list: List<Danmaku>, maxItems: Int = 0, alreadySorted: Boolean = false) {
         if (list.isEmpty()) return
-        player.updateConfig(config)
         player.appendDanmakus(list, maxItems, alreadySorted)
+        postInvalidate()
+    }
+
+    /** 直播弹幕：不写入时间轴，到达后直接上屏，滚动结束即回收。 */
+    fun appendLiveDanmakus(list: List<Danmaku>) {
+        if (list.isEmpty()) return
+        player.appendLiveDanmakus(list)
         postInvalidate()
     }
     fun trimToTimeRange(minPositionMs: Long, maxPositionMs: Long) { player.trimToTimeRange(minPositionMs, maxPositionMs); postInvalidate() }
