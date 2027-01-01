@@ -143,6 +143,13 @@ fun BvPlayer(
     onViewerCountTipCanShowChanged: (Boolean) -> Unit = {},
     viewerCountText: String = "",
     isShowSkipTip: Boolean = false,
+    onPlaybackStateChange: (
+        isPlaying: Boolean,
+        isBuffering: Boolean,
+        positionMs: Long,
+        durationMs: Long,
+        bufferedPositionMs: Long,
+    ) -> Unit = { _, _, _, _, _ -> },
     danmakuView: DanmakuView,
 ) {
 //    // 调试重组次数: AtomicInteger，不被 Compose 追踪，只记录真实由外部状态引起的重组次数。
@@ -157,6 +164,9 @@ fun BvPlayer(
     //val tvVideoPlayerData = LocalTvVideoPlayerData.current
     val videoPlayerConfigData = LocalVideoPlayerConfigData.current
     val currentConfigData by rememberUpdatedState(videoPlayerConfigData)
+    val currentOnPlaybackStateChange by rememberUpdatedState(onPlaybackStateChange)
+    val lastPlaybackSyncAtMs = remember { java.util.concurrent.atomic.AtomicLong(0L) }
+    val lastReportedDurationMs = remember { java.util.concurrent.atomic.AtomicLong(0L) }
     val videoPlayerDanmakuMaskData = LocalVideoPlayerDanmakuMasksData.current
     val videoPlayerHistoryData = LocalVideoPlayerHistoryData.current
     val videoPlayerLoadStateData = LocalVideoPlayerLoadStateData.current
@@ -378,6 +388,20 @@ fun BvPlayer(
         }
     }
 
+    fun reportPlaybackState(
+        playing: Boolean = isPlaying,
+        buffering: Boolean = isBuffering,
+        overridePositionMs: Long? = null,
+    ) {
+        val pos = (overridePositionMs ?: videoPlayer.currentPosition).coerceAtLeast(0L)
+        val dur = videoPlayer.duration.coerceAtLeast(0L)
+        val bufPct = videoPlayer.bufferedPercentage.coerceIn(0, 100)
+        val bufPos = if (dur > 0L) dur * bufPct / 100L else 0L
+        lastPlaybackSyncAtMs.set(SystemClock.elapsedRealtime())
+        lastReportedDurationMs.set(dur)
+        currentOnPlaybackStateChange(playing, buffering, pos, dur, bufPos)
+    }
+
     val videoPlayerListener = object : VideoPlayerListener {
         override fun onError(error: Exception) {
             logger.info { "onError: $error" }
@@ -408,6 +432,7 @@ fun BvPlayer(
                 onPlaySpeedChange(currentPlaySpeed)
                 logger.info { "Reset default play speed: $currentPlaySpeed" }
                 videoPlayer.speed = currentPlaySpeed
+                reportPlaybackState()
             }
         }
 
@@ -418,6 +443,7 @@ fun BvPlayer(
                 isBuffering = false
                 danmakuView.play()
                 updateBackToHistory()
+                reportPlaybackState(playing = true, buffering = false)
             }
         }
 
@@ -425,6 +451,7 @@ fun BvPlayer(
             logger.info { "onPause" }
             scope.launch(Dispatchers.Main) {
                 isPlaying = false
+                reportPlaybackState(playing = false)
             }
         }
 
@@ -432,6 +459,7 @@ fun BvPlayer(
             logger.info { "onBuffering" }
             scope.launch(Dispatchers.Main) {
                 isBuffering = true
+                reportPlaybackState(buffering = true)
             }
         }
 
@@ -457,6 +485,7 @@ fun BvPlayer(
             logger.info { "onEnd" }
             scope.launch(Dispatchers.Main) {
                 isPlaying = false
+                reportPlaybackState(playing = false, buffering = false)
                 if (!videoPlayerConfigData.incognitoMode && !videoPlayerConfigData.isLive) sendHeartbeat(scope, true)
                 if (!showInfoProvider() && !showVideoListProvider()) {
                     if (autoOpenPlayListOnVideoEnd) {
@@ -476,10 +505,12 @@ fun BvPlayer(
 
         override fun onSeekBack(seekBackIncrementMs: Long) {
             danmakuView.notifySeek(seekState.position)
+            reportPlaybackState()
         }
 
         override fun onSeekForward(seekForwardIncrementMs: Long) {
             danmakuView.notifySeek(seekState.position)
+            reportPlaybackState()
         }
 
         override fun onVideoSizeChanged(width: Int, height: Int) {
@@ -509,6 +540,13 @@ fun BvPlayer(
             if (seekState.position != pos) seekState.position = pos
             if (seekState.duration != dur) seekState.duration = dur
             if (seekState.bufferedPercentage != buf) seekState.bufferedPercentage = buf
+
+            val nowElapsed = SystemClock.elapsedRealtime()
+            if ((dur > 0L && lastReportedDurationMs.get() != dur) ||
+                nowElapsed - lastPlaybackSyncAtMs.get() >= 5_000L
+            ) {
+                reportPlaybackState(playing = true, buffering = isBuffering, overridePositionMs = pos)
+            }
 
             checkSkipTask(pos)
 
@@ -665,6 +703,7 @@ fun BvPlayer(
             onGoTime = {
                 videoPlayer.seekTo(it)
                 danmakuView.notifySeek(it)
+                reportPlaybackState(overridePositionMs = it)
             },
             onSeekToVideoEnd = {
                 videoPlayer.pause()
@@ -688,6 +727,7 @@ fun BvPlayer(
                 logger.fInfo { "Back to history/beginning: ${time.formatHourMinSec()}" }
                 videoPlayer.seekTo(time)
                 danmakuView.notifySeek(time)
+                reportPlaybackState(overridePositionMs = time)
                 //playerViewModel.lastPlayed = 0
                 onClearBackToHistoryData()
                 showBackToHistory = false
@@ -763,6 +803,7 @@ fun BvPlayer(
                 currentPlaySpeed = speed
                 onPlaySpeedChange(speed)
                 videoPlayer.speed = speed
+                reportPlaybackState()
             },
             onAudioChange = { audio ->
                 videoPlayer.pause()
